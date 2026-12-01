@@ -110,3 +110,38 @@ describe("resolveLinkTarget", () => {
     expect(resolveLinkTarget(line, 45, 45, true)).toBeNull();
   });
 });
+
+import { locateLink, stripHighlightColor } from "./annotate";
+
+describe("colored highlights", () => {
+  for (const e of ["🔴", "🟠", "🟡", "🟢", "🔵", "🟣"]) {
+    test(`${e} with and without a space`, () => {
+      for (const inner of [`${e}Remember this`, `${e} Remember this`]) {
+        const line = `a ==${inner}== b`;
+        expect(resolveLinkTarget(line, 6, 6, false)).toEqual({ from: 2, to: line.length - 2, raw: "Remember this" });
+        expect(resolveLinkTarget(line, 8, 14, true)?.raw).toBe("Remember this");
+      }
+    });
+  }
+  test("only a leading color emoji is stripped", () => {
+    expect(stripHighlightColor("keep 🟡 inside")).toBe("keep 🟡 inside");
+    expect(stripHighlightColor("🚀plain")).toBe("🚀plain");
+  });
+});
+
+describe("locateLink", () => {
+  const lines = ["[[A]] and [[B]]", "", "x [[A]] y [[A|alias]]"];
+  test("nearest by line first, then column", () => {
+    expect(locateLink(lines, ["A"], 2, 9)).toMatchObject({ line: 2, from: 10, alias: "alias" });
+    expect(locateLink(lines, ["A"], 2, 0)).toMatchObject({ line: 2, from: 2, alias: null });
+    expect(locateLink(lines, ["A"], 0, 0)).toMatchObject({ line: 0, from: 0 });
+  });
+  test("tracks a link whose line shifted", () => {
+    const shifted = ["new first line", ...lines];
+    expect(locateLink(shifted, ["B"], 0, 10)).toMatchObject({ line: 1, from: 10 });
+  });
+  test("gone, embeds and other targets give null", () => {
+    expect(locateLink(["![[A]] [[C]]"], ["A"], 0, 0)).toBeNull();
+    expect(locateLink([], ["A"], 0, 0)).toBeNull();
+  });
+});

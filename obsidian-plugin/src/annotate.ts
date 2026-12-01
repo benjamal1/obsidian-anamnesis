@@ -107,6 +107,13 @@ export function firstHeading(content: string, fallback: string): string {
   return m ? m[1].trim() : fallback;
 }
 
+const COLOR_RE = /^(?:🔴|🟠|🟡|🟢|🔵|🟣)\s*/u;
+
+/** Drop the leading color emoji of a colored highlight (==🟡text==). */
+export function stripHighlightColor(inner: string): string {
+  return inner.replace(COLOR_RE, "");
+}
+
 export interface LinkTarget extends Span {
   raw: string;
 }
@@ -121,10 +128,37 @@ export function resolveLinkTarget(line: string, from: number, to: number, prefer
   if (from !== to) {
     if (preferHighlight) {
       const h = findHighlightAt(line, from);
-      if (h && to <= h.to) return { from: h.from, to: h.to, raw: h.inner };
+      if (h && to <= h.to) return { from: h.from, to: h.to, raw: stripHighlightColor(h.inner) };
     }
     return { from, to, raw: line.slice(from, to) };
   }
   const h = findHighlightAt(line, from);
-  return h ? { from: h.from, to: h.to, raw: h.inner } : null;
+  return h ? { from: h.from, to: h.to, raw: stripHighlightColor(h.inner) } : null;
+}
+
+export interface LocatedLink extends LinkSpan {
+  line: number;
+}
+
+/**
+ * Every [[link]] in the document whose target is one of `targets`, nearest to
+ * (nearLine, nearCh) first by line, then by column. Embeds are skipped.
+ */
+export function locateLink(lines: string[], targets: string[], nearLine: number, nearCh: number): LocatedLink | null {
+  let best: LocatedLink | null = null;
+  let bestKey = Infinity;
+  const re = /(?<!!)\[\[([^\[\]\n|]+?)(?:\|([^\[\]\n]*))?\]\]/g;
+  lines.forEach((text, line) => {
+    re.lastIndex = 0;
+    let m: RegExpExecArray | null;
+    while ((m = re.exec(text))) {
+      if (!targets.includes(m[1])) continue;
+      const key = Math.abs(line - nearLine) * 1e6 + Math.abs(m.index - nearCh);
+      if (key < bestKey) {
+        bestKey = key;
+        best = { line, from: m.index, to: m.index + m[0].length, target: m[1], alias: m[2] ?? null };
+      }
+    }
+  });
+  return best;
 }

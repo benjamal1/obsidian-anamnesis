@@ -1,7 +1,7 @@
-import { spawn } from "child_process";
+import { ChildProcess, spawn } from "child_process";
 import { App, Editor, MarkdownView, Notice, Plugin, PluginSettingTab, Setting, TFile } from "obsidian";
 import {
-  buildPrompt, findLinkAt, firstHeading, paragraphAround, resolveLinkTarget, validateName, validateSelection,
+  buildPrompt, findLinkAt, firstHeading, locateLink, paragraphAround, resolveLinkTarget, validateName, validateSelection,
 } from "./annotate";
 
 interface Settings {
@@ -14,12 +14,13 @@ const DEFAULTS: Settings = {
 };
 const TIMEOUT_MS = 60_000;
 
-function runAgent(ompPath: string, model: string, prompt: string, cwd: string): Promise<string> {
+function runAgent(ompPath: string, model: string, prompt: string, cwd: string, onChild: (c: ChildProcess) => void): Promise<string> {
   return new Promise((resolve, reject) => {
     const child = spawn(ompPath, ["-p", "--no-session", "--no-tools", "--model", model, "--thinking", "off", prompt], {
       cwd,
       stdio: ["ignore", "pipe", "pipe"],
     });
+    onChild(child);
     let out = "";
     let err = "";
     let timedOut = false;
@@ -45,6 +46,13 @@ function runAgent(ompPath: string, model: string, prompt: string, cwd: string): 
 export default class AnnotatePlugin extends Plugin {
   settings: Settings = DEFAULTS;
   private busy = false;
+  private child: ChildProcess | null = null;
+  private unloaded = false;
+
+  onunload() {
+    this.unloaded = true;
+    this.child?.kill();
+  }
 
   async onload() {
     this.settings = { ...DEFAULTS, ...(await this.loadData()) };
@@ -128,46 +136,45 @@ export default class AnnotatePlugin extends Plugin {
     const running = new Notice(`Asking agent to name "${original}"...`, 0);
     let name: string | null;
     try {
-      const out = await runAgent(this.settings.ompPath, this.settings.model, prompt, base ?? process.cwd());
+      const out = await runAgent(this.settings.ompPath, this.settings.model, prompt, base ?? process.cwd(), (c) => (this.child = c));
       name = validateName(out);
       if (!name) {
         new Notice(`Agent gave an invalid name: ${out.trim().slice(0, 80)}`);
         return;
       }
     } catch (e) {
-      new Notice(`Agent failed: ${(e as Error).message}`);
+      if (!this.unloaded) new Notice(`Agent failed: ${(e as Error).message}`);
       return;
     } finally {
       running.hide();
       this.busy = false;
+      this.child = null;
+    }
+    if (this.unloaded) return;
+
+    // The note may have changed during the call. Find the link first; if it is gone, rename nothing.
+    const find = (targets: string[]) => locateLink(editor.getValue().split("\n"), targets, cursor.line, link.from);
+    if (!find([original])) {
+      new Notice(`The link [[${original}]] is gone from this note; nothing renamed. Suggested name: ${name}`);
+      return;
     }
 
-    // Rename an existing note first so other links update.
+    // Rename an existing note so other links update.
     const existing = this.app.metadataCache.getFirstLinkpathDest(original, file.path);
     if (existing && existing.basename !== name) {
       const dir = existing.parent && existing.parent.path !== "/" ? existing.parent.path + "/" : "";
       await this.app.fileManager.renameFile(existing, `${dir}${name}.${existing.extension}`);
     }
 
-    // The text may have shifted during the call: find the link again on this line.
-    const line = editor.getLine(cursor.line);
-    const re = /(?<!!)\[\[([^\[\]\n|]+?)(\|[^\[\]\n]*)?\]\]/g;
-    let best: { index: number; len: number; alias: boolean } | null = null;
-    let m: RegExpExecArray | null;
-    while ((m = re.exec(line))) {
-      if ((m[1] === original || m[1] === name) && (!best || Math.abs(m.index - link.from) < Math.abs(best.index - link.from))) {
-        best = { index: m.index, len: m[0].length, alias: !!m[2] };
-      }
-    }
-    if (!best) {
-      new Notice(`Link moved; nothing changed. Suggested name: ${name}`);
+    // Obsidian may have rewritten the link during the file rename; look again right before editing.
+    const now = find([original, name]);
+    if (!now) {
+      new Notice(`Renamed the note to ${name}, but the link in this note moved; alias not set.`);
       return;
     }
-    if (best.alias) {
-      new Notice(`Renamed to ${name}`);
-      return;
+    if (now.alias === null) {
+      editor.replaceRange(`[[${name}|${original}]]`, { line: now.line, ch: now.from }, { line: now.line, ch: now.to });
     }
-    editor.replaceRange(`[[${name}|${original}]]`, { line: cursor.line, ch: best.index }, { line: cursor.line, ch: best.index + best.len });
     new Notice(`Renamed to ${name}`);
   }
 

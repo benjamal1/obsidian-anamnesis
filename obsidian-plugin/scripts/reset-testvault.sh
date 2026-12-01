@@ -23,6 +23,9 @@ done
 S="02 AREAS/Class/EDUC1485/FinalProject/Sources"
 for f in "$SRC/$S"/*.md; do cp_to "$S/$(basename "$f")"; done
 
+# colored-highlight test line, added to the vault copy only
+printf '\nColored highlight test: we study ==🟡Remember this idea== today.\n' >> "$V/$CV/FPCV01-ImageFormationOverview.md"
+
 echo '{"nativeMenus": false}' > "$V/.obsidian/app.json"
 echo '["aieduc-annotate"]' > "$V/.obsidian/community-plugins.json"
 cp "$HERE/manifest.json" "$HERE/main.js" "$V/.obsidian/plugins/aieduc-annotate/"

@@ -69,6 +69,13 @@ async function menuItem(title: string) {
   }
   return null;
 }
+async function closeMenus() {
+  for (let i = 0; i < 10; i++) {
+    if (!(await ev<boolean>(`return document.querySelector(".menu") !== null`))) return;
+    await cdp("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
+    await sleep(200);
+  }
+}
 const lineText = (n: number) => ev<string>(`return app.workspace.getLeavesOfType('markdown')[0].view.editor.getLine(${n})`);
 const diskText = (n: number) =>
   ev<string>(`return 1`).then(() =>
@@ -91,6 +98,11 @@ const cases: Case[] = [
     pass: (b, a) => a === b.replace("==geometric and photometric relation between the scene and its image==", "[[geometric and photometric relation between the scene and its image]]"),
   },
   {
+    name: "colored highlight: color emoji is dropped from the link",
+    marker: "==🟡Remember this idea==", word: "Remember", item: "Link as atomic note", shot: "menu-color.png", wait: 1500,
+    pass: (b, a) => a === b.replace("==🟡Remember this idea==", "[[Remember this idea]]"),
+  },
+  {
     name: "plain text: right-click one word links just that word",
     marker: "we use lenses", word: "lenses", item: "Link as atomic note", shot: "menu-plain.png", wait: 1500,
     pass: (b, a) => a === b.replace("we use lenses", "we use [[lenses]]"),
@@ -110,10 +122,15 @@ for (const c of cases) {
   await restore(original);
   let after = "", before = "", ok = false, note = "";
   try {
-    const p = await pointOf(c.marker, c.word);
+    let p = await pointOf(c.marker, c.word);
     before = await lineText(p.line);
-    await click(p.x, p.y, "right");
-    const item = await menuItem(c.item);
+    let item = null;
+    for (let attempt = 0; attempt < 3 && !item; attempt++) {
+      await closeMenus();
+      p = await pointOf(c.marker, c.word);
+      await click(p.x, p.y, "right");
+      item = await menuItem(c.item);
+    }
     if (!item) throw new Error(`menu item "${c.item}" not found`);
     await ob("dev:screenshot", `path=${OUT}${c.shot}`);
     await click(item.x, item.y, "left");
