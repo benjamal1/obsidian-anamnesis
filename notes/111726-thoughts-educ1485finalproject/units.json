@@ -1,0 +1,792 @@
+[
+ {
+  "id": "u000001",
+  "source_segment_ids": [
+   "s000001"
+  ],
+  "start_ms": 240,
+  "end_ms": 25600,
+  "kind": "claim",
+  "content": "Already working on the final project; using AI to improve my learning, starting with note-taking",
+  "notes_section_id": "sec_001",
+  "status": "covered",
+  "flags": []
+ },
+ {
+  "id": "u000002",
+  "source_segment_ids": [
+   "s000001"
+  ],
+  "start_ms": 240,
+  "end_ms": 25600,
+  "kind": "claim",
+  "content": "I have never been able to listen in class",
+  "notes_section_id": "sec_001",
+  "status": "covered",
+  "flags": []
+ },
+ {
+  "id": "u000003",
+  "source_segment_ids": [
+   "s000002",
+   "s000003"
+  ],
+  "start_ms": 25600,
+  "end_ms": 52080,
+  "kind": "mechanism",
+  "content": "Beyond weak attention, focusing on writing notes prevents focusing meaningfully on the material (point number one)",
+  "notes_section_id": "sec_001",
+  "status": "covered",
+  "flags": []
+ },
+ {
+  "id": "u000004",
+  "source_segment_ids": [
+   "s000004"
+  ],
+  "start_ms": 52080,
+  "end_ms": 67920,
+  "kind": "claim",
+  "content": "These ideas began as self-reflection; ADHD is where much of it comes from",
+  "notes_section_id": "sec_001",
+  "status": "covered",
+  "flags": []
+ },
+ {
+  "id": "u000005",
+  "source_segment_ids": [
+   "s000005",
+   "s000006"
+  ],
+  "start_ms": 69200,
+  "end_ms": 84880,
+  "kind": "claim",
+  "content": "Huge lover of Anki for pre-med memorization",
+  "notes_section_id": "sec_002",
+  "status": "covered",
+  "flags": []
+ },
+ {
+  "id": "u000006",
+  "source_segment_ids": [
+   "s000007"
+  ],
+  "start_ms": 84880,
+  "end_ms": 106400,
+  "kind": "emphasis",
+  "content": "Eliminating friction is what lets me make myself do difficult or not innately interesting or new things",
+  "notes_section_id": "sec_002",
+  "status": "covered",
+  "flags": []
+ },
+ {
+  "id": "u000007",
+  "source_segment_ids": [
+   "s000008"
+  ],
+  "start_ms": 106400,
+  "end_ms": 124600,
+  "kind": "mechanism",
+  "content": "Anki removes friction: you sit down and do your flashcards",
+  "notes_section_id": "sec_002",
+  "status": "covered",
+  "flags": []
+ },
+ {
+  "id": "u000008",
+  "source_segment_ids": [
+   "s000008"
+  ],
+  "start_ms": 106400,
+  "end_ms": 124600,
+  "kind": "qualification",
+  "content": "Anki by itself does not necessarily cause learning",
+  "notes_section_id": "sec_002",
+  "status": "covered",
+  "flags": []
+ },
+ {
+  "id": "u000009",
+  "source_segment_ids": [
+   "s000009",
+   "s000010"
+  ],
+  "start_ms": 124600,
+  "end_ms": 140920,
+  "kind": "comparison",
+  "content": "Common advice: learn first, then Anki to remember; I went straight into Anki and forced my way through",
+  "notes_section_id": "sec_002",
+  "status": "covered",
+  "flags": []
+ },
+ {
+  "id": "u000010",
+  "source_segment_ids": [
+   "s000011"
+  ],
+  "start_ms": 140920,
+  "end_ms": 199160,
+  "kind": "mechanism",
+  "content": "Anki breaks large concepts into atomic pieces, so the mind must work to rebuild the information",
+  "notes_section_id": "sec_002",
+  "status": "covered",
+  "flags": []
+ },
+ {
+  "id": "u000011",
+  "source_segment_ids": [
+   "s000011"
+  ],
+  "start_ms": 140920,
+  "end_ms": 199160,
+  "kind": "example",
+  "content": "Brute force memorizing is inefficient, so I learned to connect cards: miss a card, press Again, see it after a different card, notice the two connect",
+  "notes_section_id": "sec_002",
+  "status": "covered",
+  "flags": []
+ },
+ {
+  "id": "u000012",
+  "source_segment_ids": [
+   "s000012"
+  ],
+  "start_ms": 199160,
+  "end_ms": 208120,
+  "kind": "claim",
+  "content": "Understanding eventually builds that way",
+  "notes_section_id": "sec_002",
+  "status": "covered",
+  "flags": []
+ },
+ {
+  "id": "u000013",
+  "source_segment_ids": [
+   "s000013"
+  ],
+  "start_ms": 208120,
+  "end_ms": 216520,
+  "kind": "qualification",
+  "content": "Anki has limitations but works extremely well for what it is for",
+  "notes_section_id": "sec_002",
+  "status": "covered",
+  "flags": []
+ },
+ {
+  "id": "u000014",
+  "source_segment_ids": [
+   "s000014"
+  ],
+  "start_ms": 216520,
+  "end_ms": 223640,
+  "kind": "claim",
+  "content": "Spaced repetition and consistency matter to me",
+  "notes_section_id": "sec_002",
+  "status": "covered",
+  "flags": []
+ },
+ {
+  "id": "u000015",
+  "source_segment_ids": [
+   "s000015"
+  ],
+  "start_ms": 223640,
+  "end_ms": 230880,
+  "kind": "claim",
+  "content": "I have tried to automate making Anki cards from class notes",
+  "notes_section_id": "sec_003",
+  "status": "covered",
+  "flags": []
+ },
+ {
+  "id": "u000016",
+  "source_segment_ids": [
+   "s000016",
+   "s000017"
+  ],
+  "start_ms": 231440,
+  "end_ms": 246080,
+  "kind": "comparison",
+  "content": "People say making cards is part of learning; I agree, but it takes too much time if I am to stay consistent",
+  "notes_section_id": "sec_003",
+  "status": "covered",
+  "flags": []
+ },
+ {
+  "id": "u000017",
+  "source_segment_ids": [
+   "s000018",
+   "s000019"
+  ],
+  "start_ms": 246080,
+  "end_ms": 261920,
+  "kind": "claim",
+  "content": "Good cards take much effort; you learn by making them, but that is not the part of learning I want to spend time on; this is what works for me",
+  "notes_section_id": "sec_003",
+  "status": "covered",
+  "flags": []
+ },
+ {
+  "id": "u000018",
+  "source_segment_ids": [
+   "s000020"
+  ],
+  "start_ms": 261920,
+  "end_ms": 278800,
+  "kind": "other",
+  "content": "Friends disagree; 'two things' announced, first lost in gap 04:38-04:46",
+  "notes_section_id": "sec_003",
+  "status": "uncertain",
+  "flags": [
+   "source_gap"
+  ]
+ },
+ {
+  "id": "u000019",
+  "source_segment_ids": [
+   "s000021",
+   "s000022"
+  ],
+  "start_ms": 286240,
+  "end_ms": 322960,
+  "kind": "definition",
+  "content": "Second: decide how best to put information on cards; minimum information principle: smallest chunk per card, about 5 to 10 seconds per card at most, progress through repetition",
+  "notes_section_id": "sec_003",
+  "status": "covered",
+  "flags": []
+ },
+ {
+  "id": "u000020",
+  "source_segment_ids": [
+   "s000023"
+  ],
+  "start_ms": 323080,
+  "end_ms": 329240,
+  "kind": "claim",
+  "content": "I am trying to build automated card-making and it is very difficult",
+  "notes_section_id": "sec_003",
+  "status": "covered",
+  "flags": []
+ },
+ {
+  "id": "u000021",
+  "source_segment_ids": [
+   "s000024"
+  ],
+  "start_ms": 329240,
+  "end_ms": 373720,
+  "kind": "claim",
+  "content": "Even with recursive feedback, agents struggle to judge what is important and make good cards",
+  "notes_section_id": "sec_003",
+  "status": "covered",
+  "flags": []
+ },
+ {
+  "id": "u000022",
+  "source_segment_ids": [
+   "s000024"
+  ],
+  "start_ms": 329240,
+  "end_ms": 373720,
+  "kind": "comparison",
+  "content": "Outcome: bad cards to fix yourself, or time spent iterating; making them yourself would have done more helpful mental work, even if harder",
+  "notes_section_id": "sec_003",
+  "status": "covered",
+  "flags": []
+ },
+ {
+  "id": "u000023",
+  "source_segment_ids": [
+   "s000025",
+   "s000026",
+   "s000027"
+  ],
+  "start_ms": 374040,
+  "end_ms": 384120,
+  "kind": "correction",
+  "content": "Started a note on 'difficult teeth' (likely desirable difficulties), withdrew it as already covered under friction",
+  "notes_section_id": "sec_004",
+  "status": "uncertain",
+  "flags": [
+   "asr_error"
+  ]
+ },
+ {
+  "id": "u000024",
+  "source_segment_ids": [
+   "s000027",
+   "s000028"
+  ],
+  "start_ms": 378040,
+  "end_ms": 387000,
+  "kind": "claim",
+  "content": "Two threads so far: eliminating friction, and engaging with the material",
+  "notes_section_id": "sec_004",
+  "status": "covered",
+  "flags": []
+ },
+ {
+  "id": "u000025",
+  "source_segment_ids": [
+   "s000029"
+  ],
+  "start_ms": 387000,
+  "end_ms": 404120,
+  "kind": "mechanism",
+  "content": "Good cards make engagement easier because effort goes to small chunks, not large ones; mental effort goes toward making [cut off]",
+  "notes_section_id": "sec_004",
+  "status": "uncertain",
+  "flags": [
+   "truncated_sentence"
+  ]
+ },
+ {
+  "id": "u000026",
+  "source_segment_ids": [
+   "s000029",
+   "s000030"
+  ],
+  "start_ms": 387000,
+  "end_ms": 414840,
+  "kind": "claim",
+  "content": "This does not come naturally; it is a skill to be learned",
+  "notes_section_id": "sec_004",
+  "status": "covered",
+  "flags": [
+   "asr_garbled"
+  ]
+ },
+ {
+  "id": "u000027",
+  "source_segment_ids": [
+   "s000031"
+  ],
+  "start_ms": 414840,
+  "end_ms": 434600,
+  "kind": "emphasis",
+  "content": "The real value of Anki comes from the skill you develop while doing Anki properly",
+  "notes_section_id": "sec_004",
+  "status": "covered",
+  "flags": []
+ },
+ {
+  "id": "u000028",
+  "source_segment_ids": [
+   "s000032"
+  ],
+  "start_ms": 437120,
+  "end_ms": 459760,
+  "kind": "claim",
+  "content": "Restated: AI cannot make good Anki cards no matter what guidance it gets",
+  "notes_section_id": "sec_004",
+  "status": "covered",
+  "flags": []
+ },
+ {
+  "id": "u000029",
+  "source_segment_ids": [
+   "s000033"
+  ],
+  "start_ms": 461360,
+  "end_ms": 501680,
+  "kind": "claim",
+  "content": "For lecture courses Anki can be sufficient for scoring on an exam; exam is a proxy for learning and Anki uses memorization as a proxy; your engagement decides proper use",
+  "notes_section_id": "sec_004",
+  "status": "covered",
+  "flags": []
+ },
+ {
+  "id": "u000030",
+  "source_segment_ids": [
+   "s000034"
+  ],
+  "start_ms": 501680,
+  "end_ms": 538240,
+  "kind": "emphasis",
+  "content": "Second lesson from ADHD and education: learning comes easiest when you engage meaningfully with the material",
+  "notes_section_id": "sec_005",
+  "status": "covered",
+  "flags": []
+ },
+ {
+  "id": "u000031",
+  "source_segment_ids": [
+   "s000035",
+   "s000036"
+  ],
+  "start_ms": 538240,
+  "end_ms": 544440,
+  "kind": "question",
+  "content": "What is meaningful engagement? Different for everyone",
+  "notes_section_id": "sec_005",
+  "status": "covered",
+  "flags": []
+ },
+ {
+  "id": "u000032",
+  "source_segment_ids": [
+   "s000037",
+   "s000038"
+  ],
+  "start_ms": 544440,
+  "end_ms": 561960,
+  "kind": "claim",
+  "content": "Meaningful engagement cannot be standardized; attempts to standardize it cause problems",
+  "notes_section_id": "sec_005",
+  "status": "covered",
+  "flags": []
+ },
+ {
+  "id": "u000033",
+  "source_segment_ids": [
+   "s000039",
+   "s000040",
+   "s000041"
+  ],
+  "start_ms": 563880,
+  "end_ms": 632200,
+  "kind": "example",
+  "content": "Pre-med coursework: interesting, I enjoy science, but class structure did not require engaging with the material",
+  "notes_section_id": "sec_005",
+  "status": "covered",
+  "flags": [
+   "asr_inferred"
+  ]
+ },
+ {
+  "id": "u000034",
+  "source_segment_ids": [
+   "s000041"
+  ],
+  "start_ms": 580360,
+  "end_ms": 632200,
+  "kind": "comparison",
+  "content": "Upper-level engineering class (likely cardiovascular engineering) covered much of the same cardiac physiology as physiology, but with lecture plus discussions and reading papers",
+  "notes_section_id": "sec_005",
+  "status": "covered",
+  "flags": [
+   "asr_inferred"
+  ]
+ },
+ {
+  "id": "u000035",
+  "source_segment_ids": [
+   "s000041"
+  ],
+  "start_ms": 580360,
+  "end_ms": 632200,
+  "kind": "claim",
+  "content": "Finding my own ways to engage is where I find joy in learning; in school only from junior spring and this fall",
+  "notes_section_id": "sec_005",
+  "status": "covered",
+  "flags": []
+ },
+ {
+  "id": "u000036",
+  "source_segment_ids": [
+   "s000042",
+   "s000043"
+  ],
+  "start_ms": 632160,
+  "end_ms": 651520,
+  "kind": "claim",
+  "content": "Pre-med classes were a means to an end, done efficiently to free time for what mattered more",
+  "notes_section_id": "sec_005",
+  "status": "covered",
+  "flags": []
+ },
+ {
+  "id": "u000037",
+  "source_segment_ids": [
+   "s000044",
+   "s000045"
+  ],
+  "start_ms": 651520,
+  "end_ms": 684320,
+  "kind": "claim",
+  "content": "Poor learning outcome: material I wanted to learn was not engaging as taught; I cannot explain most of what I learned only in lectures",
+  "notes_section_id": "sec_005",
+  "status": "covered",
+  "flags": []
+ },
+ {
+  "id": "u000038",
+  "source_segment_ids": [
+   "s000046",
+   "s000047"
+  ],
+  "start_ms": 684320,
+  "end_ms": 690800,
+  "kind": "claim",
+  "content": "Another side of meaningful engagement: I love to learn and read personally",
+  "notes_section_id": "sec_006",
+  "status": "covered",
+  "flags": []
+ },
+ {
+  "id": "u000039",
+  "source_segment_ids": [
+   "s000047",
+   "s000048"
+  ],
+  "start_ms": 687680,
+  "end_ms": 739000,
+  "kind": "other",
+  "content": "Gap 11:30-12:15: start of the YouTube point missing",
+  "notes_section_id": "sec_006",
+  "status": "uncertain",
+  "flags": [
+   "source_gap"
+  ]
+ },
+ {
+  "id": "u000040",
+  "source_segment_ids": [
+   "s000048",
+   "s000049",
+   "s000050",
+   "s000051"
+  ],
+  "start_ms": 735160,
+  "end_ms": 751400,
+  "kind": "claim",
+  "content": "Watching YouTube I expect to forget; I do not want to rewatch many videos on a topic just to remember it",
+  "notes_section_id": "sec_006",
+  "status": "covered",
+  "flags": []
+ },
+ {
+  "id": "u000041",
+  "source_segment_ids": [
+   "s000052"
+  ],
+  "start_ms": 751640,
+  "end_ms": 760200,
+  "kind": "claim",
+  "content": "Built systems that automatically take notes on every YouTube video I watch, to review later",
+  "notes_section_id": "sec_006",
+  "status": "covered",
+  "flags": []
+ },
+ {
+  "id": "u000042",
+  "source_segment_ids": [
+   "s000053",
+   "s000054"
+  ],
+  "start_ms": 760200,
+  "end_ms": 771880,
+  "kind": "claim",
+  "content": "Then considered using a scheduler to recall the info ('choose a great scheduler', ASR unclear)",
+  "notes_section_id": "sec_006",
+  "status": "uncertain",
+  "flags": [
+   "asr_garbled"
+  ]
+ },
+ {
+  "id": "u000043",
+  "source_segment_ids": [
+   "s000055",
+   "s000056"
+  ],
+  "start_ms": 772040,
+  "end_ms": 799800,
+  "kind": "emphasis",
+  "content": "Goal is not memorization: understand and remember, explain it for my own satisfaction and enjoyment",
+  "notes_section_id": "sec_006",
+  "status": "covered",
+  "flags": []
+ },
+ {
+  "id": "u000044",
+  "source_segment_ids": [
+   "s000057",
+   "s000058",
+   "s000059"
+  ],
+  "start_ms": 799800,
+  "end_ms": 808840,
+  "kind": "qualification",
+  "content": "Anki settings could be tailored to that goal, but that is not the best way",
+  "notes_section_id": "sec_006",
+  "status": "covered",
+  "flags": []
+ },
+ {
+  "id": "u000045",
+  "source_segment_ids": [
+   "s000060"
+  ],
+  "start_ms": 808840,
+  "end_ms": 830760,
+  "kind": "claim",
+  "content": "Beyond meaningful engagement, active engagement matters",
+  "notes_section_id": "sec_007",
+  "status": "covered",
+  "flags": []
+ },
+ {
+  "id": "u000046",
+  "source_segment_ids": [
+   "s000061",
+   "s000062"
+  ],
+  "start_ms": 831000,
+  "end_ms": 845720,
+  "kind": "mechanism",
+  "content": "Ties to friction: I tend toward the lazy approach; a sheet of notes with nothing forcing active recall means I will not do it",
+  "notes_section_id": "sec_007",
+  "status": "covered",
+  "flags": []
+ },
+ {
+  "id": "u000047",
+  "source_segment_ids": [
+   "s000063"
+  ],
+  "start_ms": 845720,
+  "end_ms": 861280,
+  "kind": "emphasis",
+  "content": "Remove friction from setting up active recall so the friction goes into the active recall itself",
+  "notes_section_id": "sec_007",
+  "status": "covered",
+  "flags": []
+ },
+ {
+  "id": "u000048",
+  "source_segment_ids": [
+   "s000064"
+  ],
+  "start_ms": 861840,
+  "end_ms": 879040,
+  "kind": "claim",
+  "content": "Designing Friction reading (unfinished): friction is part of the user experience, where it sits matters; extremely important to learning",
+  "notes_section_id": "sec_007",
+  "status": "covered",
+  "flags": []
+ },
+ {
+  "id": "u000049",
+  "source_segment_ids": [
+   "s000065",
+   "s000066",
+   "s000067"
+  ],
+  "start_ms": 879040,
+  "end_ms": 900240,
+  "kind": "claim",
+  "content": "Obsidian vault holds all notes; it got messy; I never review notes so I do not remember them; what is the point",
+  "notes_section_id": "sec_008",
+  "status": "covered",
+  "flags": []
+ },
+ {
+  "id": "u000050",
+  "source_segment_ids": [
+   "s000068"
+  ],
+  "start_ms": 900240,
+  "end_ms": 932800,
+  "kind": "mechanism",
+  "content": "Markdown allows good organization; built a system that enforces structure like database schemas to take friction out of organizing and free time for engaging",
+  "notes_section_id": "sec_008",
+  "status": "covered",
+  "flags": []
+ },
+ {
+  "id": "u000051",
+  "source_segment_ids": [
+   "s000069",
+   "s000070"
+  ],
+  "start_ms": 934160,
+  "end_ms": 952200,
+  "kind": "comparison",
+  "content": "Review options: Obsidian Recall plugin (spaced repetition) or random note from a subset",
+  "notes_section_id": "sec_008",
+  "status": "covered",
+  "flags": []
+ },
+ {
+  "id": "u000052",
+  "source_segment_ids": [
+   "s000071",
+   "s000072"
+  ],
+  "start_ms": 952200,
+  "end_ms": 963480,
+  "kind": "claim",
+  "content": "Rereading beats what I did before but is not active engagement; if nothing forces me I will not actively engage",
+  "notes_section_id": "sec_008",
+  "status": "covered",
+  "flags": []
+ },
+ {
+  "id": "u000053",
+  "source_segment_ids": [
+   "s000073"
+  ],
+  "start_ms": 964840,
+  "end_ms": 979560,
+  "kind": "claim",
+  "content": "Idea: a skill that lets me actively engage with notes without creating extra Anki cards",
+  "notes_section_id": "sec_009",
+  "status": "covered",
+  "flags": []
+ },
+ {
+  "id": "u000054",
+  "source_segment_ids": [
+   "s000074",
+   "s000075"
+  ],
+  "start_ms": 979560,
+  "end_ms": 984840,
+  "kind": "claim",
+  "content": "Looked into a couple of existing skills, not yet reviewed",
+  "notes_section_id": "sec_009",
+  "status": "covered",
+  "flags": []
+ },
+ {
+  "id": "u000055",
+  "source_segment_ids": [
+   "s000076",
+   "s000077"
+  ],
+  "start_ms": 984840,
+  "end_ms": 1025320,
+  "kind": "mechanism",
+  "content": "Agent interaction while reading a note: it asks a question, or asks what I found interesting or what question I have; varies to keep engagement novel",
+  "notes_section_id": "sec_009",
+  "status": "covered",
+  "flags": []
+ },
+ {
+  "id": "u000056",
+  "source_segment_ids": [
+   "s000078"
+  ],
+  "start_ms": 1025320,
+  "end_ms": 1035160,
+  "kind": "claim",
+  "content": "Track stats for myself as gamification to see I do it often",
+  "notes_section_id": "sec_009",
+  "status": "covered",
+  "flags": []
+ },
+ {
+  "id": "u000057",
+  "source_segment_ids": [
+   "s000079",
+   "s000080"
+  ],
+  "start_ms": 1035160,
+  "end_ms": 1039560,
+  "kind": "other",
+  "content": "Probably forgot points",
+  "notes_section_id": "sec_009",
+  "status": "covered",
+  "flags": []
+ }
+]

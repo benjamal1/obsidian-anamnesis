@@ -1,0 +1,17 @@
+{
+ "schema_version": 1,
+ "source_name": "111726-thoughts-educ1485finalproject.json",
+ "input_segments": 80,
+ "processed_segments": 80,
+ "audit_status": "partially_verified",
+ "semantic_audit_completed": true,
+ "excluded_ranges": [],
+ "unresolved": [
+  "00:04:38-00:04:46 no transcript: first of 'two things' about card automation missing",
+  "00:11:30-00:12:15 no transcript: start of YouTube point missing",
+  "00:06:44 sentence cut off: 'mental effort goes towards making ...'",
+  "00:12:40 'choose a great scheduler' ASR unclear",
+  "00:06:14 'difficult teeth' likely 'desirable difficulties' (inferred)",
+  "00:09:40 'cardioglaster engineering' likely cardiovascular engineering (inferred)"
+ ]
+}
