@@ -1,0 +1,9 @@
+{
+  "id": "aieduc-annotate",
+  "name": "AIEDUC Annotate",
+  "version": "0.1.0",
+  "minAppVersion": "1.5.0",
+  "description": "Turn highlights into empty-note links and let an agent pick the concept name.",
+  "author": "Benjamin Jamal",
+  "isDesktopOnly": true
+}

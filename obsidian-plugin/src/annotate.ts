@@ -1,0 +1,108 @@
+export interface Span {
+  from: number; // ch of first char, inclusive
+  to: number; // ch after last char, exclusive
+}
+export interface HighlightSpan extends Span {
+  inner: string;
+}
+export interface LinkSpan extends Span {
+  target: string;
+  alias: string | null;
+}
+
+/** The ==highlight== span containing ch (markers count as inside, both edges included). */
+export function findHighlightAt(line: string, ch: number): HighlightSpan | null {
+  const re = /==([^=\n]+?)==/g;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(line))) {
+    const from = m.index;
+    const to = from + m[0].length;
+    if (ch >= from && ch <= to) return { from, to, inner: m[1] };
+  }
+  return null;
+}
+
+/** The [[link]] containing ch. Embeds (![[...]]) are skipped. */
+export function findLinkAt(line: string, ch: number): LinkSpan | null {
+  const re = /(!?)\[\[([^\[\]\n]+?)\]\]/g;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(line))) {
+    if (m[1]) continue;
+    const from = m.index;
+    const to = from + m[0].length;
+    if (ch >= from && ch <= to) {
+      const bar = m[2].indexOf("|");
+      return bar < 0
+        ? { from, to, target: m[2], alias: null }
+        : { from, to, target: m[2].slice(0, bar), alias: m[2].slice(bar + 1) };
+    }
+  }
+  return null;
+}
+
+export type Validation = { ok: true; text: string } | { ok: false; reason: string };
+
+export function validateSelection(raw: string): Validation {
+  const text = raw.trim();
+  if (!text) return { ok: false, reason: "Nothing to link." };
+  if (/\n|\r/.test(text)) return { ok: false, reason: "Selection spans more than one line." };
+  if (text.includes("[[") || text.includes("]]")) return { ok: false, reason: "Selection already contains a link." };
+  if (text.includes("|")) return { ok: false, reason: "Selection contains a | character." };
+  return { ok: true, text };
+}
+
+export const NAME_RE = /^[A-Z][A-Za-z0-9]*(-[A-Z][A-Za-z0-9]*)*$/;
+
+export function validateName(raw: string): string | null {
+  const name = raw.trim();
+  return name.length <= 60 && NAME_RE.test(name) ? name : null;
+}
+
+export const EXAMPLES: ReadonlyArray<{ text: string; sentence: string; name: string }> = [
+  {
+    text: "limitation",
+    sentence:
+      "Then, while the pinhole camera is great in terms of clarity, it does not gather enough light. To address this limitation, we use lenses.",
+    name: "LimitationofPinholeCameras",
+  },
+  {
+    text: "each point in the scene now projects onto a single point in the image",
+    sentence:
+      "The pinhole blocks most rays, so each point in the scene now projects onto a single point in the image.",
+    name: "PinholePurpose-ImageFormation",
+  },
+];
+
+export function buildPrompt(p: { text: string; context: string; title: string }): string {
+  const ex = EXAMPLES.map(
+    (e) => `Link text: ${e.text}\nContext: ${e.sentence}\nName: ${e.name}`,
+  ).join("\n\n");
+  return [
+    "Pick an Obsidian note filename for the concept a reader marked as a link.",
+    "Rules: condensed PascalCase, no spaces, hyphens separate parts, drop small words such as \"of\" and \"and\" (keep them only when dropping changes the meaning). Use the context to decide which concept the link text means. Max 60 characters.",
+    "Reply with the name only, on one line. No quotes, no extension, no explanation.",
+    "",
+    "Examples:",
+    ex,
+    "",
+    "Now this one:",
+    `Note title: ${p.title}`,
+    `Link text: ${p.text}`,
+    `Context: ${p.context}`,
+    "Name:",
+  ].join("\n");
+}
+
+/** Paragraph (run of non-blank lines) around lineNo. */
+export function paragraphAround(lines: string[], lineNo: number): string {
+  let a = lineNo;
+  let b = lineNo;
+  while (a > 0 && lines[a - 1].trim() !== "") a--;
+  while (b < lines.length - 1 && lines[b + 1].trim() !== "") b++;
+  return lines.slice(a, b + 1).join(" ");
+}
+
+export function firstHeading(content: string, fallback: string): string {
+  const m = /^# (.+)$/m.exec(content);
+  return m ? m[1].trim() : fallback;
+}
