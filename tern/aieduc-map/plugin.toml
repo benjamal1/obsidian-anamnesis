@@ -1,0 +1,6 @@
+schema = 1
+id = "aieduc-map"
+name = "AIEduc map"
+version = "0.1.0"
+description = "Draws the obsidian-vault-agent skill and agent map on a Tern whiteboard."
+window = "window.luau"
