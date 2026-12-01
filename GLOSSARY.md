@@ -20,6 +20,14 @@ _Avoid_: emphasis, underline
 A **Highlight** on a statement the author asks the reader to accept.
 _Avoid_: main idea, argument
 
+**Fact highlight**:
+A **Highlight** on something to remember as is, such as a name, date, number, or single fact.
+_Avoid_: support, evidence, detail
+
+**Annotation key**:
+The fixed set of **Annotations** the reader uses: **Claim highlight**, **Fact highlight**, **Empty link**, and **Reader footnote**.
+_Avoid_: legend, color scheme
+
 **Reader footnote**:
 An **Annotation** holding the reader's own thought about a passage, written as a Markdown footnote.
 _Avoid_: comment, margin note, in my words

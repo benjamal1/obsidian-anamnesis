@@ -4,15 +4,18 @@
 
 - [ ] AE-Q3 Read human-vs-ai-roles.md, answer its 5 open questions
 - [ ] AE-Q4 Approve the 10 project dev skills
-- [ ] AE-Q7 Annotation key: 🟡 claim, 🟢 support, link, %% ? %%, %% = %%, 🔵 fact
 - [ ] AE-Q8 FileClass changes: add fact kind, anki-ids, required source
 - [ ] AE-Q5 Packaging: skills + slash commands in omp for Dec 3
 - [ ] AE-R6 Sort inventory into Dec 3 scope vs later
+- [ ] AE-Q9 Review exemplar: FPCV03 + 13 atomic notes (examples/exemplar-1)
 
 ## Doing
 
 - [ ] AE-T25 Plugin: install in real vault after approval
 - [ ] AE-T26 Plugin: test rename when the note already exists
+- [ ] AE-T27 Plugin UX checklist (23 items in ux-principles.md)
+- [ ] AE-T28 Highlight-as-claim / fact commands with hotkeys
+- [ ] AE-T29 Rename prompt: add mined context + few-shot examples
 
 ## Todo
 
