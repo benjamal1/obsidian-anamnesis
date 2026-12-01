@@ -1,7 +1,7 @@
 import { spawn } from "child_process";
 import { App, Editor, MarkdownView, Notice, Plugin, PluginSettingTab, Setting, TFile } from "obsidian";
 import {
-  buildPrompt, findHighlightAt, findLinkAt, firstHeading, paragraphAround, validateName, validateSelection,
+  buildPrompt, findLinkAt, firstHeading, paragraphAround, resolveLinkTarget, validateName, validateSelection,
 } from "./annotate";
 
 interface Settings {
@@ -71,8 +71,8 @@ export default class AnnotatePlugin extends Plugin {
 
     this.registerEvent(
       this.app.workspace.on("editor-menu", (menu, editor, view) => {
-        if (this.linkTarget(editor)) {
-          menu.addItem((i) => i.setTitle("Link as atomic note").setIcon("link").onClick(() => this.makeLink(editor)));
+        if (this.linkTarget(editor, true)) {
+          menu.addItem((i) => i.setTitle("Link as atomic note").setIcon("link").onClick(() => this.makeLink(editor, true)));
         }
         const file = view instanceof MarkdownView ? view.file : null;
         if (file && this.plainLinkAt(editor)) {
@@ -83,19 +83,16 @@ export default class AnnotatePlugin extends Plugin {
   }
 
   /** What the link command would replace, or null when it does not apply. */
-  private linkTarget(editor: Editor): { from: number; to: number; line: number; raw: string } | null {
-    if (editor.somethingSelected()) {
-      const a = editor.getCursor("from");
-      const b = editor.getCursor("to");
-      return { from: a.ch, to: b.ch, line: a.line, raw: editor.getSelection() };
-    }
-    const c = editor.getCursor();
-    const h = findHighlightAt(editor.getLine(c.line), c.ch);
-    return h ? { from: h.from, to: h.to, line: c.line, raw: h.inner } : null;
+  private linkTarget(editor: Editor, fromMenu = false): { from: number; to: number; line: number; raw: string } | null {
+    const a = editor.getCursor("from");
+    const b = editor.getCursor("to");
+    if (a.line !== b.line) return { from: a.ch, to: b.ch, line: a.line, raw: editor.getSelection() };
+    const t = resolveLinkTarget(editor.getLine(a.line), a.ch, b.ch, fromMenu);
+    return t && { ...t, line: a.line };
   }
 
-  private makeLink(editor: Editor) {
-    const t = this.linkTarget(editor);
+  private makeLink(editor: Editor, fromMenu = false) {
+    const t = this.linkTarget(editor, fromMenu);
     if (!t) return;
     const v = validateSelection(t.raw);
     if (!v.ok) {

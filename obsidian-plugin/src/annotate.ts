@@ -106,3 +106,25 @@ export function firstHeading(content: string, fallback: string): string {
   const m = /^# (.+)$/m.exec(content);
   return m ? m[1].trim() : fallback;
 }
+
+export interface LinkTarget extends Span {
+  raw: string;
+}
+
+/**
+ * What the link action replaces on one line. A selection wins, except when
+ * `preferHighlight` is set (right-click menu, where Obsidian auto-selects the
+ * word under the pointer) and the selection lies inside a ==highlight==:
+ * then the whole highlight, markers included, is replaced.
+ */
+export function resolveLinkTarget(line: string, from: number, to: number, preferHighlight: boolean): LinkTarget | null {
+  if (from !== to) {
+    if (preferHighlight) {
+      const h = findHighlightAt(line, from);
+      if (h && to <= h.to) return { from: h.from, to: h.to, raw: h.inner };
+    }
+    return { from, to, raw: line.slice(from, to) };
+  }
+  const h = findHighlightAt(line, from);
+  return h ? { from: h.from, to: h.to, raw: h.inner } : null;
+}

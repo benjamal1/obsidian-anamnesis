@@ -82,3 +82,31 @@ describe("context helpers", () => {
     expect(firstHeading("none", "fallback")).toBe("fallback");
   });
 });
+
+import { resolveLinkTarget } from "./annotate";
+
+describe("resolveLinkTarget", () => {
+  const line = "x ==geometric and photometric relation== y plain words";
+  test("menu path: one-word selection inside highlight links the whole highlight", () => {
+    const from = line.indexOf("photometric");
+    const t = resolveLinkTarget(line, from, from + "photometric".length, true);
+    expect(t).toEqual({ from: 2, to: 40, raw: "geometric and photometric relation" });
+  });
+  test("command path: selection wins even inside a highlight", () => {
+    const from = line.indexOf("photometric");
+    expect(resolveLinkTarget(line, from, from + 11, false)?.raw).toBe("photometric");
+  });
+  test("menu path: selection outside highlights stays the selection", () => {
+    const from = line.indexOf("plain");
+    expect(resolveLinkTarget(line, from, from + 5, true)).toEqual({ from, to: from + 5, raw: "plain" });
+  });
+  test("menu path: selection that sticks out of the highlight stays the selection", () => {
+    const from = line.indexOf("relation");
+    const to = line.indexOf(" y") + 2;
+    expect(resolveLinkTarget(line, from, to, true)?.raw).toBe(line.slice(from, to));
+  });
+  test("no selection: cursor in highlight, else null", () => {
+    expect(resolveLinkTarget(line, 10, 10, false)?.from).toBe(2);
+    expect(resolveLinkTarget(line, 45, 45, true)).toBeNull();
+  });
+});
