@@ -12,6 +12,18 @@ _Avoid_: input, document
 A mark the reader adds to a **Source note** while reading, to record a judgment about a passage.
 _Avoid_: markup, tag
 
+**Highlight**:
+An **Annotation** that marks a passage's role with a color, as a step toward **Atomic notes** and cards rather than something to reread.
+_Avoid_: emphasis, underline
+
+**Claim highlight**:
+A **Highlight** on a statement the author asks the reader to accept.
+_Avoid_: main idea, argument
+
+**Reader footnote**:
+An **Annotation** holding the reader's own thought about a passage, written as a Markdown footnote.
+_Avoid_: comment, margin note, in my words
+
 **Empty link**:
 A wikilink in a **Source note** whose target note does not exist yet; it marks a phrase the reader wants as an **Atomic note**.
 _Avoid_: hyperlink, unresolved link, stub
