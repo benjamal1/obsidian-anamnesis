@@ -1,0 +1,13 @@
+views:
+  - type: table
+    name: View
+    filters:
+      and:
+        - file.tags.contains("project/ai-educ-finalproj")
+    order:
+      - file.name
+      - Date
+      - status
+      - file.tags
+    columnSize:
+      file.name: 273
