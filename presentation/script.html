@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Co-reader presentation script</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: Inter, -apple-system, sans-serif; background: #FAFAF9; color: #0f172a; line-height: 1.65; }
+    main { max-width: 760px; margin: 0 auto; padding: 48px 24px 120px; }
+    h1 { font-size: 2.2rem; letter-spacing: -0.03em; line-height: 1.1; }
+    .meta { color: #64748b; margin: 10px 0 32px; }
+    .meta a { color: #4f46e5; }
+    section.cue { background: #fff; border: 1px solid rgba(15,23,42,0.09); border-radius: 10px; padding: 22px 26px; margin-bottom: 18px; }
+    .head, .qa > h2 { display: flex; align-items: baseline; gap: 12px; margin-bottom: 8px; cursor: pointer; user-select: none; -webkit-tap-highlight-color: transparent; }
+    .head::before, .qa > h2::before { content: "\25BE"; color: #64748b; font-size: 1.3rem; line-height: 1; width: 18px; font-family: -apple-system, sans-serif; }
+    .collapsed .head::before, .collapsed > h2::before { content: "\25B8"; }
+    .collapsed > :not(.head):not(h2) { display: none; }
+    section.cue.collapsed { padding-top: 14px; padding-bottom: 6px; opacity: 0.75; }
+    .toggles { display: flex; gap: 8px; margin: -16px 0 24px; }
+    .toggles button { font: 600 0.85rem Inter, sans-serif; color: #4f46e5; background: #fff; border: 1px solid rgba(15,23,42,0.12); border-radius: 8px; padding: 6px 12px; cursor: pointer; }
+    .num { font-weight: 700; color: #4f46e5; font-size: 0.85rem; letter-spacing: 0.08em; text-transform: uppercase; }
+    h2 { font-size: 1.2rem; letter-spacing: -0.02em; }
+    .time { margin-left: auto; font-size: 0.85rem; color: #64748b; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    p { margin-top: 8px; font-size: 1.08rem; }
+    .stage { color: #0d9488; font-style: italic; font-size: 0.98rem; }
+    .qa h2 { margin-bottom: 4px; }
+    .qa dt { font-weight: 600; margin-top: 14px; }
+    .qa dd { margin-top: 4px; }
+    .timerbar { position: sticky; top: 0; z-index: 50; display: flex; align-items: center; gap: 10px; padding: 10px 24px; background: rgba(250,250,249,0.92); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); border-bottom: 1px solid rgba(15,23,42,0.09); }
+    .timerbar .clock { font: 700 1.6rem Inter, sans-serif; font-variant-numeric: tabular-nums; min-width: 84px; }
+    .timerbar .pace { color: #64748b; font-size: 0.95rem; }
+    .timerbar .pace b { color: #0f172a; }
+    .timerbar button { font: 600 0.9rem Inter, sans-serif; border-radius: 8px; padding: 8px 14px; cursor: pointer; border: 1px solid rgba(15,23,42,0.12); background: #fff; color: #0f172a; }
+    .timerbar button.go { background: #4f46e5; border-color: #4f46e5; color: #fff; margin-left: auto; }
+    .timerbar.over .clock { color: #e11d48; }
+    section.cue.now { border-color: #4f46e5; box-shadow: inset 4px 0 0 #4f46e5; }
+    .timerbar[hidden], .toggles[hidden] { display: none; }
+    @media print { .timerbar, .toggles { display: none !important; } section.cue { break-inside: avoid; } .collapsed > :not(.head):not(h2) { display: revert; } }
+  </style>
+</head>
+<body>
+<div class="timerbar" role="timer" aria-label="Presenter timer" hidden>
+  <span class="clock" id="clock">0:00</span>
+  <span class="pace" id="pace">Tap Start when you begin</span>
+  <button class="go" id="startBtn" onclick="toggleTimer()">Start</button>
+  <button onclick="resetTimer()">Reset</button>
+</div>
+<main data-comments-anchor="script-top">
+  <h1>Co-reader: presentation script</h1>
+  <p class="meta">About 9 minutes with the full video, about 7.5 if you stop the video at 60 seconds. Slide numbers match the <a href="co-reader-deck.html">deck</a>. Tap a slide's title to fold it away.</p>
+  <div class="toggles" hidden><button onclick="setAll(false)">Expand all</button><button onclick="setAll(true)">Collapse all</button></div>
+
+  <section class="cue" data-comments-anchor="c1" data-comments-label="Script · 1 Title">
+    <div class="head"><span class="num">Slide 1</span><h2>Title</h2><span class="time">0:00 · 15 s</span></div>
+    <p>Hi, I'm Benjamin. My project is the co-reader, an AI that reads beside you. It's an Obsidian plugin that helps me engage with what I read and remember it later.</p>
+  </section>
+
+  <section class="cue" data-comments-anchor="c2" data-comments-label="Script · 2 Background">
+    <div class="head"><span class="num">Slide 2</span><h2>Two tools I learn with</h2><span class="time">0:15 · 35 s</span></div>
+    <p>First, two tools. Obsidian is where I take notes. Every note is a plain text file, and I connect ideas with links, so my notes form a web. Because they're plain files, an AI agent can read them too.</p>
+    <p>Anki is a flashcard app. It shows each card just before I'd forget it, and I answer from memory. Retrieval practice and spacing are two of the best-rated study techniques we know of.</p>
+  </section>
+
+  <section class="cue" data-comments-anchor="c3" data-comments-label="Script · 3 Problem">
+    <div class="head"><span class="num">Slide 3</span><h2>Notes I never look at again</h2><span class="time">0:50 · 40 s</span></div>
+    <p>Here's the problem. I take a lot of notes, and I almost never look at them again.</p>
+    <p>Reading is passive by default. I highlight, I reread, and I move on. Rereading highlights doesn't help.</p>
+    <p>Making reading active takes work: asking questions, connecting ideas, building cards. All of that takes setup, and setup is where I quit. I'm not the only one. In one study, 22% of students with ADHD never tested themselves.</p>
+  </section>
+
+  <section class="cue" data-comments-anchor="c4" data-comments-label="Script · 4 Why it persists">
+    <div class="head"><span class="num">Slide 4</span><h2>Tools remove the wrong friction</h2><span class="time">1:30 · 40 s</span></div>
+    <p>Why hasn't this been solved? There are two kinds of friction. One is the cost of starting a task. The other is the effort inside the task, which researchers call desirable difficulty.</p>
+    <p>Tools mix these up. Highlighting has almost no setup, and no learning effort either. Hand-made flashcards have both, so they work, but I never end up making them. AI summaries and AI cards remove both. They look like learning, but the AI decides what matters, and it often gets it wrong.</p>
+  </section>
+
+  <section class="cue" data-comments-anchor="c5" data-comments-label="Script · 5 Evidence">
+    <div class="head"><span class="num">Slide 5</span><h2>Effort pays off in two places</h2><span class="time">2:10 · 45 s</span></div>
+    <p>So where does effort pay off? Three findings.</p>
+    <p>In reading: a highlight on its own does little. A highlight followed by a second activity has an effect size of 0.82, which is large. Rereading highlights is about zero.</p>
+    <p>In recall: every time you pull something from memory, it sticks better. Recall went from 7% for items never retrieved to 97% after four retrievals. Students with ADHD benefited as much as everyone else.</p>
+    <p>And harder recall works better. Recalling a whole text felt worse than recalling it section by section, but it won two days later.</p>
+  </section>
+
+  <section class="cue" data-comments-anchor="c6" data-comments-label="Script · 6 Cognitive artifacts">
+    <div class="head"><span class="num">Slide 6</span><h2>Artifacts change the task, not the person</h2><span class="time">2:55 · 80 s</span></div>
+    <p>This connects to the main idea from our class: Norman's cognitive artifacts. Norman says artifacts don't change what a person can do. They change the task the person does.</p>
+    <p>In my system, the artifacts are my annotated reading, my atomic notes and my Anki cards. So the design question is which part of building them should stay my job.</p>
+    <p>To rank those tasks, I use a framework called ICAP. It's not from our readings. It comes from the cognitive scientist Michelene Chi, who published it with Ruth Wylie in 2014. ICAP sorts learning activities by what the learner visibly does, not by the material.</p>
+    <p>There are four modes. Passive is just receiving: reading or listening and doing nothing else. Active is handling the material: highlighting, underlining, copying. Constructive is producing something new: writing a question, explaining in your own words, linking ideas. Interactive is building ideas with a partner, where each side adds to what the other said. Chi and Wylie reviewed earlier studies, and learning tends to rise in that order, from passive up to interactive.</p>
+    <p>Before, I built every artifact myself, and most of that was rereading and busywork, so passive and active. Now the agent builds them and I direct it. I decide what matters, I ask questions, I reply, and I edit what it writes. That back and forth is interactive.</p>
+  </section>
+
+  <section class="cue" data-comments-anchor="c7" data-comments-label="Script · 7 Solution">
+    <div class="head"><span class="num">Slide 7</span><h2>The co-reader</h2><span class="time">4:15 · 5 s</span></div>
+    <p>So here's what I built.</p>
+  </section>
+
+  <section class="cue" data-comments-anchor="c8" data-comments-label="Script · 8 Design goal">
+    <div class="head"><span class="num">Slide 8</span><h2>The goal: active engagement</h2><span class="time">4:20 · 30 s</span></div>
+    <p>The goal is active engagement, both while reading and later in recall. Friction is how I design for it.</p>
+    <p>I remove friction where it blocks engagement: typing, filing, formatting, and leaving the document to look something up. I keep it where engagement happens: deciding what matters, asking questions, and recalling. Meaningful engagement looks different for everyone, so the tool follows my own marks and questions.</p>
+  </section>
+
+  <section class="cue" data-comments-anchor="c9" data-comments-label="Script · 9 What it is">
+    <div class="head"><span class="num">Slide 9</span><h2>A conversation with the text</h2><span class="time">4:50 · 30 s</span></div>
+    <p>The co-reader turns reading into a conversation with the text. I annotate as I read, with a small key. A yellow highlight marks a claim. A blue highlight marks a fact to remember. An empty link marks an idea that should become its own note. A comment holds a question.</p>
+    <p>The agent answers in place and turns my annotations into notes and cards. Nothing changes without my confirm.</p>
+  </section>
+
+  <section class="cue" data-comments-anchor="c10" data-comments-label="Script · 10 Ask while reading">
+    <div class="head"><span class="num">Slide 10</span><h2>Questions answered where they happen</h2><span class="time">5:20 · 35 s</span></div>
+    <p>The part I'm most excited about is asking while reading. When I'm confused, I type a question right in the document. A few seconds later, the answer appears under it. It's built from the paragraph I'm reading, and it ends with a quick check-yourself question.</p>
+    <p>I can reply, ask again, or edit the answer. The question comes first, so the thinking is still mine, and I never leave the page.</p>
+  </section>
+
+  <section class="cue" data-comments-anchor="c11" data-comments-label="Script · 11 Demo">
+    <div class="head"><span class="num">Slide 11</span><h2>One reading, start to finish</h2><span class="time">5:55 · 1:50</span></div>
+    <p>Here's a walkthrough of one reading, start to finish.</p>
+    <p class="stage">Play the video. If time is short, stop it at about 60 seconds, after the question gets answered.</p>
+    <p class="stage">Optional lines while it plays:</p>
+    <p>The orange cursor is the agent. It checks whether a note already exists, decides what kind of idea this is, and suggests a name. I confirm.</p>
+    <p>Here's my question in a comment, and the answer right under it.</p>
+    <p>And the cards land in Anki.</p>
+  </section>
+
+  <section class="cue" data-comments-anchor="c12" data-comments-label="Script · 12 Friction moves">
+    <div class="head"><span class="num">Slide 12</span><h2>Friction moves to reading and recall</h2><span class="time">7:45 · 25 s</span></div>
+    <p>So friction doesn't disappear. It moves. It stays in active reading and active recall, and the agent takes the typing and organizing in between.</p>
+    <p>Two things stay my job: understanding the material before it goes into Anki, and using Anki to build connections instead of brute-force memorizing.</p>
+  </section>
+
+  <section class="cue" data-comments-anchor="c14" data-comments-label="Script · 13 Objection">
+    <div class="head"><span class="num">Slide 13</span><h2>Isn't making cards part of learning?</h2><span class="time">8:10 · 30 s</span></div>
+    <p>The strongest objection: isn't making cards part of learning? One study found that cards students made themselves beat premade cards, with an effect size of 0.45, between small and medium.</p>
+    <p>But even students who copied and pasted their cards did better. That suggests choosing the material carries a lot of the benefit, and my highlights are that choice. Also, the cards I never make teach me nothing. I still need to test this.</p>
+  </section>
+
+  <section class="cue" data-comments-anchor="c15" data-comments-label="Script · 14 Viability">
+    <div class="head"><span class="num">Slide 14</span><h2>Who it works for, and who it doesn't</h2><span class="time">8:40 · 30 s</span></div>
+    <p>Last, who this works for. Each step is a small, cheap model call, but it needs a power-user setup: Obsidian, Anki, a computer, and an AI account.</p>
+    <p>It also assumes the learner can judge what matters and knows how to use Anki well. Someone who can't yet may get a tidy deck and just memorize it. And if writing notes yourself is where the learning happens, the agent takes some of that away. That's the test I want to run next.</p>
+    <p>Thank you. I'm happy to take questions.</p>
+  </section>
+
+  <section class="cue" data-comments-anchor="c16" data-comments-label="Script · 15 Sources">
+    <div class="head"><span class="num">Slide 15</span><h2>Sources</h2><span class="time">9:10</span></div>
+    <p class="stage">Leave this slide up during questions.</p>
+  </section>
+
+  <section class="cue qa" data-comments-anchor="qa" data-comments-label="Script · Q&A prep">
+    <h2>If asked</h2>
+    <dl>
+      <dt>Why use AI at all?</dt>
+      <dd>A template can make an empty note. It can't read the sentence around my link, tell what kind of idea it is, find a note I already have, or answer my question about this paragraph.</dd>
+      <dt>What did you leave out on purpose?</dt>
+      <dd>The agent doesn't highlight for me, because picking what matters is the learning. No quiz agent, because Anki already does retrieval. No edits without my confirm, and no explanations I didn't ask for.</dd>
+      <dt>Is one question and one answer really "interactive"?</dt>
+      <dd>ICAP defines interactive as two partners building on each other's ideas. The design supports continued dialogue: I can reply and edit. The demo shows the first turn.</dd>
+      <dt>What assumption did you drop?</dt>
+      <dd>When I started, I believed AI couldn't make good flashcards, so I'd have to make every card myself. What I learned: the hard part is judging what matters, and typing the card is easy. When my annotations make that call, the agent can handle the format.</dd>
+      <dt>How did the design change?</dt>
+      <dd>It started as a quiz bot in November. Writing it out showed the problem was the setup before review, not review itself. Then it became a right-click plugin, and then a co-reader that notices my edits, because every command is a start-up cost.</dd>
+    </dl>
+  </section>
+</main>
+<script>
+  // Presenter timer. Saved in localStorage so a page reload or a sleeping iPad does not lose it.
+  var TKEY = 'script-timer';
+  var timer = JSON.parse(localStorage.getItem(TKEY) || '{"elapsed":0,"start":null}');
+  var schedule = Array.prototype.slice.call(document.querySelectorAll('section.cue')).map(function (c) {
+    var m = (c.querySelector('.time') || {}).textContent;
+    m = m && m.match(/^(\d+):(\d+)/);
+    return m ? { cue: c, at: +m[1] * 60 + +m[2], label: c.querySelector('.num').textContent } : null;
+  }).filter(Boolean);
+  var TOTAL = schedule[schedule.length - 1].at;
+  function elapsed() { return timer.elapsed + (timer.start ? Date.now() - timer.start : 0); }
+  function fmt(s) { return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
+  function tick() {
+    var s = Math.floor(elapsed() / 1000);
+    document.getElementById('clock').textContent = fmt(s);
+    document.getElementById('startBtn').textContent = timer.start ? 'Pause' : (s ? 'Resume' : 'Start');
+    document.querySelector('.timerbar').classList.toggle('over', s > TOTAL);
+    var now = null;
+    schedule.forEach(function (x) { if (s >= x.at) now = x; });
+    schedule.forEach(function (x) { x.cue.classList.toggle('now', s > 0 && x === now); });
+    if (s > 0 && now) document.getElementById('pace').innerHTML = 'Should be on <b>' + now.label + '</b>' + (s > TOTAL ? ' · over time' : '');
+    else document.getElementById('pace').textContent = 'Tap Start when you begin';
+  }
+  function persist() { localStorage.setItem(TKEY, JSON.stringify(timer)); tick(); }
+  function toggleTimer() {
+    if (timer.start) { timer.elapsed += Date.now() - timer.start; timer.start = null; } else timer.start = Date.now();
+    persist();
+  }
+  function resetTimer() { timer = { elapsed: 0, start: null }; persist(); }
+  document.querySelector('.timerbar').hidden = false;
+  document.querySelector('.toggles').hidden = false;
+  tick();
+  setInterval(tick, 500);
+</script>
+<script>
+  // Tap a title to fold a slide's script. The folded set is remembered per device.
+  var KEY = 'script-collapsed';
+  var cues = Array.prototype.slice.call(document.querySelectorAll('section.cue'));
+  var folded = JSON.parse(localStorage.getItem(KEY) || '[]');
+  function save() {
+    localStorage.setItem(KEY, JSON.stringify(cues.filter(function (c) { return c.classList.contains('collapsed'); }).map(function (c) { return c.dataset.commentsAnchor; })));
+  }
+  function setAll(fold) { cues.forEach(function (c) { c.classList.toggle('collapsed', fold); }); save(); }
+  cues.forEach(function (c) {
+    if (folded.indexOf(c.dataset.commentsAnchor) >= 0) c.classList.add('collapsed');
+    c.querySelector('.head, h2').addEventListener('click', function () { c.classList.toggle('collapsed'); save(); });
+  });
+</script>
+<script>
+  // ?present hides the review panel, for reading the script on a tablet while presenting.
+  if (!new URLSearchParams(location.search).has('present')) document.write('<script src="comments.js"><\/script>');
+</script>
+</body>
+</html>
