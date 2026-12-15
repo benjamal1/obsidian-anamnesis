@@ -7,7 +7,10 @@ Test vault for the `aieduc-annotate` plugin. The notes are copies from `~/BJsObs
 | `02 AREAS/Courses/ImageProcessingCVNotes/` | FPCV01 to FPCV03. FPCV01 has a colored-highlight test line. FPCV03 is the input to `dev/examples/exemplar-1`. |
 | `03 RESOURCES/RawFilesAttachments/FPCV/` | Slide images those notes embed |
 | `03 RESOURCES/Templates/Fileclasses/` | Fileclass definitions (`atomic`, `global` and others) |
-| `02 AREAS/Class/EDUC1485/FinalProject/Sources/` | The 13 project source notes, for manual co-reader demos |
+| `02 AREAS/Class/EDUC1485/FinalProject/Sources/` | The 13 project source notes (video and podcast summaries), for manual co-reader demos |
+| `02 AREAS/Class/EDUC1485/Readings/md/` | Winner 1980, a highlighted class reading |
+| `03 RESOURCES/Reading/` | Berry (essay) and Epistemic Laundering (paper with figures in `RawFilesAttachments/`) |
+| `03 RESOURCES/AutoNotes/03-Notes/111926-educ1485.md` | Lecture notes made by the autonotes pipeline |
 
 Plugins: `aieduc-annotate`, `fileclass`, `image-kit`. Only `fileclass` settings are committed. Plugin code is installed by the reset script and gitignored.
 
