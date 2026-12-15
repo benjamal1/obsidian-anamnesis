@@ -142,6 +142,12 @@ describe("typingLabel", () => {
   test("cursor at the end of a half-typed label", () => {
     expect(typingLabel(line, link, { line: 0, ch: line.indexOf(" and") })).toBe(true);
   });
+  test("a pause after one % of the label or of the closing %% still waits", () => {
+    for (const l of ["the [[x]]% more", "the [[x]]%%claim% more"]) {
+      const m = parseMarks(l)[0] as LinkMark;
+      expect(typingLabel(l, m, { line: 0, ch: l.indexOf(" more") })).toBe(true);
+    }
+  });
   test("cursor further on, past other words, or on another line", () => {
     expect(typingLabel(line, link, { line: 0, ch: line.length })).toBe(false);
     expect(typingLabel(line, link, { line: 1, ch: 3 })).toBe(false);

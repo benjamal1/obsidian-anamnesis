@@ -221,5 +221,5 @@ export function takeNew(known: Map<string, number>, marks: Mark[], cursor: { lin
 
 /** The reader is still typing a label right after this link (`]]%%cla` with the cursor at its end). */
 export function typingLabel(line: string, link: LinkMark, cursor: { line: number; ch: number }): boolean {
-  return cursor.line === link.line && link.label === null && cursor.ch > link.linkTo && /^%%[^%]*$/.test(line.slice(link.linkTo, cursor.ch));
+  return cursor.line === link.line && link.label === null && cursor.ch > link.linkTo && /^%{1,2}[^%\s]*%?$/.test(line.slice(link.linkTo, cursor.ch));
 }

@@ -8,6 +8,8 @@ import { sourceInfo } from "./source";
 /** 4.1: a selection or a typed request becomes 3+ link options with a relation and a reason; the reader picks. */
 export async function findConnections(ctx: Ctx, file: TFile, editor: Editor | null, query: string, selection: string) {
   const s = sourceInfo(ctx, file);
+  // Where the reader's selection was, so the link lands on it and not on an earlier copy of the same words.
+  const selFrom = editor && selection ? editor.posToOffset(editor.getCursor("from")) : -1;
   const id = "connections";
   const base = { id, type: "connections" as const, query, options: [] as ConnectionOption[], error: "" };
   const onSkip = () => ctx.store.remove(id);
@@ -31,7 +33,7 @@ export async function findConnections(ctx: Ctx, file: TFile, editor: Editor | nu
       error: options.length ? "" : "The agent found no good connection.",
       onLink: (o) => {
         ctx.store.remove(id);
-        insertLink(ctx, file, editor, selection, o);
+        insertLink(ctx, file, editor, selection, o, selFrom);
       },
       onSkip,
     });
@@ -43,11 +45,16 @@ export async function findConnections(ctx: Ctx, file: TFile, editor: Editor | nu
 }
 
 /** Link on the reader's own words when the agent named an anchor inside the selection; else add the link after it. */
-function insertLink(ctx: Ctx, file: TFile, editor: Editor | null, selection: string, o: ConnectionOption) {
+function insertLink(ctx: Ctx, file: TFile, editor: Editor | null, selection: string, o: ConnectionOption, selFrom: number) {
   const target = o.path.replace(/\.md$/, "").split("/").pop()!;
   if (!editor) return;
   const text = editor.getValue();
-  const at = selection ? text.indexOf(selection) : -1;
+  const nearest = () => {
+    let best = -1;
+    for (let i = text.indexOf(selection); i >= 0; i = text.indexOf(selection, i + 1)) if (best < 0 || Math.abs(i - selFrom) < Math.abs(best - selFrom)) best = i;
+    return best;
+  };
+  const at = !selection ? -1 : text.startsWith(selection, selFrom) ? selFrom : nearest();
   if (at < 0) {
     // Typed request with no selection: put the link at the cursor.
     const c = editor.getCursor();

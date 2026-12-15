@@ -106,7 +106,10 @@ function offerMisses(ctx: Ctx, snap: StatsSnapshot) {
     const rec = ctx.data.recall[src.sourceSlug];
     if (!rec || src.recallGrade === null || src.recallGrade > 2 || !src.recallReviewedAt) continue;
     if (rec.handledReviewAt && rec.handledReviewAt >= src.recallReviewedAt) continue;
-    const ideas = missCandidates(rec);
+    // Ideas the reader linked after finishing count as linked now.
+    const file = ctx.app.vault.getAbstractFileByPath(rec.sourcePath);
+    const text = file instanceof TFile ? (ctx.app.metadataCache.getFileCache(file)?.links ?? []).map((l) => (l.displayText ?? l.link).toLowerCase()) : [];
+    const ideas = missCandidates(rec).filter((i) => !text.includes(i.term.toLowerCase()));
     if (!ideas.length) continue;
     const id = `misses:${src.sourceSlug}`;
     const finish = (terms: string[]) => {
