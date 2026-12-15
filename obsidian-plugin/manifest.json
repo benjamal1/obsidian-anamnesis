@@ -1,9 +1,9 @@
 {
   "id": "aieduc-annotate",
-  "name": "AIEDUC Annotate",
-  "version": "0.1.0",
+  "name": "Co-reader",
+  "version": "0.2.0",
   "minAppVersion": "1.14.0",
-  "description": "Turn highlights into empty-note links and let an agent pick the concept name.",
+  "description": "Marks become atomic notes and Anki cards, questions get answers while you read, and a next-day recall card brings back what you missed.",
   "author": "Benjamin Jamal",
   "isDesktopOnly": true
 }

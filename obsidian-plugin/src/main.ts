@@ -1,100 +1,212 @@
-import { ChildProcess, spawn } from "child_process";
-import { App, Editor, MarkdownView, Notice, Plugin, PluginSettingTab, Setting, TFile } from "obsidian";
 import {
-  buildPrompt, findLinkAt, firstHeading, locateLink, paragraphAround, resolveLinkTarget, validateName, validateSelection,
-} from "./annotate";
+  debounce, Editor, FileSystemAdapter, MarkdownView, Menu, Notice, Plugin, PluginSettingTab, requestUrl, Setting, TFile, type App, type WorkspaceLeaf,
+} from "obsidian";
+import type { AgentOpts } from "./agent/run";
+import { killAll, runJson } from "./agent/run";
+import { SKILL_FILES, SKILLS } from "./agent/skills";
+import { makeAnki, AnkiClosedError, type AnkiCall } from "./anki/connect";
+import { guarded } from "./anki/guard";
+import { resolveLinkTarget, validateSelection } from "./annotate";
+import { Bm25Index } from "./connect/bm25";
+import { KINDS } from "./core/kinds";
+import { markAt, markKey, parseMarks } from "./core/marks";
+import { DEFAULT_SETTINGS, EMPTY_DATA, type Ctx, type PluginData } from "./flows/ctx";
+import { findConnections } from "./flows/connections";
+import { handleLink, isSeen, markSeen, snapshotMarks } from "./flows/marks";
+import { QuestionQueue } from "./flows/questions";
+import { checkStats, finishSource, statusFor } from "./flows/recall";
+import { fillSourceProperties, isSourceNote, sourceInfo, depthOf } from "./flows/source";
+import { KIND_NAMES, type Depth, type Kind, type LinkMark, type QuestionMark, type StatsSnapshot } from "./types";
+import { KindSuggest } from "./ui/kindsuggest";
+import { CoreaderView, VIEW_TYPE_COREADER } from "./ui/panel";
+import { StatsView, VIEW_TYPE_STATS } from "./ui/statsview";
+import { StatusLine } from "./ui/statusline";
+import { PanelStore } from "./ui/store";
 
-interface Settings {
-  ompPath: string;
-  model: string;
-}
-const DEFAULTS: Settings = {
-  ompPath: "/Users/benjaminjamal/Library/Application Support/Tern/omp/bin/omp",
-  model: "anthropic/claude-haiku-5-5",
-};
-const TIMEOUT_MS = 60_000;
+/** Wait this long after the last edit before acting on a finished mark. */
+const SETTLE_MS = 1200;
 
-function runAgent(ompPath: string, model: string, prompt: string, cwd: string, onChild: (c: ChildProcess) => void): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const child = spawn(ompPath, ["-p", "--no-session", "--no-tools", "--model", model, "--thinking", "off", prompt], {
-      cwd,
-      stdio: ["ignore", "pipe", "pipe"],
-    });
-    onChild(child);
-    let out = "";
-    let err = "";
-    let timedOut = false;
-    const timer = setTimeout(() => {
-      timedOut = true;
-      child.kill();
-    }, TIMEOUT_MS);
-    child.stdout.on("data", (d) => (out += d));
-    child.stderr.on("data", (d) => (err += d));
-    child.on("error", (e) => {
-      clearTimeout(timer);
-      reject(e);
-    });
-    child.on("close", (code) => {
-      clearTimeout(timer);
-      if (timedOut) reject(new Error("timed out after 60 s"));
-      else if (code !== 0) reject(new Error(err.trim().slice(0, 200) || `exit code ${code}`));
-      else resolve(out);
-    });
-  });
-}
-
-export default class AnnotatePlugin extends Plugin {
-  settings: Settings = DEFAULTS;
-  private busy = false;
-  private child: ChildProcess | null = null;
-  private unloaded = false;
-
-  onunload() {
-    this.unloaded = true;
-    this.child?.kill();
-  }
+export default class CoreaderPlugin extends Plugin {
+  data: PluginData = structuredClone(EMPTY_DATA);
+  store = new PanelStore();
+  index = new Bm25Index();
+  ctx!: Ctx;
+  private statusLine!: StatusLine;
+  private questions!: QuestionQueue;
+  private markQueue: Promise<void> = Promise.resolve();
+  private aborts = new Set<AbortController>();
 
   async onload() {
-    this.settings = { ...DEFAULTS, ...(await this.loadData()) };
-    this.addSettingTab(new AnnotateSettingTab(this.app, this));
+    const saved = (await this.loadData()) as Partial<PluginData> | null;
+    this.data = { ...structuredClone(EMPTY_DATA), ...saved, settings: { ...DEFAULT_SETTINGS, ...saved?.settings, versions: { ...DEFAULT_SETTINGS.versions, ...saved?.settings?.versions } } };
+    if (!this.data.settings.ompPath) this.data.settings.ompPath = defaultOmpPath();
+    this.ctx = this.makeCtx();
+    this.questions = new QuestionQueue(this.ctx);
+    this.statusLine = new StatusLine(this);
 
+    this.registerView(VIEW_TYPE_COREADER, (leaf) => new CoreaderView(leaf, this.store, () => this.data.settings.versions, {
+      setDepth: (d) => void this.setDepth(d),
+      finish: () => void this.finishActive(),
+      cancel: () => this.cancelAll(),
+    }));
+    this.registerView(VIEW_TYPE_STATS, (leaf) => new StatsView(leaf));
+    this.registerEditorSuggest(new KindSuggest(this.app, Object.fromEntries(KIND_NAMES.map((k) => [k, KINDS[k].maxCards ? `${KINDS[k].minCards}-${KINDS[k].maxCards} cards` : "no cards"])) as Record<Kind, string>));
+    this.addSettingTab(new CoreaderSettingTab(this.app, this));
+    this.addCommands();
+
+    const onEdit = debounce((editor: Editor, file: TFile) => this.scanMarks(editor, file), SETTLE_MS, true);
+    this.registerEvent(this.app.workspace.on("editor-change", (editor, info) => {
+      if (info.file && isSourceNote(this.ctx, info.file)) onEdit(editor, info.file);
+    }));
+    this.registerEvent(this.app.workspace.on("file-open", (file) => void this.onOpen(file)));
+    this.registerEvent(this.app.workspace.on("editor-menu", (menu, editor, view) => this.editorMenu(menu, editor, view)));
+    this.registerEvent(this.app.vault.on("modify", (f) => f instanceof TFile && f.extension === "md" && void this.app.vault.cachedRead(f).then((c) => this.index.upsertNote(f.path, c))));
+    this.registerEvent(this.app.vault.on("delete", (f) => this.index.removeNote(f.path)));
+    this.registerEvent(this.app.vault.on("rename", (f, old) => {
+      this.index.removeNote(old);
+      if (f instanceof TFile && f.extension === "md") void this.app.vault.cachedRead(f).then((c) => this.index.upsertNote(f.path, c));
+    }));
+
+    this.app.workspace.onLayoutReady(async () => {
+      for (const f of this.app.vault.getMarkdownFiles()) this.index.upsertNote(f.path, await this.app.vault.cachedRead(f));
+      await this.onOpen(this.app.workspace.getActiveFile());
+    });
+  }
+
+  onunload() {
+    this.cancelAll();
+    killAll();
+    this.statusLine.destroy();
+  }
+
+  private makeCtx(): Ctx {
+    const plugin = this;
+    const post = async (body: string) => {
+      try {
+        const r = await requestUrl({ url: "http://127.0.0.1:8765", method: "POST", body, contentType: "application/json", throw: false });
+        return r.text;
+      } catch (e) {
+        throw new AnkiClosedError();
+      }
+    };
+    const anki: AnkiCall = guarded(makeAnki(post));
+    const adapter = this.app.vault.adapter;
+    const cwd = adapter instanceof FileSystemAdapter ? adapter.getBasePath() : process.cwd();
+    return {
+      app: this.app,
+      get data() {
+        return plugin.data;
+      },
+      save: () => this.saveData(this.data),
+      store: this.store,
+      anki,
+      index: this.index,
+      stats: null as StatsSnapshot | null,
+      agent: (model, signal): AgentOpts => ({
+        ompPath: this.data.settings.ompPath,
+        model: model === "fast" ? this.data.settings.fastModel : this.data.settings.strongModel,
+        system: SKILLS["coreader-vault-standards"],
+        cwd,
+        signal,
+      }),
+      vaultName: this.app.vault.getName(),
+      busy: (text) => {
+        const ac = new AbortController();
+        this.aborts.add(ac);
+        this.store.setHeader({ busy: text });
+        return {
+          signal: ac.signal,
+          done: () => {
+            this.aborts.delete(ac);
+            if (this.store.header.busy === text) this.store.setHeader({ busy: null });
+          },
+        };
+      },
+      refreshStatus: (file) => this.refreshStatus(file ?? this.app.workspace.getActiveFile()),
+    };
+  }
+
+  private cancelAll() {
+    for (const ac of this.aborts) ac.abort();
+    this.aborts.clear();
+    this.store.setHeader({ busy: null });
+  }
+
+  private addCommands() {
+    this.addCommand({ id: "open-panel", name: "Open panel", icon: "book-open-check", callback: () => void this.openPanel() });
     this.addCommand({
       id: "link-as-atomic-note",
-      name: "Link as atomic note",
+      name: "Link selection as atomic note",
+      icon: "link",
       editorCheckCallback: (checking, editor) => {
-        if (!this.linkTarget(editor)) return false;
+        const t = this.linkTarget(editor);
+        if (!t) return false;
         if (!checking) this.makeLink(editor);
         return true;
       },
     });
     this.addCommand({
-      id: "rename-link",
-      name: "Rename link with agent",
-      editorCheckCallback: (checking, editor, ctx) => {
-        if (!this.plainLinkAt(editor) || !(ctx instanceof MarkdownView) || !ctx.file) return false;
-        if (!checking) void this.renameLink(editor, ctx.file);
+      id: "find-connections",
+      name: "Find connections for selection",
+      icon: "git-fork",
+      editorCheckCallback: (checking, editor, view) => {
+        const sel = editor.getSelection().trim();
+        if (!sel || !(view instanceof MarkdownView) || !view.file) return false;
+        if (!checking) void findConnections(this.ctx, view.file, editor, sel, sel);
         return true;
       },
     });
-
-    this.registerEvent(
-      this.app.workspace.on("editor-menu", (menu, editor, view) => {
-        if (this.linkTarget(editor, true)) {
-          menu.addItem((i) => i.setTitle("Link as atomic note").setIcon("link").onClick(() => this.makeLink(editor, true)));
-        }
-        const file = view instanceof MarkdownView ? view.file : null;
-        if (file && this.plainLinkAt(editor)) {
-          menu.addItem((i) => i.setTitle("Rename link with agent").setIcon("wand").onClick(() => void this.renameLink(editor, file)));
-        }
-      }),
-    );
+    this.addCommand({
+      id: "ask-connection",
+      name: "Ask for a connection",
+      icon: "messages-square",
+      checkCallback: (checking) => {
+        const file = this.app.workspace.getActiveFile();
+        if (!file) return false;
+        if (!checking) new AskModal(this.app, (q) => void findConnections(this.ctx, file, this.app.workspace.activeEditor?.editor ?? null, q, "")).open();
+        return true;
+      },
+    });
+    this.addCommand({
+      id: "finish-reading",
+      name: "Finish reading this source",
+      icon: "flag",
+      checkCallback: (checking) => {
+        const f = this.app.workspace.getActiveFile();
+        if (!isSourceNote(this.ctx, f)) return false;
+        if (!checking) void this.finishActive();
+        return true;
+      },
+    });
+    this.addCommand({ id: "refresh-stats", name: "Refresh Anki stats", icon: "refresh-cw", callback: () => void this.refreshStats(true) });
+    this.addCommand({ id: "open-stats", name: "Open Anki stats", icon: "bar-chart-2", callback: () => void this.openStats() });
+    this.addCommand({
+      id: "cancel",
+      name: "Cancel agent work",
+      icon: "square",
+      checkCallback: (checking) => {
+        if (!this.aborts.size) return false;
+        if (!checking) this.cancelAll();
+        return true;
+      },
+    });
+    this.addCommand({ id: "install-skills", name: "Install packaged skills into this vault", icon: "package", callback: () => void this.installSkills() });
   }
 
-  /** What the link command would replace, or null when it does not apply. */
-  private linkTarget(editor: Editor, fromMenu = false): { from: number; to: number; line: number; raw: string } | null {
+  private editorMenu(menu: Menu, editor: Editor, view: unknown) {
+    const file = view instanceof MarkdownView ? view.file : null;
+    const sel = editor.getSelection().trim();
+    const hasLink = !!this.linkTarget(editor, true);
+    if (!hasLink && !(sel && file)) return;
+    menu.addSeparator();
+    if (hasLink) menu.addItem((i) => i.setSection("coreader").setTitle("Link selection as atomic note").setIcon("link").onClick(() => this.makeLink(editor, true)));
+    if (sel && file) menu.addItem((i) => i.setSection("coreader").setTitle("Find connections for selection").setIcon("git-fork").onClick(() => void findConnections(this.ctx, file, editor, sel, sel)));
+  }
+
+  private linkTarget(editor: Editor, fromMenu = false) {
     const a = editor.getCursor("from");
     const b = editor.getCursor("to");
-    if (a.line !== b.line) return { from: a.ch, to: b.ch, line: a.line, raw: editor.getSelection() };
+    if (a.line !== b.line || a.ch === b.ch) return a.line === b.line && fromMenu ? (() => { const t = resolveLinkTarget(editor.getLine(a.line), a.ch, b.ch, true); return t && { ...t, line: a.line }; })() : null;
     const t = resolveLinkTarget(editor.getLine(a.line), a.ch, b.ch, fromMenu);
     return t && { ...t, line: a.line };
   }
@@ -107,100 +219,163 @@ export default class AnnotatePlugin extends Plugin {
       new Notice(v.reason);
       return;
     }
-    editor.replaceRange(`[[${v.text}]]`, { line: t.line, ch: t.from }, { line: t.line, ch: t.to });
+    editor.transaction({ changes: [{ from: { line: t.line, ch: t.from }, to: { line: t.line, ch: t.to }, text: `[[${v.text}]]` }] });
   }
 
-  private plainLinkAt(editor: Editor) {
-    const c = editor.getCursor();
-    const l = findLinkAt(editor.getLine(c.line), c.ch);
-    return l && l.alias === null ? l : null;
+  private async openPanel() {
+    const leaves = this.app.workspace.getLeavesOfType(VIEW_TYPE_COREADER);
+    const leaf: WorkspaceLeaf = leaves[0] ?? this.app.workspace.getRightLeaf(false)!;
+    if (!leaves.length) await leaf.setViewState({ type: VIEW_TYPE_COREADER, active: false });
+    this.app.workspace.revealLeaf(leaf);
   }
 
-  private async renameLink(editor: Editor, file: TFile) {
-    if (this.busy) {
-      new Notice("Agent already running.");
+  private async openStats() {
+    const snap = await checkStats(this.ctx, true);
+    if (!snap) {
+      new Notice("Anki is closed. Open Anki, then run Open Anki stats again.", 8000);
       return;
     }
-    const cursor = editor.getCursor();
-    const link = this.plainLinkAt(editor);
-    if (!link) return;
-    const original = link.target;
-    const lines = editor.getValue().split("\n");
-    const prompt = buildPrompt({
-      text: original,
-      context: paragraphAround(lines, cursor.line),
-      title: firstHeading(editor.getValue(), file.basename),
-    });
-    const base = (this.app.vault.adapter as { getBasePath?: () => string }).getBasePath?.();
-    this.busy = true;
-    const running = new Notice(`Asking agent to name "${original}"...`, 0);
-    let name: string | null;
-    try {
-      const out = await runAgent(this.settings.ompPath, this.settings.model, prompt, base ?? process.cwd(), (c) => (this.child = c));
-      name = validateName(out);
-      if (!name) {
-        new Notice(`Agent gave an invalid name: ${out.trim().slice(0, 80)}`);
-        return;
+    const leaf = this.app.workspace.getLeaf("tab");
+    await leaf.setViewState({ type: VIEW_TYPE_STATS, active: true });
+    const titles = Object.fromEntries(Object.entries(this.data.recall).map(([slug, r]) => [slug, r.sourceTitle]));
+    (leaf.view as StatsView).setData(snap, titles);
+  }
+
+  /** Find marks that are complete, new, and not under the cursor; act on them in order. */
+  private scanMarks(editor: Editor, file: TFile) {
+    if (this.app.workspace.getActiveFile()?.path !== file.path) return;
+    const cur = editor.getCursor();
+    const marks = parseMarks(editor.getValue());
+    const under = markAt(marks, cur.line, cur.ch);
+    for (const m of marks) {
+      if (m === under || m.type === "footnote") continue;
+      const key = markKey(m);
+      if (isSeen(file.path, key)) continue;
+      if (m.type === "question") {
+        markSeen(file.path, key);
+        this.questions.ask({ file, q: m as QuestionMark, paragraph: editor.getLine(m.line) });
+        continue;
       }
-    } catch (e) {
-      if (!this.unloaded) new Notice(`Agent failed: ${(e as Error).message}`);
-      return;
-    } finally {
-      running.hide();
-      this.busy = false;
-      this.child = null;
+      markSeen(file.path, key);
+      const link = m as LinkMark;
+      this.markQueue = this.markQueue.then(() => handleLink(this.ctx, file, editor, link)).catch((e) => console.error("co-reader", e));
     }
-    if (this.unloaded) return;
+  }
 
-    // The note may have changed during the call. Find the link first; if it is gone, rename nothing.
-    const find = (targets: string[]) => locateLink(editor.getValue().split("\n"), targets, cursor.line, link.from);
-    if (!find([original])) {
-      new Notice(`The link [[${original}]] is gone from this note; nothing renamed. Suggested name: ${name}`);
+  private async onOpen(file: TFile | null) {
+    if (!isSourceNote(this.ctx, file)) {
+      this.refreshStatus(file);
       return;
     }
+    const content = await this.app.vault.read(file);
+    snapshotMarks(file.path, content);
+    const s = sourceInfo(this.ctx, file);
+    this.store.setHeader({ sourcePath: file.path, sourceTitle: s.title, depth: depthOf(this.ctx, s), finished: !!this.data.recall[s.slug] });
+    void fillSourceProperties(this.ctx, file, content);
+    await this.refreshStats(false);
+  }
 
-    // Rename an existing note so other links update.
-    const existing = this.app.metadataCache.getFirstLinkpathDest(original, file.path);
-    if (existing && existing.basename !== name) {
-      const dir = existing.parent && existing.parent.path !== "/" ? existing.parent.path + "/" : "";
-      await this.app.fileManager.renameFile(existing, `${dir}${name}.${existing.extension}`);
-    }
+  private async refreshStats(force: boolean) {
+    await checkStats(this.ctx, force);
+    this.refreshStatus(this.app.workspace.getActiveFile());
+  }
 
-    // Obsidian may have rewritten the link during the file rename; look again right before editing.
-    const now = find([original, name]);
-    if (!now) {
-      new Notice(`Renamed the note to ${name}, but the link in this note moved; alias not set.`);
-      return;
+  private refreshStatus(file: TFile | null) {
+    const text = statusFor(this.ctx, file);
+    this.store.setHeader({ statusLine: text });
+    this.statusLine.render(text, this.data.settings.versions.statusLine, this.app.workspace.getActiveViewOfType(MarkdownView));
+  }
+
+  private async setDepth(d: Depth) {
+    const path = this.store.header.sourcePath;
+    if (!path) return;
+    this.data.depth[path] = d;
+    this.store.setHeader({ depth: d });
+    await this.saveData(this.data);
+  }
+
+  private async finishActive() {
+    const f = this.app.workspace.getActiveFile();
+    if (isSourceNote(this.ctx, f)) await finishSource(this.ctx, f);
+  }
+
+  private async installSkills() {
+    let added = 0;
+    for (const s of SKILL_FILES) {
+      const path = `.agents/skills/${s.name}/SKILL.md`;
+      if (await this.app.vault.adapter.exists(path)) continue;
+      await this.app.vault.adapter.mkdir(`.agents/skills/${s.name}`);
+      await this.app.vault.adapter.write(path, s.text);
+      added++;
     }
-    if (now.alias === null) {
-      editor.replaceRange(`[[${name}|${original}]]`, { line: now.line, ch: now.from }, { line: now.line, ch: now.to });
-    }
-    new Notice(`Renamed to ${name}`);
+    new Notice(added ? `Installed ${added} skill(s) into .agents/skills.` : "All packaged skills are already installed.");
   }
 
   async saveSettings() {
-    await this.saveData(this.settings);
+    await this.saveData(this.data);
+    this.refreshStatus(this.app.workspace.getActiveFile());
   }
 }
 
-class AnnotateSettingTab extends PluginSettingTab {
-  constructor(app: App, private plugin: AnnotatePlugin) {
+function defaultOmpPath(): string {
+  const home = process.env.HOME ?? "";
+  return `${home}/Library/Application Support/Tern/omp/bin/omp`;
+}
+
+class AskModal extends (require("obsidian").Modal as typeof import("obsidian").Modal) {
+  constructor(app: App, private onAsk: (q: string) => void) {
+    super(app);
+  }
+  onOpen() {
+    this.setTitle("Ask for a connection");
+    const input = this.contentEl.createEl("input", { type: "text", attr: { placeholder: "e.g. what else in my notes explains this?" } });
+    input.addClass("coreader-ask-input");
+    new Setting(this.contentEl).addButton((b) => b.setButtonText("Ask").setCta().onClick(() => this.submit(input.value)));
+    input.addEventListener("keydown", (e) => e.key === "Enter" && this.submit(input.value));
+    input.focus();
+  }
+  private submit(q: string) {
+    if (!q.trim()) return;
+    this.close();
+    this.onAsk(q.trim());
+  }
+}
+
+class CoreaderSettingTab extends PluginSettingTab {
+  constructor(app: App, private plugin: CoreaderPlugin) {
     super(app, plugin);
   }
   display() {
     const el = this.containerEl;
     el.empty();
-    new Setting(el).setName("omp path").setDesc("Absolute path to the omp binary.").addText((t) =>
-      t.setValue(this.plugin.settings.ompPath).onChange(async (v) => {
-        this.plugin.settings.ompPath = v.trim();
-        await this.plugin.saveSettings();
-      }),
-    );
-    new Setting(el).setName("Model").setDesc("Model passed to omp --model.").addText((t) =>
-      t.setValue(this.plugin.settings.model).onChange(async (v) => {
-        this.plugin.settings.model = v.trim();
-        await this.plugin.saveSettings();
-      }),
-    );
+    const s = this.plugin.data.settings;
+    const save = () => void this.plugin.saveSettings();
+    new Setting(el).setName("omp path").setDesc("Absolute path to the omp binary that runs the agent.").addText((t) => t.setValue(s.ompPath).onChange((v) => ((s.ompPath = v.trim()), save())))
+      .addButton((b) => b.setButtonText("Test").onClick(async () => {
+        try {
+          await runJson({ ompPath: s.ompPath, model: s.fastModel, system: SKILLS["coreader-vault-standards"], cwd: "/tmp" }, "Reply ok=true.", { type: "object", properties: { ok: { type: "boolean" } }, required: ["ok"] }, (x) => x);
+          new Notice("omp works.");
+        } catch (e) {
+          new Notice(`omp test failed: ${(e as Error).message}`, 8000);
+        }
+      }));
+    new Setting(el).setName("Fast model").setDesc("Kind guesses, names, notes, connections, property guesses.").addText((t) => t.setValue(s.fastModel).onChange((v) => ((s.fastModel = v.trim()), save())));
+    new Setting(el).setName("Strong model").setDesc("Cards, answers, idea lists.").addText((t) => t.setValue(s.strongModel).onChange((v) => ((s.strongModel = v.trim()), save())));
+    new Setting(el).setName("Atomic note folder").setDesc("Where new Atomic notes are saved.").addText((t) => t.setValue(s.atomicFolder).onChange((v) => ((s.atomicFolder = v.trim().replace(/\/$/, "")), save())));
+    new Setting(el).setName("Anki").setDesc("Cards go to the Co-reader deck, one subdeck per course or topic, through AnkiConnect.").addButton((b) => b.setButtonText("Test").onClick(async () => {
+      try {
+        const v = await this.plugin.ctx.anki<number>("version");
+        new Notice(`AnkiConnect works (version ${v}).`);
+      } catch (e) {
+        new Notice(e instanceof AnkiClosedError ? "Anki is closed. Open Anki with AnkiConnect installed." : `Anki test failed: ${(e as Error).message}`, 8000);
+      }
+    }));
+    new Setting(el).setName("Versions").setHeading().setDesc("Try each version, then keep the one that feels right.");
+    const pick = <K extends keyof typeof s.versions>(key: K, name: string, desc: string, opts: Record<string, string>) =>
+      new Setting(el).setName(name).setDesc(desc).addDropdown((d) => d.addOptions(opts).setValue(s.versions[key]).onChange((v) => ((s.versions[key] = v as (typeof s.versions)[K]), save())));
+    pick("statusLine", "Recall status line", "Where the one-line recall status shows.", { statusbar: "Status bar", "above-note": "Line above the note" });
+    pick("kindConfirm", "Kind confirm", "How you confirm a guessed kind for a link with no label.", { panel: "In the panel", menu: "Menu at the link" });
+    pick("guessLayout", "Guess-first layout", "How the multiple-choice question and its answer show.", { stacked: "Stacked", cards: "One card at a time" });
+    pick("misses", "Missed ideas", "How missed ideas from a weak recall show.", { "one-at-a-time": "One at a time", checklist: "Checklist" });
   }
 }

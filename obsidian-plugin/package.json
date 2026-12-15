@@ -1,6 +1,6 @@
 {
   "name": "aieduc-annotate",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "scripts": {
     "build": "bun build src/main.ts --outfile main.js --format cjs --external obsidian --external electron --target node",
@@ -11,6 +11,7 @@
     "@types/bun": "^1.4.5",
     "@types/node": "^26.6.11",
     "obsidian": "^1.14.4",
+    "playwright-core": "1.65.2",
     "typescript": "^7.0.2"
   }
 }

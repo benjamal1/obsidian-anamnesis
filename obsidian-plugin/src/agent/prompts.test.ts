@@ -48,7 +48,7 @@ describe("reply checks that depend on the request", () => {
     expect(out.guesses).toEqual([g("authors", ["Langdon Winner"])]);
   });
 
-  test("card ids get the note name prefix", () => {
+  test("card ids get the note slug prefix the gate accepts", () => {
     const call = cardsPrompt({
       noteName: "SocialDeterminationTechnology",
       kind: "definition",
@@ -69,13 +69,13 @@ describe("reply checks that depend on the request", () => {
       ],
       imageOcclusionHint: "",
     });
-    expect(out.cards.map((c) => c.id)).toEqual(["SocialDeterminationTechnology.term", "SocialDeterminationTechnology.contrast"]);
+    expect(out.cards.map((c) => c.id)).toEqual(["social-determination-technology.term", "social-determination-technology.contrast"]);
   });
 
   test("new-angle card id is <note>.<lens>-n", () => {
     const call = newAnglePrompt({ noteName: "Moses-LowBridges", kind: "claim", body: "b", existingCards: [], lensOrder: LENSES });
     const out = call.validate({ card: { id: "whatever", text: "t", extra: "" }, lens: "new case" });
-    expect(out.card.id).toBe("Moses-LowBridges.new-case-n");
+    expect(out.card.id).toBe("moses-low-bridges.new-case-n");
   });
 
   test("note draft prompt gives the source link with heading", () => {

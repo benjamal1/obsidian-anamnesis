@@ -1,0 +1,87 @@
+import type { App, TFile } from "obsidian";
+import type { AnkiCall } from "../anki/connect";
+import type { AgentOpts } from "../agent/run";
+import type { Bm25Index } from "../connect/bm25";
+import type { PanelStore } from "../ui/store";
+import type { CardDraft, Depth, Idea, Kind, StatsSnapshot, Versions } from "../types";
+
+export interface Settings {
+  ompPath: string;
+  fastModel: string;
+  strongModel: string;
+  atomicFolder: string;
+  versions: Versions;
+}
+
+export const DEFAULT_SETTINGS: Settings = {
+  ompPath: "",
+  fastModel: "anthropic/claude-haiku-5-5",
+  strongModel: "anthropic/claude-sonnet-5",
+  atomicFolder: "03 RESOURCES/Atomic Notes",
+  versions: { statusLine: "statusbar", kindConfirm: "panel", guessLayout: "stacked", misses: "one-at-a-time" },
+};
+
+/** Cards that could not be pushed because Anki was closed. */
+export interface PendingPush {
+  notePath: string;
+  deck: string;
+  sourceSlug: string;
+  kind: Kind;
+  cards: CardDraft[];
+}
+
+export interface RecallRecord {
+  sourcePath: string;
+  sourceTitle: string;
+  noteId: number;
+  ideas: Idea[];
+  /** Review time (ms) of the recall grade the reader already handled. */
+  handledReviewAt: number | null;
+  done: string[]; // idea terms confirmed or skipped
+}
+
+export interface PluginData {
+  settings: Settings;
+  depth: Record<string, Depth>;
+  askedProps: Record<string, true>;
+  picks: Record<string, string[]>; // source path -> missed MCQ picks, fed to notes and cards
+  pending: PendingPush[];
+  recall: Record<string, RecallRecord>; // by source slug
+  offeredWeak: string[]; // anki-id values already offered a new angle
+  statsDay: string; // Anki day of the last stats read
+}
+
+export const EMPTY_DATA: PluginData = {
+  settings: DEFAULT_SETTINGS,
+  depth: {},
+  askedProps: {},
+  picks: {},
+  pending: [],
+  recall: {},
+  offeredWeak: [],
+  statsDay: "",
+};
+
+/** Everything a flow needs from the plugin. */
+export interface Ctx {
+  app: App;
+  data: PluginData;
+  save(): Promise<void>;
+  store: PanelStore;
+  anki: AnkiCall;
+  index: Bm25Index;
+  stats: StatsSnapshot | null;
+  agent(model: "fast" | "strong", signal?: AbortSignal): AgentOpts;
+  vaultName: string;
+  /** Show work in the panel header with a Cancel button; returns the signal and a done() to clear it. */
+  busy(text: string): { signal: AbortSignal; done(): void };
+  refreshStatus(file?: TFile | null): void;
+}
+
+/** Anki's day rolls over at 4 am local time. */
+export function ankiDay(now = new Date()): string {
+  const d = new Date(now.getTime() - 4 * 3600_000);
+  return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
+}
+
+export const todayIso = () => window.moment().format("YYYY-MM-DD");

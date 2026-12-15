@@ -22,6 +22,10 @@ import {
   type PropertyReply,
 } from "./schemas";
 import { SKILLS } from "./skills";
+import { tagSlug } from "../core/slug";
+
+/** Card ids start with the note name as a lowercase slug, as the gate requires. */
+const noteSlug = (name: string) => tagSlug(name);
 
 export interface StreamCall {
   system: string;
@@ -102,7 +106,7 @@ export function cardsPrompt(p: {
   sourceAuthor: string;
   missedPicks: string[];
 }): JsonCall<CardsReply> {
-  const prefix = `${p.noteName}.`;
+  const prefix = `${noteSlug(p.noteName)}.`;
   const count =
     p.maxCards === 0
       ? "Write no cards. Give an Image Occlusion hint naming the labels to occlude."
@@ -121,7 +125,7 @@ ${block("source-sentence", p.sentence)}`,
     schema: CARDS_SCHEMA,
     validate: (x) => {
       const reply = validateCardsReply(x);
-      for (const c of reply.cards) if (!c.id.startsWith(prefix)) c.id = prefix + c.id;
+      for (const c of reply.cards) c.id = prefix + tagSlug(c.id.startsWith(prefix) ? c.id.slice(prefix.length) : c.id.split(".").pop()!);
       return reply;
     },
   };
@@ -258,7 +262,7 @@ ${block("note", p.body)}`,
     schema: NEW_ANGLE_SCHEMA,
     validate: (x) => {
       const reply = validateNewAngle(x);
-      return { ...reply, card: { ...reply.card, id: `${p.noteName}.${reply.lens.replace(/ /g, "-")}-n` } };
+      return { ...reply, card: { ...reply.card, id: `${noteSlug(p.noteName)}.${reply.lens.replace(/ /g, "-")}-n` } };
     },
   };
 }
