@@ -1,5 +1,5 @@
 import {
-  debounce, Editor, FileSystemAdapter, MarkdownView, Menu, Notice, Plugin, PluginSettingTab, requestUrl, Setting, TFile, type App, type WorkspaceLeaf,
+  debounce, Editor, FileSystemAdapter, MarkdownView, Menu, Modal, Notice, Plugin, PluginSettingTab, requestUrl, Setting, TFile, type App, type WorkspaceLeaf,
 } from "obsidian";
 import type { AgentOpts } from "./agent/run";
 import { killAll, runJson } from "./agent/run";
@@ -313,13 +313,15 @@ function defaultOmpPath(): string {
   return `${home}/Library/Application Support/Tern/omp/bin/omp`;
 }
 
-class AskModal extends (require("obsidian").Modal as typeof import("obsidian").Modal) {
+class AskModal extends Modal {
   constructor(app: App, private onAsk: (q: string) => void) {
     super(app);
   }
   onOpen() {
     this.setTitle("Ask for a connection");
-    const input = this.contentEl.createEl("input", { type: "text", attr: { placeholder: "e.g. what else in my notes explains this?" } });
+    const label = this.contentEl.createEl("label", { text: "What connection are you looking for? Name one you have in mind, or ask in general.", attr: { for: "coreader-ask" } });
+    label.addClass("coreader-ask-label");
+    const input = this.contentEl.createEl("input", { type: "text", attr: { id: "coreader-ask" } });
     input.addClass("coreader-ask-input");
     new Setting(this.contentEl).addButton((b) => b.setButtonText("Ask").setCta().onClick(() => this.submit(input.value)));
     input.addEventListener("keydown", (e) => e.key === "Enter" && this.submit(input.value));

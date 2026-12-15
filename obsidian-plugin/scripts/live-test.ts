@@ -160,20 +160,21 @@ await step("6", "type [[term]] with no label: agent guesses, reader picks the ki
 
 await step("7", "undo within 8 s reverts the link, the note and the cards", async () => {
   await idle(ob);
-  const anki0 = (await coreaderNotes()).length;
+  const ozanne = () => anki<number[]>("findNotes", { query: "tag:anki-id::robert-ozanne*" }).then((x) => x.length);
+  const anki0 = await ozanne();
   await mark(ob, "Robert Ozanne", "person");
   await waitFor(ob, `return [...document.querySelectorAll(".notice")].some(n => /Saved \\S*Ozanne/i.test(n.textContent)) ? 1 : 0;`, 120000);
-  const anki1 = (await coreaderNotes()).length;
+  const anki1 = await ozanne();
   const name = await ob.ev<string>(`return app.vault.getFiles().find(f => f.path.startsWith("${ATOMIC}/") && /Ozanne/.test(f.basename))?.path ?? "";`);
   await ob.page.screenshot({ path: `${OUT}undo-notice.png` });
   await ob.page.locator(".notice", { hasText: /Saved \S*Ozanne/ }).locator("button", { hasText: "Undo" }).click();
   await sleep(2500);
-  const anki2 = (await coreaderNotes()).length;
+  const anki2 = await ozanne();
   const gone = !(await exists(ob, name));
   const line = (await lineWith(ob, "Ozanne")) ?? "";
   const around = line.slice(Math.max(0, line.indexOf("Ozanne") - 30), line.indexOf("Ozanne") + 40);
-  assert(gone && anki2 === anki0 && /\[\[Robert Ozanne\]\]%%person%%/.test(line), `gone=${gone} anki ${anki0}->${anki1}->${anki2} text: ${around}`);
-  return `note ${name} trashed; Anki coreader notes ${anki0} -> ${anki1} -> ${anki2}; text back to: ${around}`;
+  assert(gone && anki1 > anki0 && anki2 === anki0 && /\[\[Robert Ozanne\]\]%%person%%/.test(line), `gone=${gone} anki ${anki0}->${anki1}->${anki2} text: ${around}`);
+  return `note ${name} trashed; Ozanne cards in Anki ${anki0} -> ${anki1} -> ${anki2}; text back to: ${around}`;
 });
 
 await step("8", "blocked cards and card-less kinds are listed in the panel with the reason", async () => {

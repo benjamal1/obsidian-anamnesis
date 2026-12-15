@@ -299,3 +299,14 @@
     animation: none !important;
   }
 }
+
+.coreader-ask-label {
+  display: block;
+  margin-bottom: var(--size-4-2);
+  color: var(--text-normal);
+}
+
+.coreader-ask-input {
+  width: 100%;
+  min-height: 32px;
+}
