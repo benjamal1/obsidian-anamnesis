@@ -36,9 +36,9 @@ A scripted, self-playing web page that imitates Obsidian and Anki. Nothing calls
 
 ## Files
 
-- `prototype/live-coreader/index.html`: the walkthrough. Open it in a browser. Space pauses, arrow keys jump scenes, R restarts.
-- `prototype/live-coreader/record.ts`: renders the walkthrough frame by frame to `walkthrough.mp4`.
-- `FEYNMAN/2026-12-02/focal-length-1702.md`: the explanation the agent "writes".
+- `dev/prototypes/live-coreader/index.html`: the walkthrough. Open it in a browser. Space pauses, arrow keys jump scenes, R restarts.
+- `dev/prototypes/live-coreader/record.ts`: renders the walkthrough frame by frame to `walkthrough.mp4`.
+- `FEYNMAN/2026-12-02/focal-length-1702.md`: the explanation the agent "writes". Deleted Dec 14; it is in git history.
 
 ## Out of scope
 

@@ -3,4 +3,8 @@ node_modules/
 __pycache__/
 *.sqlite*
 obsidian-plugin/main.js
-prototype/live-coreader/stills/
+dev/prototypes/live-coreader/stills/
+dev/aieduc-testvault/.obsidian/workspace*.json
+dev/aieduc-testvault/.obsidian/plugins/*/*
+!dev/aieduc-testvault/.obsidian/plugins/fileclass/data.json
+dev/aieduc-testvault/.trash/

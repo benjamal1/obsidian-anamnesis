@@ -1,10 +1,10 @@
 // Real-UI test: right-click in the editor through CDP, click our menu item, read the result.
-// Needs Obsidian running with /tmp/aieduc-testvault open (scripts/reset-testvault.sh) and the plugin enabled.
+// Needs Obsidian running with dev/aieduc-testvault open (scripts/reset-testvault.sh) and the plugin enabled.
 // Run: bun scripts/click-test.ts
 import { mkdirSync } from "fs";
 
 const V = "vault=aieduc-testvault";
-const NOTE = "02 AREAS/YoutubeCourses/ImageProcessingCVNotes/FPCV01-ImageFormationOverview.md";
+const NOTE = "02 AREAS/Courses/ImageProcessingCVNotes/FPCV01-ImageFormationOverview.md";
 const OUT = new URL("./out/", import.meta.url).pathname;
 mkdirSync(OUT, { recursive: true });
 

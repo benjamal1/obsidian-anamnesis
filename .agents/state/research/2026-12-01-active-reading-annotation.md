@@ -14,11 +14,11 @@ How to read this: "Implies" is my reading of the evidence and is marked "(inferr
 
 ## What Benjamin already has (task 3)
 
-Plugin list is `potential/vault/obsidian-plugins.md` (folders in `~/BJsObsidianVault/.obsidian/plugins/`). Enabled plugins come from `~/BJsObsidianVault/.obsidian/community-plugins.json`.
+Plugin list is `dev/potential/vault/obsidian-plugins.md` (folders in `~/BJsObsidianVault/.obsidian/plugins/`). Enabled plugins come from `~/BJsObsidianVault/.obsidian/community-plugins.json`.
 
 | Finding | Detail | Source |
 | --- | --- | --- |
-| No dedicated highlighter plugin | No Highlightr, Colored Highlights or similar in the folder list. | `potential/vault/obsidian-plugins.md` |
+| No dedicated highlighter plugin | No Highlightr, Colored Highlights or similar in the folder list. | `dev/potential/vault/obsidian-plugins.md` |
 | Fast Text Color is installed and enabled | Syntax `~={id} text=~`. It colors the **text** (foreground), not a highlight background, per its README. The vault's colors map to Obsidian CSS variables (`--color-red`, `--color-yellow`, `--color-pink` and so on). Keybinds: R, O, Y, G, C, B, P (pink and purple both use P). | [README](https://github.com/Superschnizel/obsidian-fast-text-color); `.obsidian/plugins/fast-text-color/data.json` |
 | He already had a color key | `==Highlight==` = takeaways; yellow = stands out / less important; red = names; orange = titles; green = things to reference back (specifics, examples, things to implement); blue = year or number; pink = term defined. Filed under `archive/`, with a "Triage Status" 1 to 4 scale. | `01 PROJECTS/vault-standardization/archive/My Annotation System.md` |
 | The key is applied in agent-written summaries | `~={red}`, `~={blue}`, `~={pink}` and `==...==` appear in EDUC 1485 reading summaries. Who applied them is not recorded (inferred: an agent, since the summaries are written prose). | `02 AREAS/Class/EDUC1485/ReadingsSummaries/092426-cognitioninpractice-situatedcognition.md` |

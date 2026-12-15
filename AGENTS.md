@@ -8,13 +8,17 @@ Run the `domain-modeling` skill in every working session here. The annotation sy
 
 ## Layout
 
-- `potential/`: unmodified copies of existing skills under evaluation. They are inactive; promote one by copying it into `.agents/skills/`.
+- `README.md`: the folder map. Keep it current when folders change.
+- `obsidian-plugin/`: the plugin (prod). Its test harness is in `scripts/`.
+- `dev/`: test vault, prototypes, examples, and `potential/` (unmodified copies of skills under evaluation; promote one by copying it into `.agents/skills/`).
+- `docs/`: class work (assignment, presentation, report, research) and the process log.
+- `.agents/skills/`: project-only skills. Skills that already exist in the global harness do not go here.
 - `.agents/state/research/`: research artifacts, named `YYYY-MM-DD-topic.md`.
-- `PROCESS-LOG.md`: the process log (see below).
+- `docs/PROCESS-LOG.md`: the process log (see below).
 
 ## Process log
 
-`PROCESS-LOG.md` is Benjamin's dated record of how he built the project with AI. It feeds the final reflection and the AI Methods Note. It is not for submission.
+`docs/PROCESS-LOG.md` is Benjamin's dated record of how he built the project with AI. It feeds the final reflection and the AI Methods Note. It is not for submission.
 
 At the end of every working session, before the final reply, append this session's entries:
 
