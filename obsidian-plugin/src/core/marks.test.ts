@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { headingAbove, markAt, markKey, parseMarks, sentenceAround } from "./marks";
+import { countKeys, headingAbove, markAt, markKey, parseMarks, sentenceAround, takeNew } from "./marks";
 
 const note = [
   "---", // 0
@@ -110,5 +110,27 @@ describe("headingAbove", () => {
     expect(headingAbove(lines, 8)).toBe("Part One");
     expect(headingAbove(lines, 3)).toBe("Part One");
     expect(headingAbove(lines, 2)).toBeNull();
+  });
+});
+
+describe("takeNew", () => {
+  const doc = (s: string) => parseMarks(s);
+  test("old marks stay quiet; a second copy of a known link is new", () => {
+    const known = countKeys(doc("a [[X]]%%definition%% b"));
+    const marks = doc("a [[X]]%%definition%% b\nc [[X]]%%definition%% d");
+    const out = takeNew(known, marks, { line: 1, ch: 0 }, null);
+    expect(out.map((m) => m.line)).toEqual([1]);
+    expect(takeNew(known, marks, { line: 1, ch: 0 }, null)).toEqual([]);
+  });
+  test("the mark under the cursor waits until the cursor leaves", () => {
+    const known = new Map<string, number>();
+    const marks = doc("a [[Y]] b");
+    expect(takeNew(known, marks, { line: 0, ch: 5 }, marks[0])).toEqual([]);
+    expect(takeNew(known, marks, { line: 0, ch: 9 }, null).length).toBe(1);
+  });
+  test("deleting a mark lowers the count, so typing it again is new", () => {
+    const known = countKeys(doc("[[Z]]%%claim%%"));
+    takeNew(known, doc("nothing"), { line: 0, ch: 0 }, null);
+    expect(takeNew(known, doc("[[Z]]%%claim%%"), { line: 0, ch: 20 }, null).length).toBe(1);
   });
 });
