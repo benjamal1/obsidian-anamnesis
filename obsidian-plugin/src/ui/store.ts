@@ -11,6 +11,8 @@ const EMPTY_HEADER: PanelHeader = {
 };
 
 /** Panel state. Every change bumps the item's revision and notifies subscribers. */
+const MAX_PASSIVE = 3;
+
 export class PanelStore {
   header: PanelHeader;
   items: PanelItem[] = [];
@@ -33,8 +35,11 @@ export class PanelStore {
 
   upsert(item: PanelItem): void {
     const i = this.items.findIndex((x) => x.id === item.id);
-    if (i === -1) this.items.push(item);
+    if (i === -1) this.items.unshift(item);
     else this.items[i] = item;
+    // Newest first, and only the 3 newest passive lines stay, so the item that needs the reader is near the top.
+    let passive = 0;
+    this.items = this.items.filter((x) => !(x.type === "info" || x.type === "blocked-cards") || ++passive <= MAX_PASSIVE);
     this.revs.set(item.id, (this.revs.get(item.id) ?? 0) + 1);
     this.notify();
   }

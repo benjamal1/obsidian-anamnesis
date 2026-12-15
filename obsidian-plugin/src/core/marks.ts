@@ -218,3 +218,8 @@ export function takeNew(known: Map<string, number>, marks: Mark[], cursor: { lin
   }
   return out.sort((a, b) => a.line - b.line || a.from - b.from);
 }
+
+/** The reader is still typing a label right after this link (`]]%%cla` with the cursor at its end). */
+export function typingLabel(line: string, link: LinkMark, cursor: { line: number; ch: number }): boolean {
+  return cursor.line === link.line && link.label === null && cursor.ch > link.linkTo && /^%%[^%]*$/.test(line.slice(link.linkTo, cursor.ch));
+}

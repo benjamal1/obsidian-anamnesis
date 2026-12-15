@@ -3,7 +3,9 @@
 // running Obsidian and his real vault are never touched.
 import { spawn } from "child_process";
 import { existsSync, mkdirSync, writeFileSync } from "fs";
-import { chromium, type Browser, type Page } from "playwright-core";
+import { chromium, type Browser, type CDPSession, type Page } from "playwright-core";
+
+export { chromium, type CDPSession };
 
 export const PORT = Number(process.env.OB_PORT ?? 9333);
 export const DATA_DIR = process.env.OB_DATA ?? "/tmp/ob-coreader";

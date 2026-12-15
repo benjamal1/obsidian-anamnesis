@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { countKeys, headingAbove, markAt, markKey, parseMarks, sentenceAround, takeNew } from "./marks";
+import { countKeys, headingAbove, markAt, markKey, parseMarks, sentenceAround, takeNew, typingLabel } from "./marks";
+import type { LinkMark } from "../types";
 
 const note = [
   "---", // 0
@@ -132,5 +133,17 @@ describe("takeNew", () => {
     const known = countKeys(doc("[[Z]]%%claim%%"));
     takeNew(known, doc("nothing"), { line: 0, ch: 0 }, null);
     expect(takeNew(known, doc("[[Z]]%%claim%%"), { line: 0, ch: 20 }, null).length).toBe(1);
+  });
+});
+
+describe("typingLabel", () => {
+  const line = "the [[social determination]]%%def and more";
+  const link = parseMarks(line)[0] as LinkMark;
+  test("cursor at the end of a half-typed label", () => {
+    expect(typingLabel(line, link, { line: 0, ch: line.indexOf(" and") })).toBe(true);
+  });
+  test("cursor further on, past other words, or on another line", () => {
+    expect(typingLabel(line, link, { line: 0, ch: line.length })).toBe(false);
+    expect(typingLabel(line, link, { line: 1, ch: 3 })).toBe(false);
   });
 });

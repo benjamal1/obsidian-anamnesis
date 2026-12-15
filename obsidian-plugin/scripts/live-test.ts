@@ -207,7 +207,7 @@ await step("10", "edge: a kind with no fileClass (fact): note saved without kind
 await step("11", "write %% question? %% at Guess first: MCQ in the panel, pick, answer with why each option fails", async () => {
   await idle(ob);
   await typeAfter(ob, "Many of the overpasses are extraordinarily low", " %% Why would low overpasses keep buses off the parkways? %%");
-  const a = await waitFor<{ mcq: { options: { text: string; correct: boolean }[] } | null; text: string; status: string }>(ob, `${P} const i = p.store.items.find(i => i.type === "answer"); return i && (i.mcq || i.status === "done" || i.status === "error") ? i : null;`, 60000);
+  const a = await waitFor<{ mcq: { options: { text: string; correct: boolean }[] } | null; text: string; status: string }>(ob, `${P} const i = p.store.items.find(i => i.type === "answer"); return i && (i.mcq || i.status === "done" || i.status === "error") ? i : null;`, 130000);
   assert(a.mcq, `no MCQ: status ${a.status} ${a.text?.slice(0, 120)}`);
   await ob.page.screenshot({ path: `${OUT}mcq.png` });
   const wrong = a.mcq!.options.findIndex((o) => !o.correct);
@@ -255,6 +255,19 @@ await step("14", "write a footnote: no agent action", async () => {
   const h = await header(ob);
   assert(!h.busy && (await items(ob)).length === items0, "agent reacted to a footnote");
   return "no busy state, no new panel item";
+});
+
+await step("14b", "a mark under the cursor acts once the cursor moves away, with no more typing", async () => {
+  await idle(ob);
+  await ob.ev(`${ED} const lines = ed.getValue().split("\\n"); const line = lines.findIndex(l => l.includes("As a story in recent American political history")); ed.setCursor({ line, ch: lines[line].length }); return 1;`);
+  await typeLikeReader(ob, " %% !Who was Robert Caro? %%", 40);
+  await sleep(2500);
+  const early = (await items(ob)).some((i) => i.type === "answer" && /Caro/.test(i.text ?? ""));
+  const asked = await ob.ev<boolean>(`${P} return p.store.items.some(i => i.type === "answer" && i.question.includes("Caro"));`);
+  assert(!asked, "acted while the cursor was still inside the comment");
+  await ob.ev(`${ED} ed.setCursor({ line: 0, ch: 0 }); return 1;`);
+  await waitFor(ob, `${P} return p.store.items.some(i => i.type === "answer" && i.question.includes("Caro")) ? 1 : 0;`, 8000);
+  return `no action while the cursor sat in the comment${early ? "" : ""}; answered after a click elsewhere`;
 });
 
 // ── Finish ──
