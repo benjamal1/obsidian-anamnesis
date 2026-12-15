@@ -307,6 +307,13 @@ flowchart LR
 - AI: could not see which line my arrow pointed at, so it asked. Then it removed the note from the test vault.
 - Prompt: "response needed"
 
+#### 05:05 [repo-layout] [sources] More kinds of notes in the test vault
+
+- Me: asked for an autonotes SIBMI lecture (Andrew Beam), one Coulombe Lab meeting, one Surgical Informatics Lab meeting, and a full scientific paper from arXiv. I also asked whether the arXiv HTML converts easily to Markdown.
+- AI: copied the Nov 18 meeting notes from both labs. It found that every July SIBMI note in my vault is blank (the transcripts exist, but the pipeline never wrote the notes). I chose to have the `detailed-notes` skill write the Beam note into the test vault only. The first subagent refused the medical transcript, and a second model wrote it: 78 units, partially verified because of ASR errors and no slides.
+- AI: converted the arXiv paper (EgoXperience, 2610.26625). Plain pandoc lost every table and figure caption and wrapped the equations in code blocks, because arXiv's LaTeXML builds tables from `<span>` elements. A small script fixed that, and the AI checked the result in Obsidian with screenshots.
+- Prompt: "also add a note from autonotes from one of my lectures this summer from sibmi. do the andrew beam one. and add 2 notes from meetings, one from the coulombe lab and one from the surgical informatics lab. and make sure there is one that is a scientific paper. lets do this one: https://arxiv.org/html/2610.26625v1. does the html make it easy to convert into a markdown file?"
+
 ## Open threads
 
 - Report (800 to 1,200 words plus the AI Methods Note), artifact and final reflection, all due Dec 15.

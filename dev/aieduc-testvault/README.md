@@ -9,7 +9,8 @@ Test vault for the `aieduc-annotate` plugin. The notes are copies from `~/BJsObs
 | `03 RESOURCES/Templates/Fileclasses/` | Fileclass definitions (`atomic`, `global` and others) |
 | `02 AREAS/Class/EDUC1485/FinalProject/Sources/` | The 13 project source notes (video and podcast summaries), for manual co-reader demos |
 | `02 AREAS/Class/EDUC1485/Readings/md/` | Winner 1980, a highlighted class reading |
-| `03 RESOURCES/Reading/` | Berry (essay) and Epistemic Laundering (paper with figures in `RawFilesAttachments/`) |
+| `03 RESOURCES/Reading/` | Berry (essay), Epistemic Laundering (agent-written reading note) and EgoXperience (full-text arXiv paper with equations and HTML tables; figures in `RawFilesAttachments/EgoXperience/`) |
+| `03 RESOURCES/AutoNotes/03-Notes/` | Autonotes: Andrew Beam SIBMI seminar (Jul 22), Coulombe Lab and Surgical Informatics Lab meetings (Nov 18) |
 
 Plugins: `aieduc-annotate`, `fileclass`, `image-kit`. Only `fileclass` settings are committed. Plugin code is installed by the reset script and gitignored.
 
