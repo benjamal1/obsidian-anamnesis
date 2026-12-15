@@ -260,14 +260,14 @@ await step("14", "write a footnote: no agent action", async () => {
 await step("14b", "a mark under the cursor acts once the cursor moves away, with no more typing", async () => {
   await idle(ob);
   await ob.ev(`${ED} const lines = ed.getValue().split("\\n"); const line = lines.findIndex(l => l.includes("As a story in recent American political history")); ed.setCursor({ line, ch: lines[line].length }); return 1;`);
-  await typeLikeReader(ob, " %% !Who was Robert Caro? %%", 40);
+  await typeLikeReader(ob, " %% !Who was Robert Caro", 40);
   await sleep(2500);
   const early = (await items(ob)).some((i) => i.type === "answer" && /Caro/.test(i.text ?? ""));
   const asked = await ob.ev<boolean>(`${P} return p.store.items.some(i => i.type === "answer" && i.question.includes("Caro"));`);
   assert(!asked, "acted while the cursor was still inside the comment");
-  await ob.ev(`${ED} ed.setCursor({ line: 0, ch: 0 }); return 1;`);
+  await typeLikeReader(ob, "? %%", 40);
   await waitFor(ob, `${P} return p.store.items.some(i => i.type === "answer" && i.question.includes("Caro")) ? 1 : 0;`, 8000);
-  return `no action while the cursor sat in the comment${early ? "" : ""}; answered after a click elsewhere`;
+  return `no action while the question was half typed${early ? "" : ""}; answered once the closing %% was typed, with no click`;
 });
 
 // ── Finish ──

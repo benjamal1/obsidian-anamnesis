@@ -218,3 +218,7 @@ describe("updateIfUnstudied", () => {
     expect(await updateIfUnstudied(guarded(new FakeAnki().call), 7, { Text: "new" })).toBe("missing");
   });
 });
+
+test("ankiHtml keeps list tags, so the recall card back renders as a list", () => {
+  expect(ankiHtml("<ol><li>a &lt;b</li></ol>")).toBe("<ol><li>a &lt;b</li></ol>");
+});

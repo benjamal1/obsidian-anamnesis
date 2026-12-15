@@ -1,7 +1,7 @@
 # Co-reader: first full build
 
 **Date**: 2026-12-15
-**Status**: In Progress
+**Status**: Implemented (first build), open edge cases listed below
 **Author**: Benjamin Jamal, AI-assisted
 **Branch**: `feat/annotation-plugin`
 **Inputs**: `2026-12-15-project-goal.md` (source of truth, features 4.0 to 4.5, 4.3a, 4.4a), `2026-12-15-build-brief.md` (order of work, limits, demo), `2026-12-15-user-workflow.md` (reader actions), research `../research/2026-12-15-*.md`.
@@ -198,8 +198,24 @@ Each has a recommendation; the live test or a unit test proves the behavior.
 2. The second waits in a one-item queue; the panel shows "Next: <question>". A third replaces the waiting one.
 3. **Recommendation**: one question at a time (goal UI rule).
 
-### Found by interrogation (added during the build)
-See the decision log rows with phase `interrogate`; each proven case is added here with its recommendation.
+### Found in live tests and interrogation (added during the build)
+
+Two adversaries (Opus 5.5 and GPT-6.2 Sol) tried to break the build with runs; only proven findings are kept. Full lists: `/tmp/coreader-briefs/out/interrogate-{a,b}.txt` at build time, summarized in the decision log (phase `interrogate`).
+
+| Case | Status | Recommendation |
+|---|---|---|
+| Reader pauses in the kind list or after one `%` of a label | Fixed: a half-typed label waits | Keep |
+| A mark under the cursor never acts if the reader scrolls on without clicking | Fixed: acts on cursor moves, and right after a closing `%%` | Keep |
+| Same link typed twice in one note | Fixed: marks are counted per key | Keep |
+| Undo while Anki is closed left cards waiting to push | Fixed: Undo drops waiting cards | Keep |
+| Connection link landed on an earlier copy of the selected words | Fixed: uses the selection's position | Keep |
+| Idea linked after Finish reading came back as missed | Fixed: checks the source's current links | Keep |
+| Anki refuses to delete a note open in its Browse editor, so Undo fails there | Open: the error shows in a notice | Tell the reader to close the Browse window; or retry the delete when Anki allows |
+| Pausing mid-question rescans older marks | Open | Track mark positions through edits (CodeMirror changes) instead of counts |
+| Confirming a guessed kind after editing earlier on the same line | Open | Re-find the link by position mapping, not by key and nearest line |
+| Confirming a missed idea can write inside an existing link or the frontmatter | Open | Search only body text outside links |
+| Recall records keyed by source slug can collide; a second Finish resets the handled grade | Open | Key by path; keep the handled grade |
+| New notes are missing from the connection index until edited | Open | Index on vault create |
 
 ## Open Questions
 

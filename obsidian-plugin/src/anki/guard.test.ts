@@ -77,7 +77,7 @@ describe("guarded: changing existing notes", () => {
 });
 
 describe("guarded: card writes", () => {
-  test("setDueDate on a coreader card passes", () => allowed((c) => c("setDueDate", { cards: [21], days: "1!" }), "setDueDate"));
+  test("setDueDate on a studied coreader card is refused", () => refused((c) => c("setDueDate", { cards: [21], days: "1!" }), "setDueDate"));
   test("setDueDate on someone else's card is refused", () =>
     refused((c) => c("setDueDate", { cards: [11, 31], days: "1!" }), "setDueDate"));
   test("setDueDate on a missing card is refused", () => refused((c) => c("setDueDate", { cards: [999], days: "1" }), "setDueDate"));
