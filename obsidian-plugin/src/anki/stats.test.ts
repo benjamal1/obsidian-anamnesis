@@ -1,0 +1,125 @@
+import { describe, expect, test } from "bun:test";
+import type { SourceStats } from "../types";
+import type { AnkiCall } from "./connect";
+import { type CardInfoLite, computeStats, readStats, type ReviewLite, statusLine } from "./stats";
+
+const NOW = Date.UTC(2026, 11, 20, 12);
+const DAY = 86_400_000;
+const tags = (src: string, kind: string, id: string, ...more: string[]) => [
+  "coreader",
+  `coreader::src::${src}`,
+  `coreader::kind::${kind}`,
+  `anki-id::${id}`,
+  ...more,
+];
+const card = (cardId: number, t: string[], extra: Partial<CardInfoLite> = {}): CardInfoLite => ({
+  cardId,
+  noteId: cardId * 10,
+  tags: t,
+  reps: 1,
+  lapses: 0,
+  ...extra,
+});
+const rev = (daysAgo: number, ease: number, type = 1): ReviewLite => ({ id: NOW - daysAgo * DAY, ease, type, ivl: 1 });
+
+describe("computeStats", () => {
+  test("recall grade is the latest graded answer, ignoring manual reschedules", () => {
+    const recall = card(1, tags("winner", "recall", "winner.recall", "coreader::recall"));
+    const s = computeStats([recall], { 1: [rev(3, 3, 0), rev(1, 2, 1), rev(0, 0, 4)] }, NOW);
+    expect(s.sources).toEqual([
+      { sourceSlug: "winner", recallGrade: 2, recallReviewedAt: NOW - DAY, recallDueOverdue: false, retention30d: null, reviews30d: 2 },
+    ]);
+  });
+
+  test("an unreviewed overdue recall card is flagged; a reviewed one is not", () => {
+    const fresh = card(1, tags("a", "recall", "a.recall", "coreader::recall"), { reps: 0, isOverdue: true });
+    const done = card(2, tags("b", "recall", "b.recall", "coreader::recall"), { reps: 1, isOverdue: true });
+    const s = computeStats([fresh, done], {}, NOW);
+    expect(s.sources.map((x) => [x.sourceSlug, x.recallDueOverdue])).toEqual([
+      ["a", true],
+      ["b", false],
+    ]);
+  });
+
+  test("retention counts only review-type answers in the last 30 days, and needs 10", () => {
+    const c = card(1, tags("winner", "definition", "lens.term"));
+    const nine = [...Array(8)].map(() => rev(2, 3)).concat(rev(2, 1));
+    expect(computeStats([c], { 1: nine }, NOW).sources[0].retention30d).toBeNull();
+    const ten = nine.concat(rev(5, 2), rev(1, 1, 0), rev(1, 1, 2), rev(40, 1));
+    const s = computeStats([c], { 1: ten }, NOW);
+    expect(s.sources[0].retention30d).toBeCloseTo(9 / 10);
+    expect(s.sources[0].reviews30d).toBe(12);
+    expect(s.totalReviews30d).toBe(12);
+  });
+
+  test("kinds group by kind tag and leave the recall card out", () => {
+    const def = card(1, tags("a", "definition", "x.def"));
+    const claim = card(2, tags("b", "claim", "y.claim"));
+    const recall = card(3, tags("a", "recall", "a.recall", "coreader::recall"));
+    const s = computeStats([def, claim, recall], { 1: [rev(1, 3)], 3: [rev(1, 1)] }, NOW);
+    expect(s.kinds).toEqual([
+      { kind: "claim", retention30d: null, reviews30d: 0 },
+      { kind: "definition", retention30d: null, reviews30d: 1 },
+    ]);
+  });
+
+  test("weak cards: two lapses, or Again last; never the recall card", () => {
+    const lapsed = card(1, tags("a", "definition", "x.def"), { lapses: 2 });
+    const again = card(2, tags("a", "claim", "y.claim"));
+    const recovered = card(3, tags("a", "claim", "z.claim"), { lapses: 1 });
+    const recall = card(4, tags("a", "recall", "a.recall", "coreader::recall"), { lapses: 3 });
+    const s = computeStats([lapsed, again, recovered, recall], { 2: [rev(5, 3), rev(1, 1)], 3: [rev(5, 1), rev(1, 3)] }, NOW);
+    expect(s.weak).toEqual([
+      { cardId: 1, noteId: 10, ankiId: "x.def", sourceSlug: "a", kind: "definition", lapses: 2, lastEase: null },
+      { cardId: 2, noteId: 20, ankiId: "y.claim", sourceSlug: "a", kind: "claim", lapses: 0, lastEase: 1 },
+    ]);
+  });
+});
+
+describe("statusLine", () => {
+  const base: SourceStats = { sourceSlug: "w", recallGrade: null, recallReviewedAt: null, recallDueOverdue: false, retention30d: null, reviews30d: 0 };
+  test("all parts", () => {
+    const s = { ...base, recallGrade: 2 as const, recallReviewedAt: Date.UTC(2026, 11, 16, 12), retention30d: 0.82, reviews30d: 24 };
+    expect(statusLine(s, 3)).toBe("Recall: Hard (Dec 16) · Retention 82% (24 reviews) · 3 ideas to check");
+  });
+  test("overdue recall and one idea", () => {
+    expect(statusLine({ ...base, recallDueOverdue: true }, 1)).toBe("Recall is waiting in Anki · 1 idea to check");
+  });
+  test("nothing to say", () => {
+    expect(statusLine(base, 0)).toBe("");
+    expect(statusLine(undefined, 0)).toBe("");
+  });
+});
+
+describe("readStats", () => {
+  test("joins cards, note tags, reviews and the overdue query", async () => {
+    const calls: string[] = [];
+    const call = (async (action: string, p: Record<string, unknown> = {}) => {
+      calls.push(action === "findCards" ? `findCards ${p.query}` : action);
+      if (action === "findCards") return p.query === "tag:coreader" ? [1, 2] : [2];
+      if (action === "cardsInfo")
+        return [
+          { cardId: 1, note: 10, reps: 3, lapses: 2, due: 5, queue: 2, type: 2 },
+          { cardId: 2, note: 20, reps: 0, lapses: 0, due: 4, queue: 2, type: 2 },
+        ];
+      if (action === "notesInfo")
+        return [
+          { noteId: 10, tags: tags("w", "definition", "x.def") },
+          { noteId: 20, tags: tags("w", "recall", "w.recall", "coreader::recall") },
+        ];
+      if (action === "getReviewsOfCards") return { "1": [rev(1, 1)], "2": [] };
+      throw new Error(action);
+    }) as AnkiCall;
+    const s = await readStats(call, NOW);
+    expect(calls).toEqual(["findCards tag:coreader", "cardsInfo", "notesInfo", "getReviewsOfCards", "findCards tag:coreader::recall is:due"]);
+    expect(s.sources[0]).toMatchObject({ sourceSlug: "w", recallDueOverdue: true, reviews30d: 1 });
+    expect(s.weak.map((w) => w.ankiId)).toEqual(["x.def"]);
+  });
+
+  test("no Co-reader cards makes one call", async () => {
+    let n = 0;
+    const call = (async () => (n++, [])) as AnkiCall;
+    expect((await readStats(call, NOW)).sources).toEqual([]);
+    expect(n).toBe(1);
+  });
+});
