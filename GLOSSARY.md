@@ -12,20 +12,8 @@ _Avoid_: input, document
 A mark the reader adds to a **Source note** while reading, to record a judgment about a passage.
 _Avoid_: markup, tag
 
-**Highlight**:
-An **Annotation** that marks a passage's role with a color, as a step toward **Atomic notes** and cards rather than something to reread.
-_Avoid_: emphasis, underline
-
-**Claim highlight**:
-A **Highlight** on a statement the author asks the reader to accept.
-_Avoid_: main idea, argument
-
-**Fact highlight**:
-A **Highlight** on something to remember as is, such as a name, date, number, or single fact.
-_Avoid_: support, evidence, detail
-
 **Annotation key**:
-The fixed set of **Annotations** the reader uses: **Claim highlight**, **Fact highlight**, **Empty link**, and **Reader footnote**.
+The fixed set of **Annotations** the reader uses: the **Empty link** with its **Kind label**, and the **Reader footnote**. Claims and arguments are marked as **Empty links** with their own **Kind label**, not as highlights.
 _Avoid_: legend, color scheme
 
 **Reader footnote**:
@@ -36,6 +24,10 @@ _Avoid_: comment, margin note, in my words
 A wikilink in a **Source note** whose target note does not exist yet; it marks a phrase the reader wants as an **Atomic note**.
 _Avoid_: hyperlink, unresolved link, stub
 
+**Kind label**:
+An Obsidian comment placed right after an **Empty link** that names the kind of idea the linked note will hold, as in `[[term]]%%definition%%`.
+_Avoid_: tag, category, type
+
 **Concept name**:
 The vault-style name an **Empty link** gets when renamed, with the reader's original words kept as the link's display text.
 _Avoid_: title, alias
@@ -43,3 +35,7 @@ _Avoid_: title, alias
 **Atomic note**:
 A note holding one idea that can be understood without its **Source note**, created from an **Empty link**.
 _Avoid_: card, term note
+
+**Rule**:
+One behavior the agent carries out in response to one kind of reader action in a note, such as making an **Empty link** or asking a question.
+_Avoid_: trigger, automation, feature
