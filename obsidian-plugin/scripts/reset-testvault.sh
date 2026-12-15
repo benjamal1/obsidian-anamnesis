@@ -12,7 +12,6 @@ REAL="$HOME/BJsObsidianVault/.obsidian/plugins"
 # Undo edits and remove notes the plugin or an agent created.
 git -C "$REPO" restore --source=HEAD --worktree -- "$T"
 git -C "$REPO" clean -fdq -- "$T"
-rm -f "$V/.obsidian/plugins/aieduc-annotate/data.json"  # plugin state from earlier runs
 
 install() { # install <id> <src dir>: code only, never data.json
   mkdir -p "$V/.obsidian/plugins/$1"
@@ -21,6 +20,7 @@ install() { # install <id> <src dir>: code only, never data.json
   done
 }
 install aieduc-annotate "$HERE"  # main.js, manifest.json, styles.css
+printf '%s\n' '{"settings":{"atomicFolder":"Atomic Notes"}}' > "$V/.obsidian/plugins/aieduc-annotate/data.json"
 install fileclass "$REAL/fileclass"
 install image-kit "$REAL/image-kit"
 

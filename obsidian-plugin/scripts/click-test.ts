@@ -4,7 +4,7 @@
 import { mkdirSync } from "fs";
 
 const V = "vault=aieduc-testvault";
-const NOTE = "02 AREAS/Courses/ImageProcessingCVNotes/FPCV01-ImageFormationOverview.md";
+const NOTE = "ImageProcessingCV/FPCV01-ImageFormationOverview.md";
 const OUT = new URL("./out/", import.meta.url).pathname;
 mkdirSync(OUT, { recursive: true });
 

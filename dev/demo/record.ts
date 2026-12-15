@@ -17,8 +17,8 @@ const CLIPS = `${DEMO}clips/`;
 mkdirSync(BUILD, { recursive: true });
 mkdirSync(CLIPS, { recursive: true });
 
-const WINNER = "02 AREAS/Class/EDUC1485/Readings/md/111026-Winner1980-DoArtifactsHavePolitics-FullText.md";
-const VIDEO = "02 AREAS/Class/EDUC1485/FinalProject/Sources/VeritasiumMullerAILearning.md";
+const WINNER = "EDUC1485/111026-Winner1980-DoArtifactsHavePolitics-FullText.md";
+const VIDEO = "EDUC1485/VeritasiumMullerAILearning.md";
 const P = `const p = app.plugins.plugins["aieduc-annotate"];`;
 const ED = `const leaf = app.workspace.getLeavesOfType("markdown")[0]; app.workspace.setActiveLeaf(leaf, { focus: true }); const ed = leaf.view.editor;`;
 const anki = guarded(makeAnki(fetchPost()));
@@ -229,11 +229,11 @@ await idle();
 const cardShot = `${BUILD}anki-browse.png`;
 // Deck overview, not the Browse window: a Browse window left open blocks deletes of the notes it shows,
 // and with an empty search it crashed Anki when new notes arrived.
-await raw("guiDeckOverview", { name: "Co-reader::EDUC1485" });
+await raw("guiDeckOverview", { name: "Co-reader::General" });
 await sleep(2500);
 ankiStill(cardShot);
 await raw("guiDeckBrowser").catch(() => {});
-await stillScene("s07", "Cards in Anki", "4.4", "The cards are already in Benjamin's Anki, in the Co-reader::EDUC1485 deck, tagged by source and kind. No confirm step: the gate in code held back any bad card.", [{ png: cardShot, seconds: 7 }]);
+await stillScene("s07", "Cards in Anki", "4.4", "The cards are already in Benjamin's Anki, in the Co-reader::General deck, tagged by source and kind. No confirm step: the gate in code held back any bad card.", [{ png: cardShot, seconds: 7 }]);
 
 await scene("s08", "Finish reading", "4.3a", "The reader presses Finish reading. The agent lists the source's ideas and pushes one recall card, due tomorrow.", async () => {
   await click(panelButton("Finish reading"));
@@ -258,7 +258,7 @@ if (DRY) {
     { ids: [recall[0], termCard], recall: recall[0] },
   );
 } else {
-  await raw("guiDeckReview", { name: "Co-reader::EDUC1485" });
+  await raw("guiDeckReview", { name: "Co-reader::General" });
   await sleep(2000);
   let recallDone = false;
   let againDone = false;

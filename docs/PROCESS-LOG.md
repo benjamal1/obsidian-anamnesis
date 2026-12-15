@@ -411,8 +411,21 @@ flowchart LR
 - Dead end: the demo crashed my Anki once, because it left the Browse window open while notes arrived. Anki reopened with the collection intact, and the demo now avoids that window.
 - Blocked: the repo has no git remote, so nothing was pushed.
 
+#### 16:52 [repo-layout] [co-reader-spec] Test vault only
+
+- Me: I asked why the agent could not use judgment as it does in `bj-vault-standards`. I said Fileclass order matters and asked to script it after we finalize the user flow. I approved the flat layout and settings change for the test vault only. I deferred the system docs and said to hold SDK work while I map out my work. The Pi login does not matter.
+- AI: separated judgment about the note from schema validation. It moved the test fixtures into single-level folders, pointed Fileclass at `Templates/`, and updated the test harness for the new paths. It kept the in-progress notes outside the reset baseline. It did not edit my real vault or start the SDK migration.
+- Feedback: "why would we not allow for llm judgement like i already do in bj-vault standards?"
+- Feedback: "for my fileclasses, order matters so we need to script that into this once we finalize the user flow diagram"
+- Feedback: "change the setting in the test vault"
+- Feedback: "yes for the test repo only. editting this should be part of the documentation for this system. that is a task for much later"
+- Feedback: "doesn't matter"
+- Feedback: "Wait for my go ahead i want to map out my work first"
+
 ## Open threads
 
+- Decide where the agent uses judgment and preserve Fileclass order after the user flow is final. SDK work waits for my go-ahead.
+- Document how to change the vault layout and Fileclass setting later.
 - Report (800 to 1,200 words plus the AI Methods Note), artifact and final reflection, all due Dec 15.
 - `[YOU]` gaps in `docs/report/design-spec-draft.md`.
 - The agent roster from Dec 1 was never settled.

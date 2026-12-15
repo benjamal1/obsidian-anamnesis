@@ -20,7 +20,7 @@ tags: []
 ---
 # EgoXperience: Learning World-Grounded Egocentric Representations from Human Experience
 
-Full text converted from the [arXiv HTML](https://arxiv.org/html/2610.26625v1) with pandoc. Figures are in `RawFilesAttachments/EgoXperience/`. Tables are kept as HTML.
+Full text converted from the [arXiv HTML](https://arxiv.org/html/2610.26625v1) with pandoc. Figures are in `Attachments/`. Tables are kept as HTML.
 
 Xinhao Ji Hui En Pang Hao Li Kairui Hu Jiner Wang Mingze Sun Ziang Cao Yalun Dai Thang Luu Qin Ma Hongyi Chen Yukang Cao Fangzhou Hong Zhaoxi Chen Ziwei Liu ★ Ropedia Nanyang Technological University Tsinghua University Peking University
 

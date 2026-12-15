@@ -14,9 +14,9 @@ const LOG = `${OUT}live-test.log`;
 writeFileSync(LOG, `live test ${new Date().toISOString()}\n`);
 const log = (s: string) => (console.log(s), appendFileSync(LOG, s + "\n"));
 
-const WINNER = "02 AREAS/Class/EDUC1485/Readings/md/111026-Winner1980-DoArtifactsHavePolitics-FullText.md";
-const VIDEO = "02 AREAS/Class/EDUC1485/FinalProject/Sources/VeritasiumMullerAILearning.md";
-const ATOMIC = "03 RESOURCES/Atomic Notes";
+const WINNER = "EDUC1485/111026-Winner1980-DoArtifactsHavePolitics-FullText.md";
+const VIDEO = "EDUC1485/VeritasiumMullerAILearning.md";
+const ATOMIC = "Atomic Notes";
 const anki = guarded(makeAnki(fetchPost()));
 const P = `const p = app.plugins.plugins["aieduc-annotate"];`;
 /** The source editor, made active again (a panel click makes the panel the active leaf). */
@@ -132,14 +132,14 @@ await step("4", "set depth in the panel (stored in plugin data, not the note)", 
 });
 
 // ── Reading ──
-await step("5", "type [[term]]%%definition%%: concept name, atomic note, cards in Co-reader::EDUC1485", async () => {
+await step("5", "type [[term]]%%definition%%: concept name, atomic note, cards in Co-reader::General", async () => {
   await mark(ob, "social determination of technology", "definition");
   const note = `${ATOMIC}/SocialDeterminationTechnology.md`;
   await waitFor(ob, `return !!app.vault.getAbstractFileByPath(arg);`, 60000, note);
   await waitFor(ob, `const f = app.metadataCache.getFileCache(app.vault.getAbstractFileByPath(arg))?.frontmatter; return f?.["anki-ids"]?.length ? 1 : 0;`, 90000, note);
   const f = await fm(ob, note);
   const line = await lineWith(ob, "SocialDeterminationTechnology|");
-  const ids = await anki<number[]>("findNotes", { query: `"deck:Co-reader::EDUC1485" tag:coreader::kind::definition` });
+  const ids = await anki<number[]>("findNotes", { query: `"deck:Co-reader::General" tag:coreader::kind::definition` });
   assert(line?.includes("[[SocialDeterminationTechnology|social determination of technology]]%%definition%%"), `link: ${line}`);
   assert(ids.length >= 1, "no cards in Anki");
   return `link renamed; note kind=${f.kind} source=${JSON.stringify(f.source)} anki-ids=${JSON.stringify(f["anki-ids"])}; ${ids.length} cards in deck`;
@@ -271,11 +271,11 @@ await step("14b", "a mark under the cursor acts once the cursor moves away, with
 });
 
 // ── Finish ──
-await step("15", "finish the source: recall card due tomorrow in Co-reader::EDUC1485", async () => {
+await step("15", "finish the source: recall card due tomorrow in Co-reader::General", async () => {
   await idle(ob);
   await panelButton(ob, "Finish reading").click();
   await waitFor(ob, `${P} return p.store.header.finished ? 1 : 0;`, 120000);
-  const due = await anki<number[]>("findCards", { query: `tag:coreader::recall "deck:Co-reader::EDUC1485" prop:due=1` });
+  const due = await anki<number[]>("findCards", { query: `tag:coreader::recall "deck:Co-reader::General" prop:due=1` });
   const f = await fm(ob, WINNER);
   const rec = await ob.ev<Record<string, { ideas: unknown[] }>>(`${P} return p.data.recall;`);
   const r = Object.values(rec)[0];

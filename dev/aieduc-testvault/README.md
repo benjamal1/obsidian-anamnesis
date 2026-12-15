@@ -4,14 +4,13 @@ Test vault for the `aieduc-annotate` plugin. The notes are copies from `~/BJsObs
 
 | Path | What |
 |---|---|
-| `02 AREAS/Courses/ImageProcessingCVNotes/` | FPCV01 to FPCV03. FPCV01 has a colored-highlight test line. FPCV03 is the input to `dev/examples/exemplar-1`. |
-| `03 RESOURCES/RawFilesAttachments/FPCV/` | Slide images those notes embed |
-| `03 RESOURCES/Templates/Fileclasses/` | Fileclass definitions (`atomic`, `global` and others) |
-| `02 AREAS/Class/EDUC1485/FinalProject/Sources/` | The 13 project source notes (video and podcast summaries), for manual co-reader demos |
-| `02 AREAS/Class/EDUC1485/Readings/md/` | Winner 1980, a highlighted class reading |
-| `03 RESOURCES/Reading/` | Berry (essay), Epistemic Laundering (agent-written reading note) and EgoXperience (full-text arXiv paper with equations and HTML tables; figures in `RawFilesAttachments/EgoXperience/`) |
-| `03 RESOURCES/RawFilesAttachments/Roddan2024-CalibrationJitterAugmentation.pdf` | A 10-page journal PDF (Healthcare Technology Letters, 2024) for a possible PDF-annotation feature. No highlights or comments yet, only link annotations. |
-| `03 RESOURCES/AutoNotes/03-Notes/` | Autonotes: Andrew Beam SIBMI seminar (Jul 22), Coulombe Lab and Surgical Informatics Lab meetings (Nov 18) |
+| `ImageProcessingCV/` | FPCV01 to FPCV03. FPCV01 has a colored-highlight test line. FPCV03 is the input to `dev/examples/exemplar-1`. |
+| `EDUC1485/` | Winner 1980 and the 13 project source notes |
+| `Papers/` | Berry, Epistemic Laundering, and EgoXperience |
+| `Meetings/` | Andrew Beam SIBMI seminar and the Coulombe and Surgical Informatics lab meetings |
+| `Templates/` | Fileclass definitions |
+| `Attachments/` | Slides, figures, and the Roddan 2024 PDF |
+| `Atomic Notes/` | Notes generated during a test or demo |
 
 Plugins: `aieduc-annotate`, `fileclass`, `image-kit`. Only `fileclass` settings are committed. Plugin code is installed by the reset script and gitignored.
 
