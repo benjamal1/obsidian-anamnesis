@@ -1,0 +1,276 @@
+# Process log: EDUC 1485 final project
+
+This is my working record of how I built the project with AI. It is not for submission. It feeds the final reflection and the report's AI Methods Note.
+
+The log is one timeline. Entries from parallel sessions are merged by timestamp. Times are local (Eastern). Each entry has a thread tag, what happened, what I decided, what the AI did, and the prompt that steered the work. Prompts are quoted as I typed or dictated them. A prompt that ends in "…" was cut short in the session archive.
+
+Sources: omp session transcripts in this repo and in the vault, the Nov 17 voice memo note, git history, and the CoInk board.
+
+## Threads
+
+| Tag | What it covers |
+|---|---|
+| ideation | Where the idea came from and how it changed |
+| sources | Source notes and readings collected in the vault |
+| research | Inventories, surveys and evidence the AI gathered |
+| annotation-key | The marks I make while reading (see `GLOSSARY.md`) |
+| plugin | The right-click Obsidian plugin in `obsidian-plugin/` |
+| skills | Agent skills: which to adopt, port or write |
+| atomic-notes | How links become atomic notes |
+| co-reader-spec | The live co-reader prototype and spec |
+| presentation | The class presentation: spec draft, deck, script |
+| assignment | Canvas requirements and deliverables |
+| task-board | Where tasks live (TODO.md, then CoInk) |
+| tooling | Tools around the work: Tern, show-me, export, devices |
+
+## How the idea changed
+
+```mermaid
+flowchart LR
+  A["Nov 17: quiz agent<br/>(voice memo)"] --> B["Nov 28: 13 source notes<br/>on friction and ADHD"]
+  B --> C["Dec 1: source → annotations<br/>→ atomic notes → Anki"]
+  C --> D["Dec 1: right-click plugin"]
+  D --> E["Dec 2: live co-reader<br/>(prototype + spec)"]
+  E --> F["Dec 3: deck and script,<br/>presented in class"]
+  F --> G["Dec 14: report, reflection,<br/>artifact due Dec 15"]
+```
+
+## Timeline
+
+### 2026-11-17
+
+#### [ideation] Voice memo: the first idea
+
+- I recorded a 17-minute voice memo on the day the project was introduced. The autonotes pipeline turned it into `111726-thoughts-educ1485finalproject` in the vault.
+- Most of the memo is background: my ADHD, Anki, and weak AI-made cards. The idea itself takes the last 75 seconds. It is an agent that quizzes me on a note I read, rotates its question types, and tracks stats.
+- Key lines from the note:
+  - "Friction has to be removed from setting up active recall, so the friction can go into the active recall itself."
+  - "Even with recursive feedback, agents struggle to judge what is important and make good cards."
+  - "Rereading notes is better than before, but it is still not active engagement."
+
+### 2026-11-28 (vault sessions)
+
+#### 16:08 [tooling] Fileclass map before the project
+
+- I wanted my vault organized before I started the project. I asked for a drawable whiteboard in `/show-me` and a diagram of my fileclass system.
+- AI: built `fileclass-map.html` with a whiteboard section.
+- Me: renamed "Occasions" to "Event". At 17:33 I told it to "stop asking me mulitple choice questions".
+- At 20:49 the AI planned 4 prototypes. I rejected the plan: "The order of those prototypes is not good, and the fact that there's only four … makes no sense". It rewrote the plan as 14 prototypes, one per decision.
+- Prompt: "i want you to use /show-me but edit it so there is a whiteboard i can draw on. i am starting a project for a class but need to organize my obsidian vualt. using this skill create a diagram of my fileclass system … then i will draw my own for the edits we need to make based on my experience."
+
+#### 18:18 [sources] TL;DRs of six videos
+
+- AI: wrote TL;DRs of 6 YouTube videos on friction and AI in learning (Genio, Veritasium, Zechner and others) from their captions.
+- At 18:20 I pasted a list of ADHD and AI sources. The AI searched the web and summarized all seven.
+- Prompt: "do the same for these: Creators and discussions worth exploring …"
+
+#### 18:24 [sources] One vault note per source
+
+- AI: ran parallel agents and wrote 13 source notes with transcripts in `02 AREAS/Class/EDUC1485/FinalProject/Sources/`. All 13 passed the vault validator.
+- At 18:50 I asked for a `designed-experience` tag. I approved the list without the borderline notes, and the tag went on 39 notes.
+- Prompt: "ok now in my vault i want a note for each of these sources. deploy agents in parallel. add the topics in the tags and also add a a tag in each one called project/ai-educ-finalproj. use this format: …"
+
+#### 18:55 [sources] Class readings out of BookOrbit
+
+- AI: copied 18 class readings with 157 highlights into the vault and wrote a reusable script.
+- Me: corrected the highlight format. Highlights go inline, and my notes on them become footnotes.
+- Prompt: "For my highlights I don't want an extra highlight section. I want the highlights to be directly embedded in the readings as they are in book orbit. If I have notes within the highlights, make them footnotes"
+
+#### 19:35 [research] Reading system research
+
+- I asked how to make the vault central to how I read. The AI recommended BookOrbit as the sync hub and wrote a draft reading-system spec.
+- Me: pushed back on its questions.
+- Prompt: "You are asking too many questions. The last question was not that good an answer. … This spec is just for me to have something to be able to revisit and refine. It's a draft spec"
+
+### 2026-12-01
+
+#### 05:01 [ideation] Project kickoff in this repo
+
+- AI: searched past sessions and the vault. It found the Nov 17 memo, a Nov 28 brainstorm and the 13 source notes. It flagged that the artifact, design spec and presentation were due Dec 3.
+- AI: turned the memo into notes in `notes/111726-thoughts-educ1485finalproject/`. Its first summary overstated the quiz-agent sketch as the plan. It then corrected itself.
+- Prompt: "I'm starting a project here for my AI and education final project. Review my session transcripts. quickly to see if I have talked about it in any other session. but then also check my obsidian vault because I'm pretty sure I have some transcripts and auto notes where I brainstorm what I want to do…"
+
+#### 05:21 [ideation] [research] The pipeline
+
+- Me: defined the pipeline. Source, then my annotations, then atomic notes from the annotations, then Anki cards. It adapts [tuan3w/obsidian-vault-agent](https://github.com/tuan3w/obsidian-vault-agent).
+- AI: four cheap subagents searched old sessions and files and found 134 items. It wrote four inventories in `.agents/state/research/`. Main finding: the vault already had untested `atomic-notes` and `anki` skills, and upstream has no Anki step.
+- Prompt: "The first note is mostly background motivation and the second is the updated ideas. My goal is to be able to go from source material, then to annotate it. Then based on the annotations to create atomic notes based on my annotations. And then those can be created into Anki cards. … it will sort of be an adaptation of this repo. https://github.com/tuan3w/obsidian-vault-agent… Also deploy cheap subagents to search my old transcripts…"
+
+#### 05:38 [skills] [tooling] Port existing skills, TUI idea
+
+- Me: told the AI to copy everything in the skills inventory into `potential/`. I floated an omp-based TUI so anyone could use the tool.
+- AI: copied 28 items into `potential/` with a README. It wrote research on the TUI and on roles for human and AI. It set up `TODO.md` as a Tern board. The TUI stayed an open question and was never built.
+- Prompt: "…I think having agent runner interface, like a TUI interface would be cool because it would make it easy for anyone to use. We can make it based in OMP. So that you don't need anything. external and then like all the logins and everything would come from OMP. But figure out how to do that. What dev skills do you want to install?…"
+
+#### 05:43 [skills] [annotation-key] Domain modeling every session
+
+- Me: required Matt Pocock's `domain-modeling` skill in every session, because the project defines an annotation system.
+- AI: installed it here and in agent-config, wrote `AGENTS.md`, and started `GLOSSARY.md`.
+- Prompt: "https://github.com/mattpocock/skills/tree/main/skills/engineering/domain-modeling This is an important skill to install locally. If it's not in the agen config also, install it there. Um but in this config it should always be used for when we're working. Because we definitely need to define terms. And we're gonna define an annotation system and key and everything"
+
+#### 05:49 [plugin] Right-click plugin: feasibility
+
+- Me: proposed right-clicking a highlight to turn it into a link and an atomic note, with an automatic agent call.
+- AI: checked that Obsidian's `editor-menu` event and `replaceSelection()` support both halves. It ran `omp -p` from inside Obsidian with no API keys, and it answered in 0.9 s. The first try hung until it closed stdin.
+- Prompt: "But if we can find enough documentation on creating extensions, it would be nice. If you could right-click a highlight and then automatically turn it into a hyperlink. right clicker hyperlink and turn it into an atomic note. with an agent call that happens automatically. Let's check the feasibility of this…"
+
+#### 05:57 [plugin] [annotation-key] First build
+
+- Me: said to start with highlights, empty links and renames, and to learn from how I rename empty links.
+- AI: built `obsidian-plugin/` (commit `b9be96a`). "Rename link" uses Haiku, for example `[[pinhole camera]]` becomes `[[PinholeCamera|pinhole camera]]`. It proposed an annotation key and argued that highlighting alone has low value (rereading highlights g = -0.06, self-explanation g = 0.55).
+- Prompt: "Well we will make those design choices later, but let's start creating this extension and just start with highlights and atomic notes or and hyperlinks and then the hyperlinks will be empty and I want you to look at how I create empty hyperlinks and rename them. … let's determine what annotations we can allow an agent to make like highlighting dates, highlighting names… reading is kind of passiv…"
+
+#### 06:14 [plugin] [annotation-key] My corrections
+
+- Me: right-click inside a highlight linked only one word, so the AI had to test clicks itself. Its key "kinda just copied" mine without research. A support highlight should mean a fact or "something to remember". My own thoughts go in footnotes, not comments.
+- AI: fixed the right-click and wrote `obsidian-plugin/scripts/click-test.ts`, which sends real clicks. It passed 4/4 on 3 runs, with one unexplained flaky failure. It surveyed 21 published annotation systems and offered Keys A, B and C. It recommended B. It dropped its claim about rereading highlights. It derived 14 UX principles from Obsidian docs and 15 plugins.
+- Prompt: "You have to figure out how to test the clicks so you can see if they work because When I click inside a highlight it It only clicks the one word. … Your annotation key, you kinda just copied what I had. You didn't actually search for an annotation key, did you? I agree with claim. For support, I think maybe just like it doesn't have to be a support for the claim, it can just be like a fact. Or something to remember. … my personal thoughts would be footnotes. we should use footnotes more…"
+
+#### 06:40 [annotation-key] [atomic-notes] Key A and one exemplar
+
+- Me: chose Key A over the AI's pick, Key B. I asked for one worked example to set the standard for what I take from a reading against what the AI takes.
+- AI: recorded Key A in `GLOSSARY.md`: yellow claim, blue fact, empty link, footnote for my thoughts. It wrote the `obsidian-plugin-ux` skill. A vault scan found 4,620 wikilinks, about 12 of them renamed by me. The exemplar in `examples/exemplar-1/` (FPCV03 lenses) has 13 atomic notes and 24 draft cards. It also flagged a math error in the source.
+- Prompt: "lets do A. Create a skill from the plugin UX research. Can you search my vault for more empty hyperlinks? I feel like there's more I renamed because sometimes I want it to be in context. … maybe you do one of them and I review it. Because once we have that standard, then I would want to emulate the same thing. differences like what do I want to take from the reading versus what did you take from the reading. But the system itself is the same, right?"
+
+#### 14:19 [skills] Pause the plugin, define the agents
+
+- Me: paused plugin work to define the agents first.
+- AI: proposed rename, atomic-note and card agents in scope. Auto-annotation was out. Link suggestion and quizzing were left for later.
+- Prompt: "lets leave the extension work tree alone for now and figure out the agents. then we can plug them all in to the ui"
+
+#### 14:50 [skills] [research] Map of upstream agents
+
+- Me: wanted more of the upstream skills and a map of each agent's place in the workflow.
+- AI: mapped 13 skills and 20 agents from upstream and drew an Obsidian canvas with 64 boxes.
+- At 14:55 I rejected the canvas and asked for it in Tern. The AI deleted it and wrote a Tern plugin in `tern/aieduc-map/` that draws 92 shapes. It confirmed the shapes through Tern's state but never saw them rendered.
+- Prompts: "that is an alright starting roster but we need more of the skills from the repo. create a canvas where you map each agent that exists in the repo and where they go in the workflow of the repo: …" and "i wanted a canvas in tern. delete the claude canvas that doesn't look good"
+
+#### 17:23 [tooling] Side session: two shared tools
+
+- This session planned two skills for `~/agent-config` (visual explanation and UI design). It changed nothing in this repo.
+- Me: corrected the AI three times. The jobs run in parallel. Visuals go where I want them. Build on my requirements, not on failures.
+- Prompt: "oh my why is that relevant. build based on my requirements not based on failures."
+
+### 2026-12-02
+
+#### 12:54 [skills] Finding my first-principles skill
+
+- AI: first pointed at the `feynman` skills in agent-config. That was a dead end.
+- Me: asked for a deeper search. The AI found my own unfinished `first-principles` skill in the vault. On Dec 8 it went into `potential/` as SK-29.
+- Prompt: "no do a deeper search it was a work in progress so it may be in my vault or something or u may have to check old transcripts."
+
+#### 15:38 [ideation] New direction: an agent that watches me edit
+
+- Me: proposed an [Agentation](https://www.agentation.com)-style system for Obsidian.
+- AI: advised against a general version because at least five Obsidian plugins already do it.
+- Me: redefined it. The agent watches my edits live and responds by rules I write. It must be "extremely interactive".
+- AI: reframed it as an edit-reactive rules engine on Obsidian's `editor-change` event. The right-click rename would become an automatic rule.
+- Prompt: "But the difference I want is I don't want to click an element and write a comment. I want to make edits and it's like observing my edits as I make them and editing them as I make them. … a key requirement for this is for it to be extremely interactive. It's not like I leave comments and then later I go to an agent and I tell it to go look at those comments. …"
+
+#### 15:42 [co-reader-spec] Floating questions and suggested renames
+
+- Me: asked for a floating window, like Tern's, when the agent has a question. Escape sends it to a side panel. At 15:43 I chose suggested renames with Confirm, Deny or Discuss, instead of automatic renames.
+- AI: designed a CodeMirror popover and a side panel. The agent never edits the line I am on, and Cmd+Z undoes every agent edit.
+- Prompt: "For the rename, I'd rather it suggest a rename and I can confirm, deny, or decide in chat. And decide and chat goes to the same like site panel place where the question waits. If I escape a floating link"
+
+#### 15:53 [co-reader-spec] [atomic-notes] Classify before renaming
+
+- Me: added two checks before a rename. Does the link point to an existing note? What kind of atomic note is it? The rename rule depends on the kind.
+- AI: matched by filename, alias and near match, and always offered "link to existing" and "make new". It used the 8 kinds in the `atomic` fileClass.
+- Prompt: "redo that mermaid without crossing lines but i agree. also before renaming it needs to classify the hyperlink. first, is it referencing an already existing note? second, what type of atomic note is it? the renaming will differ per potential atomic note type."
+
+#### 17:01 [co-reader-spec] [presentation] Prototype and video
+
+- Me: asked for a polished prototype outside Obsidian, with a visible agent cursor and a video walkthrough.
+- AI: built `prototype/live-coreader/index.html` and a 90 s video in 12 steps. It wrote a prototype spec and a FEYNMAN explainer.
+- At 17:55 I asked for new atomic notes to start with a definition from the source sentence, and for questions in `%% … %%` comments that the agent answers. The AI re-rendered the video at 106 s.
+- Prompt: "Right now I want you to spec out a prototype and it doesn't have to use obsidian actually, but I want a really nice user interface where Where the agent kind of controls a cursor … maybe the blinking agent cursor. I think just like adds a little bit of excitement … create a prototype of how this would look and create like a video walkthrough kind…"
+
+#### 19:14 [co-reader-spec] The co-reader is the artifact
+
+- Me: made the co-reader the Dec 3 artifact. Priorities: full spec, baseline skills, polished UI, and "good" function.
+- At 19:17 I corrected the AI. It lacked the information for a full spec, so it should write one with clear open questions.
+- AI: wrote `.agents/state/specs/2026-12-02-spec-live-coreader.md`: four rules, four skills with JSON in and out, 16 checks, and open questions OQ-1 to OQ-12.
+- Prompts: "q1 yes as far as we can get. the important part will be the full spec and the baseline of the skills, polished ui and "good" function we have more time to refine" and "You do not have enough info to write the full spec yet. You can write it though, continue but leave the open questions clear that I will answer"
+
+### 2026-12-03
+
+#### 13:02 [assignment] Design spec draft
+
+- AI: read the six earlier project sessions and wrote `presentation/design-spec-draft.md` with `[YOU]` gaps for me. It named my strongest story: I now contradict my Nov 17 claim that AI cannot make good cards.
+- Prompt: "I need you to read all my transcripts from this project. the past couple days mostly. i need to make my presentation for this class. here are the requirements: … Lets discuss and write out answers (can be in rough bullet point form) then we can make an html slideshow"
+
+#### 13:05 [co-reader-spec] The cursor
+
+- The AI said no cursor needs screen recording, because the agent edits text through the editor API.
+- At 13:14 I chose a vim-style cursor that moves only by vim commands and drifts while I read. At 13:32 I reversed this, because the drift was distracting. Now it rests at the start of a paragraph and moves only when it scrolls out of view.
+- Prompt: "the agent moving around is actually a little distracting. only have it move when the user scrolls and its no longer in view. otherwise have it stay at the beggining of each paragraph"
+
+#### 13:09 [research] Memory argument
+
+- AI: wrote `presentation/memory-argument.md` with six objections and a defense for each. It pushed back on my phrase "move friction out of active reading", because choosing what to highlight is the effortful part.
+- At 13:18 I corrected myself. Friction stays in active reading and active recall. It leaves only the typing and organizing of artifacts. Norman's cognitive artifacts is the main class concept.
+- Prompt: "Yes cognitive artifacts is the main class concept i think. and i misspoke. friction is concentrated in active reading, deciding whats important as you read, and also to active recall, and moved out of typing and organizing cognitive artifacts. What is still left up to the user is also their level of understanding before they get to the anki stage, and how they use anki …"
+
+#### 13:39 [assignment] Friction is a means
+
+- Me: reframed friction as the means to a designed experience, not the goal. Typed questions with quick answers are part of the solution.
+- AI: proposed numbered edits P-1 and S-1 to S-5. I approved all of them.
+- Prompt: "friction is just the way by which I as the developer am creating a designed experience with the goal of having the user be able to more meaningfully and actively engage with their material. so what we have is one thing, but also the ability to type questions in the doc and have them answered quickly is part of it."
+
+#### 13:49 [presentation] Deck review by slide comments
+
+- AI: built `presentation/co-reader-deck.html` and added per-slide comments and text edits to the `show-me` skill.
+- The comment monitor was not running when I first pressed Respond. After that, the AI resolved each comment. It added a slide on Obsidian and Anki, split the problem into two cards, and moved to superscript citations. Only research and course readings stayed as sources.
+- Prompt: "why is this agent not responding. i told it to respond to my comment on the slide. make sure the monitor is active"
+
+#### 14:05 [presentation] Evidence order and cuts
+
+- Me: caught a stat used too early. The Minear 22% figure leaned on "retrieval helps" before the deck showed it. I also asked for "g" to be defined. The session lessons later record a stat error from this slide.
+- At 14:09 I asked what ICAP is. The AI explained Chi and Wylie (2014), and ICAP went on the Norman slide.
+- Me: cut hard. The deck went from 26 slides to 15 and from 17 sources to 9.
+- Prompt: "I feel like there is a better reference than "22% of ADHD students never test themselves, though retrieval helps them as much as anyone (Minear)." bc we never established that retrieval helps anyone in this presentation. or maybe we just need to change the order of this evidence. and we need to say what g means."
+
+#### 14:22 [presentation] [tooling] Script and export
+
+- AI: wrote `presentation/script.html` with ICAP background, fold-away slides and a pace timer for my iPad.
+- The AI first exported a PDF. I wanted the HTML page without the comments tab.
+- Taildrop to the iPad failed with a 502, so I used AirDrop. The iPad still did not connect over Tailscale.
+- Prompt: "I wanted the html page. but remove the comments tab I want it ready for a presentation"
+
+#### 18:40 [presentation] Commit
+
+- Commit `1801c56` added the deck, the script and the spec draft. I later presented the deck in class.
+
+### 2026-12-08
+
+#### 10:24 [task-board] Session close
+
+- AI: wrote the session diary `.agents/state/sessions/2026-12-08-presentation-deck-script.md` and a vault session log.
+- Open after this: fill the `[YOU]` gaps in the spec draft, and turn it into the report.
+
+### 2026-12-14
+
+#### 22:01 [task-board] CoInk replaces TODO.md
+
+- AI: built a seven-column sticky board on the CoInk board "EDUC Proj", edited `AGENTS.md`, and deleted `TODO.md`.
+- At 22:08 the AI read Canvas in my own Safari window. I told it to stop, and it moved to the new window. It wrote the `assignment/` files.
+- At 22:23 I corrected it. It missed my pin that says everything is due Dec 15. It redid the plan with every deliverable due Dec 15.
+- Prompts: "i want to start using coink for this project. replace the task board. edit the agents.md. give a rundown of where we are and your understanding of our plans, then i will edit the coink whiteboard." and "Everything is due the 15th my comment literally said that"
+
+#### 22:45 [task-board] Where each session stopped
+
+- The AI first summarized all 35 open sessions. I narrowed it: "Only for the education project". It flagged that the agent roster from Dec 1 was never settled.
+
+#### 23:00 [task-board] This log
+
+- I pinned a request on the board for this process log, built from session transcripts and merged by timestamp.
+- AI: asked me five scope questions first. Then it read 10 sessions across the repo and the vault with four parallel subagents, wrote this file, and added an `AGENTS.md` rule to keep it current.
+
+## Open threads
+
+- Report (800 to 1,200 words plus the AI Methods Note), artifact and final reflection, all due Dec 15.
+- `[YOU]` gaps in `docs/report/design-spec-draft.md`.
+- The agent roster from Dec 1 was never settled.
+- Where product skills live: a vault skill or a plugin (extension) skill (OQ-11).
+- Whether `templater-obsidian` belongs in the test vault. Left out for now because no agent uses it.
