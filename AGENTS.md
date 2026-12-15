@@ -9,7 +9,6 @@ Run the `domain-modeling` skill in every working session here. The annotation sy
 ## Layout
 
 - `potential/`: unmodified copies of existing skills under evaluation. They are inactive; promote one by copying it into `.agents/skills/`.
-- `TODO.md`: the task board, opened in Tern as a board block. Keep card IDs (`AE-T7`) stable.
 - `.agents/state/research/`: research artifacts, named `YYYY-MM-DD-topic.md`.
 - `PROCESS-LOG.md`: the process log (see below).
 
@@ -26,3 +25,13 @@ At the end of every working session, before the final reply, append this session
 - Record dead ends, reversals and corrections. They matter most for the reflection.
 - Update "Open threads" at the bottom.
 - Write in the `ste80-humanizer` style. Leave quoted prompts as typed.
+
+## Task board (CoInk)
+
+The task board is the CoInk board **EDUC Proj** (`boardId: yqGBDae7Ivj1`, https://ink.tailacbf74.ts.net/b/yqGBDae7Ivj1). There is no `TODO.md`.
+
+- Start each session with `list_comments` for this board and handle every pin that needs a response; reply with what you did.
+- Read the board with `get_board_overview`. Benjamin writes with a pencil, so read his ink with `read_handwriting` or `read_region`.
+- Tasks are stickies in columns: Current state, Plan to finish, Waiting on you, Doing, Todo, Later, Stale?. Move a sticky between columns to change its state; never delete his ink.
+- Keep card IDs (`AE-T7`) stable and put the ID at the start of the sticky text.
+- Place new stickies in empty space, 40+ units from other elements. Pass `agentName: Claude` on every write.
