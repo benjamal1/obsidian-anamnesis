@@ -51,11 +51,6 @@ fields:
     type: "Date"
     options: {}
     path: ""
-  - name: "rating"
-    id: "book_rating"
-    type: "Number"
-    options: {}
-    path: ""
 ---
 
 # book
@@ -69,6 +64,5 @@ fields:
 - format: Select valuesList: {physical, kindle, epub}
 - started-on: Date
 - finished-on: Date
-- rating: Number
 %% schema:end %%
 

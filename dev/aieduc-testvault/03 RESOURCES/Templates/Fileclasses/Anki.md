@@ -13,4 +13,9 @@ fields:
         "5": annotations-done
         "6": annotations-inprogress
     path: ""
+  - name: anki-ids
+    id: anki_ids
+    type: MultiInput
+    options: {}
+    path: ""
 ---
