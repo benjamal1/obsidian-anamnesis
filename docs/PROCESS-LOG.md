@@ -22,6 +22,7 @@ Sources: omp session transcripts in this repo and in the vault, the Nov 17 voice
 | assignment | Canvas requirements and deliverables |
 | task-board | Where tasks live (TODO.md, then CoInk) |
 | tooling | Tools around the work: Tern, show-me, export, devices |
+| repo-layout | How the repo is organized: folders, test vault, which skills stay |
 
 ## How the idea changed
 
@@ -267,6 +268,33 @@ flowchart LR
 - I pinned a request on the board for this process log, built from session transcripts and merged by timestamp.
 - AI: asked me five scope questions first. Then it read 10 sessions across the repo and the vault with four parallel subagents, wrote this file, and added an `AGENTS.md` rule to keep it current.
 
+#### 23:27 [repo-layout] Organize repo, first pass
+
+- AI: committed the prototype, the specs and the session diary (`ec46de3`) and gitignored the 37 MB of video stills. It deleted `FEYNMAN/` and the deck's comment files. Then it sent a layout form. I cancelled it.
+- Prompt: "ok now i want to work on the organize repo section of the board"
+
+### 2026-12-15
+
+#### 00:25 [repo-layout] [tooling] Wrong skill for the job
+
+- AI: recommended `grill-with-docs` from the Matt Pocock harness.
+- Me: corrected it. Grilling assumes I already know the answer, and I don't know what good repo organization looks like.
+- AI: switched to `how` (pstack) to explain where each folder belongs, then `decision-brief`.
+- Prompt: "IDK what good codebase architecture or organization is. grill me should not be the main skill for this"
+
+#### 00:33 [repo-layout] Placement explanation
+
+- AI: a read-only subagent mapped every folder, everything that points at it, and a target layout. It found that the test vault was broken: the reset script still used the old `YoutubeCourses/` path after I reorganized my vault. The AI recommended doing only the test vault today and the folder moves after I submit.
+- Prompt: "where should each folder in this repo live? Separate prod (plugin, agents/skills) from dev (prototypes, test vault, examples) and class deliverables"
+
+#### 04:04 [repo-layout] Answers in ink on the board
+
+- I answered on the CoInk frame with a pencil. The AI could see my ink but not the transcript under it, so it confirmed its reading of each note before acting.
+- Me: do everything now ("Just fix the link, should not take more time"). Rename `class/` to `docs/`. Remove skills that repeat the global harness. Delete the Tern agent map. Move the process log to `docs/`. Do not move anything out of `.agents/`.
+- AI: moved folders with `git mv` into `dev/` and `docs/`, wrote a root `README.md` map, fixed every path reference, and kept 3 of 11 skills. It built `dev/aieduc-testvault/` with 3 of my 53 plugins: `aieduc-annotate`, `fileclass` and `image-kit`. The reset script now restores the committed vault instead of copying my live vault.
+- Dead end: the AI ran the new reset before it committed the vault, and `git restore` deleted the uncommitted copy. It rebuilt the vault from my real vault, committed it, and then tested the reset again. The vault README now warns about this.
+- Prompt: "look at my annotations that respond to this"
+
 ## Open threads
 
 - Report (800 to 1,200 words plus the AI Methods Note), artifact and final reflection, all due Dec 15.
@@ -274,3 +302,4 @@ flowchart LR
 - The agent roster from Dec 1 was never settled.
 - Where product skills live: a vault skill or a plugin (extension) skill (OQ-11).
 - Whether `templater-obsidian` belongs in the test vault. Left out for now because no agent uses it.
+- Open the test vault once in Obsidian ("Open folder as vault"), so the reset script can reload the plugin.
