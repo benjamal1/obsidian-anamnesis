@@ -314,6 +314,12 @@ flowchart LR
 - AI: converted the arXiv paper (EgoXperience, 2610.26625). Plain pandoc lost every table and figure caption and wrapped the equations in code blocks, because arXiv's LaTeXML builds tables from `<span>` elements. A small script fixed that, and the AI checked the result in Obsidian with screenshots.
 - Prompt: "also add a note from autonotes from one of my lectures this summer from sibmi. do the andrew beam one. and add 2 notes from meetings, one from the coulombe lab and one from the surgical informatics lab. and make sure there is one that is a scientific paper. lets do this one: https://arxiv.org/html/2610.26625v1. does the html make it easy to convert into a markdown file?"
 
+#### 05:20 [repo-layout] A PDF for later
+
+- Me: asked for one PDF in the test vault, "just in case i decide to build a feature for processing pdf annotations". It should be my most recent download.
+- AI: copied the Roddan 2024 hyperspectral paper (10 pages) into the test vault. It found only link annotations in it, no highlights or comments.
+- Prompt: "add one pdf too just in case i decide to build a feature for processing pdf annotations: it should be the most recent download"
+
 ## Open threads
 
 - Report (800 to 1,200 words plus the AI Methods Note), artifact and final reflection, all due Dec 15.
