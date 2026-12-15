@@ -166,6 +166,9 @@ export async function processLabelled(ctx: Ctx, file: TFile, editor: Editor | nu
   const notePath = `${folder}/${name}.md`;
   const note = await ctx.app.vault.create(notePath, `---\n${stringifyYaml(fm)}---\n# ${draft.h1}\n\n${draft.body.trim()}\n`);
   const revert = async (cardNoteIds: number[]) => {
+    // Cards still waiting for a closed Anki are dropped too, so they never push for a deleted note.
+    ctx.data.pending = ctx.data.pending.filter((j) => j.notePath !== notePath);
+    await ctx.save();
     if (cardNoteIds.length) await undoPush(ctx.anki, cardNoteIds);
     await ctx.app.fileManager.trashFile(note);
     const back = editor ? refind(editor, markKey({ ...current, target: name, alias: mark.target }), current.line) : null;
