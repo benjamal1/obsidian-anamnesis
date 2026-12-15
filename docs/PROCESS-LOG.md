@@ -295,11 +295,15 @@ flowchart LR
 - Dead end: the AI ran the new reset before it committed the vault, and `git restore` deleted the uncommitted copy. It rebuilt the vault from my real vault, committed it, and then tested the reset again. The vault README now warns about this.
 - Prompt: "look at my annotations that respond to this"
 
+#### 04:18 [repo-layout] Second round of ink
+
+- Me: answered on the frame again. I opened the test vault in Obsidian. I decided OQ-11: pipeline skills ship packaged with the plugin, with initial recommended settings. Templater "doesn't matter". I asked for more notes from my vault "for diversity of content" and told the AI to delete the Tern leftover ("Do it"). In green ink, I noted that I will explain the repo layout and why in the report or the reflection.
+- AI: added four notes of different kinds to the test vault: a highlighted class reading (Winner 1980), an essay (Berry), a paper with figures (Epistemic Laundering) and an autonotes lecture note. It recorded OQ-11 in the spec and deleted Tern's `aieduc-map.path`.
+- Prompt: "check board"
+
 ## Open threads
 
 - Report (800 to 1,200 words plus the AI Methods Note), artifact and final reflection, all due Dec 15.
 - `[YOU]` gaps in `docs/report/design-spec-draft.md`.
 - The agent roster from Dec 1 was never settled.
-- Where product skills live: a vault skill or a plugin (extension) skill (OQ-11).
-- Whether `templater-obsidian` belongs in the test vault. Left out for now because no agent uses it.
-- Open the test vault once in Obsidian ("Open folder as vault"), so the reset script can reload the plugin.
+- Explain the repo layout, and why, in the report or the reflection.

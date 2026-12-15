@@ -159,5 +159,5 @@ Shared
 - **OQ-8 Answered comments:** Leave the comment as is, or change it to `%% … ✓ answered %%`?
 - **OQ-9 Anki import policy:** The current anki skill says never import; drafts go to CSV for manual import (AE-T19). Is pushing straight to Anki through AnkiConnect OK for this tool?
 - **OQ-10 Deck:** One deck per source topic (`Image Processing`), per class, or one fixed deck?
-- **OQ-11 Skill location:** Project `.agents/skills/`, the vault's `.agents/skills/`, or inside the plugin folder?
+- **OQ-11 Skill location:** Decided 2026-12-15: the pipeline skills ship packaged with the plugin, with initial recommended settings. Not in the project's or the vault's `.agents/skills/`.
 - **OQ-12 Terms:** Accept Co-reader, Rule, Suggestion box, Side panel, Agent cursor, and Reader comment for `GLOSSARY.md`?
