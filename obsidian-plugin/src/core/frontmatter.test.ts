@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import {
   atomicFrontmatter,
+  bindingFor,
   courseOf,
   deckFor,
   defaultDepth,
@@ -126,5 +127,19 @@ describe("guessFieldsFor", () => {
     expect(guessFieldsFor(["global", "reading", "paper"], { authors: ["Winner"] })).toEqual(["published-on"]);
     expect(guessFieldsFor(["note", "media"], { channel: "" })).toEqual(["channel", "release-date", "date-watched"]);
     expect(guessFieldsFor(["note", "class"], {})).toEqual([]);
+  });
+});
+
+describe("bindingFor", () => {
+  const exists = (n: string) => ["global", "reading", "article", "note", "media", "autonotes"].includes(n);
+  test("adds global and the subtype class to a bare binding", () => {
+    expect(bindingFor({ fileClass: "reading", type: "reading", subtype: "article" }, exists)).toEqual(["global", "reading", "article"]);
+  });
+  test("youtube binds to media and keeps extra classes", () => {
+    expect(bindingFor({ fileClass: ["autonotes"], type: "note", subtype: "youtube" }, exists)).toEqual(["global", "note", "media", "autonotes"]);
+  });
+  test("complete binding or missing type: nothing to do", () => {
+    expect(bindingFor({ fileClass: ["global", "reading", "article"], type: "reading", subtype: "article" }, exists)).toBeNull();
+    expect(bindingFor({ subtype: "article" }, exists)).toBeNull();
   });
 });

@@ -40,7 +40,7 @@ async function allowed(run: (call: AnkiCall) => Promise<unknown>, write: string)
 
 describe("guarded: reads and reviews", () => {
   test("reads pass through", () => allowed((c) => c("findNotes", { query: "deck:Default" }), "findNotes"));
-  test("answering cards through the plugin is refused (reviews happen in Anki)", () => refused((c) => c("answerCards", { answers: [{ cardId: 31, ease: 3 }] })));
+  test("answering cards through the plugin is refused (reviews happen in Anki)", () => refused((c) => c("answerCards", { answers: [{ cardId: 31, ease: 3 }] }), "answerCards"));
 });
 
 describe("guarded: adding notes", () => {

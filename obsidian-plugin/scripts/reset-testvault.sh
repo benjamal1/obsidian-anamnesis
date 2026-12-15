@@ -12,6 +12,7 @@ REAL="$HOME/BJsObsidianVault/.obsidian/plugins"
 # Undo edits and remove notes the plugin or an agent created.
 git -C "$REPO" restore --source=HEAD --worktree -- "$T"
 git -C "$REPO" clean -fdq -- "$T"
+rm -f "$V/.obsidian/plugins/aieduc-annotate/data.json"  # plugin state from earlier runs
 
 install() { # install <id> <src dir>: code only, never data.json
   mkdir -p "$V/.obsidian/plugins/$1"
@@ -19,9 +20,10 @@ install() { # install <id> <src dir>: code only, never data.json
     if [ -f "$2/$f" ]; then cp "$2/$f" "$V/.obsidian/plugins/$1/"; fi
   done
 }
-install aieduc-annotate "$HERE"
+install aieduc-annotate "$HERE"  # main.js, manifest.json, styles.css
 install fileclass "$REAL/fileclass"
 install image-kit "$REAL/image-kit"
 
-obsidian vault=aieduc-testvault plugin:reload id=aieduc-annotate 2>/dev/null || true
+# Reload in the isolated Obsidian (never the CLI, which reaches the real vault).
+bun "$HERE/scripts/install.ts" >/dev/null 2>&1 || true
 echo "reset done: $(find "$V" -type f -not -path '*/.obsidian/*' | wc -l | tr -d ' ') notes and images"

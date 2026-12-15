@@ -105,3 +105,21 @@ export function guessFieldsFor(fileClasses: string[], fm: Fm): string[] {
   const fields = new Set(fileClasses.flatMap((c) => GUESS_FIELDS[c] ?? []));
   return [...fields].filter((f) => isEmpty(fm[f]));
 }
+
+/** Subtypes whose class has another name (the class lists them in its own subtype values). */
+const SUBTYPE_CLASS: Record<string, string> = { youtube: "media", podcast: "media", tiktok: "media" };
+
+/**
+ * The vault binding `[global, <type>, <subtype class>]`, keeping extra classes already listed.
+ * Returns null when the note already lists them all, or has no type.
+ */
+export function bindingFor(fm: Fm, classExists: (name: string) => boolean): string[] | null {
+  const type = typeof fm.type === "string" ? fm.type : "";
+  if (!type) return null;
+  const sub = typeof fm.subtype === "string" ? fm.subtype : "";
+  const subClass = SUBTYPE_CLASS[sub] ?? sub;
+  const want = ["global", type, ...(subClass && classExists(subClass) ? [subClass] : [])];
+  const have = fileClassesOf(fm);
+  if (want.every((c) => have.includes(c))) return null;
+  return [...want, ...have.filter((c) => !want.includes(c))];
+}
