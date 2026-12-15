@@ -3,7 +3,8 @@ import type { AnkiCall } from "../anki/connect";
 import type { AgentOpts } from "../agent/run";
 import type { Bm25Index } from "../connect/bm25";
 import type { PanelStore } from "../ui/store";
-import type { CardDraft, Depth, Idea, Kind, StatsSnapshot, Versions } from "../types";
+import type { RecallInput } from "../anki/push";
+import type { CardDraft, Depth, Idea, StatsSnapshot, Versions } from "../types";
 
 export interface Settings {
   ompPath: string;
@@ -26,8 +27,15 @@ export interface PendingPush {
   notePath: string;
   deck: string;
   sourceSlug: string;
-  kind: Kind;
+  kind: string;
   cards: CardDraft[];
+}
+
+/** A recall card that could not be pushed because Anki was closed. */
+export interface PendingRecall {
+  sourcePath: string;
+  input: RecallInput;
+  record: RecallRecord;
 }
 
 export interface RecallRecord {
@@ -38,6 +46,8 @@ export interface RecallRecord {
   /** Review time (ms) of the recall grade the reader already handled. */
   handledReviewAt: number | null;
   done: string[]; // idea terms confirmed or skipped
+  /** Source properties before Finish reading, restored by Undo. */
+  before?: { status: unknown; ankiStatus: unknown };
 }
 
 export interface PluginData {
@@ -46,7 +56,8 @@ export interface PluginData {
   askedProps: Record<string, true>;
   picks: Record<string, string[]>; // source path -> missed MCQ picks, fed to notes and cards
   pending: PendingPush[];
-  recall: Record<string, RecallRecord>; // by source slug
+  pendingRecall: PendingRecall[];
+  recall: Record<string, RecallRecord>; // by source vault path
   offeredWeak: string[]; // anki-id values already offered a new angle
   statsDay: string; // Anki day of the last stats read
 }
@@ -57,6 +68,7 @@ export const EMPTY_DATA: PluginData = {
   askedProps: {},
   picks: {},
   pending: [],
+  pendingRecall: [],
   recall: {},
   offeredWeak: [],
   statsDay: "",

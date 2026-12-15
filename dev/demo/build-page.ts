@@ -49,7 +49,7 @@ writeFileSync(
   h1 { margin: 0 0 6px; font-size: 30px; } h2 { margin: 0; font-size: 21px; }
   .lead { color: var(--muted); max-width: 65ch; }
   .player { position: sticky; top: 0; z-index: 5; background: var(--bg); padding: 10px 0; border-bottom: 1px solid var(--line); }
-  .player video { width: 100%; border-radius: 8px; background: #000; }
+  .player video { display: block; width: 100%; max-height: 35vh; object-fit: contain; border-radius: 8px; background: #000; }
   .scene { border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; margin: 18px 0; }
   .scene header { display: flex; gap: 12px; align-items: baseline; flex-wrap: wrap; }
   .scene p { max-width: 65ch; margin: 8px 0 12px; }

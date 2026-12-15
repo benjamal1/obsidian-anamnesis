@@ -23,6 +23,8 @@ export interface AgentOpts {
   signal?: AbortSignal;
   timeoutMs?: number;
   spawnImpl?: SpawnImpl;
+  /** Model to try once when omp reports that `model` does not exist. */
+  fallbackModel?: string;
 }
 
 /** A prompt builder's output for a JSON call. */
@@ -97,12 +99,16 @@ function exec(opts: AgentOpts, args: string[], onStdout?: (chunk: string) => voi
       opts.signal?.removeEventListener("abort", onAbort);
       live.delete(child);
     };
+    // A multi-byte character can be split across chunks; stream decoding joins it back.
+    const outText = new TextDecoder();
+    const errText = new TextDecoder();
+    const text = (dec: TextDecoder, d: Buffer | string) => (typeof d === "string" ? d : dec.decode(d, { stream: true }));
     child.stdout.on("data", (d) => {
-      const s = String(d);
+      const s = text(outText, d);
       out += s;
       onStdout?.(s);
     });
-    child.stderr.on("data", (d) => (err += String(d)));
+    child.stderr.on("data", (d) => (err += text(errText, d)));
     child.on("error", (e) => {
       finish();
       reject(
@@ -122,6 +128,19 @@ function exec(opts: AgentOpts, args: string[], onStdout?: (chunk: string) => voi
   });
 }
 
+const MISSING_MODEL = /model\b.*\b(not found|unknown|unavailable|does not exist)|(unknown|no such) model/i;
+
+/** Runs omp; when the model is missing, runs once more on `fallbackModel`. */
+async function execModel(opts: AgentOpts, extra: string[], onStdout?: (chunk: string) => void): Promise<string> {
+  try {
+    return await exec(opts, [...baseArgs(opts), ...extra], onStdout);
+  } catch (e) {
+    if (!opts.fallbackModel || !(e instanceof AgentError) || e.code !== "failed" || !MISSING_MODEL.test(e.message)) throw e;
+    const fallback = { ...opts, model: opts.fallbackModel, fallbackModel: undefined };
+    return exec(fallback, [...baseArgs(fallback), ...extra], onStdout);
+  }
+}
+
 /** Runs one agent call whose reply must be a JSON object matching `schema`. */
 export async function runJson<T>(
   opts: AgentOpts,
@@ -129,7 +148,7 @@ export async function runJson<T>(
   schema: object,
   validate: (x: unknown) => T,
 ): Promise<T> {
-  const out = await exec(opts, [...baseArgs(opts), "--output-schema", JSON.stringify(schema), prompt]);
+  const out = await execModel(opts, ["--output-schema", JSON.stringify(schema), prompt]);
   let parsed: unknown;
   try {
     parsed = JSON.parse(out);
@@ -175,7 +194,7 @@ export async function runStream(opts: AgentOpts, prompt: string, onDelta: (chunk
       onDelta(d);
     }
   };
-  await exec(opts, [...baseArgs(opts), "--mode", "json", prompt], take);
+  await execModel(opts, ["--mode", "json", prompt], take);
   take("\n");
   return text;
 }

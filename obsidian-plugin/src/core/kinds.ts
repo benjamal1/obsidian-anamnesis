@@ -110,6 +110,9 @@ const ALIASES: Record<string, Kind> = {
   figure: "diagram",
 };
 
+/** Card plan for a kind: a kind the reader added to atomic.md that Co-reader has no rules for gets the definition plan. */
+export const specFor = (kind: string): KindSpec => KINDS[normalizeKind(kind) ?? "definition"];
+
 /** The kind a label names, or null for an unknown label. */
 export function normalizeKind(label: string): Kind | null {
   const key = label.trim().toLowerCase();

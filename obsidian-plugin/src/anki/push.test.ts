@@ -2,7 +2,8 @@ import { describe, expect, test } from "bun:test";
 import type { CardDraft, PushContext } from "../types";
 import type { AnkiCall } from "./connect";
 import { GuardError, guarded } from "./guard";
-import { ankiHtml, pushCards, pushRecallCard, undoPush, updateIfUnstudied } from "./push";
+import { AnkiBusyError, ankiHtml, pushCards, pushRecallCard, undoPush, updateIfUnstudied } from "./push";
+import { AnkiError } from "./connect";
 
 interface FakeNote {
   noteId: number;
@@ -11,6 +12,7 @@ interface FakeNote {
   fields: Record<string, string>;
   tags: string[];
   cards: number[];
+  options?: { allowDuplicate?: boolean };
 }
 interface FakeCard {
   cardId: number;
@@ -18,6 +20,7 @@ interface FakeCard {
   reps: number;
   queue: number;
   interval: number;
+  deckName?: string;
 }
 
 /** A tiny AnkiConnect: enough actions for push, with a log of every call. */
@@ -27,6 +30,13 @@ class FakeAnki {
   decks = new Set<string>(["Default"]);
   log: string[] = [];
   next = 1000;
+  /** Runs after each cardsInfo read (the reader acting in Anki meanwhile). */
+  afterCardsInfo: (read: number) => void = () => {};
+  private cardsInfoReads = 0;
+  /** deleteNotes fails this many times, as when Anki's Browse window holds the note. */
+  refuseDeletes = 0;
+  /** setDueDate answers this. */
+  dueResult = true;
 
   seed(tags: string[], reps = 0): number {
     const noteId = this.next++;
@@ -38,7 +48,7 @@ class FakeAnki {
 
   private add(n: Omit<FakeNote, "noteId" | "cards">): number | null {
     const first = Object.values(n.fields)[0];
-    if (![...this.notes.values()].every((o) => o.deckName !== n.deckName || Object.values(o.fields)[0] !== first)) return null;
+    if (!n.options?.allowDuplicate && ![...this.notes.values()].every((o) => o.deckName !== n.deckName || Object.values(o.fields)[0] !== first)) return null;
     const noteId = this.next++;
     const cardId = this.next++;
     this.notes.set(noteId, { noteId, deckName: n.deckName, modelName: n.modelName, fields: n.fields, tags: n.tags, cards: [cardId] });
@@ -61,8 +71,11 @@ class FakeAnki {
         return this.notes.get(Number((p.query as string).replace("nid:", "")))?.cards ?? [];
       case "notesInfo":
         return (p.notes as number[]).map((id) => this.notes.get(id) ?? {});
-      case "cardsInfo":
-        return (p.cards as number[]).map((id) => this.cards.get(id) ?? {});
+      case "cardsInfo": {
+        const out = (p.cards as number[]).map((id) => ({ ...(this.cards.get(id) ?? {}) }));
+        this.afterCardsInfo(++this.cardsInfoReads);
+        return out;
+      }
       case "canAddNotesWithErrorDetail":
         return notes.map((n) =>
           [...this.notes.values()].some((o) => o.deckName === n.deckName && o.fields.Text === n.fields.Text)
@@ -74,9 +87,11 @@ class FakeAnki {
       case "addNote":
         return this.add(p.note as Omit<FakeNote, "noteId" | "cards">);
       case "setDueDate":
+        if (!this.dueResult) return false;
         for (const id of p.cards as number[]) Object.assign(this.cards.get(id) as FakeCard, { queue: 2, interval: 1 });
         return true;
       case "deleteNotes":
+        if (this.refuseDeletes-- > 0) throw new AnkiError("deleteNotes", "note is being edited");
         for (const id of p.notes as number[]) {
           for (const c of this.notes.get(id)?.cards ?? []) this.cards.delete(c);
           this.notes.delete(id);
@@ -176,7 +191,38 @@ describe("pushRecallCard", () => {
     anki.log = [];
     const second = await pushRecallCard(guarded(anki.call), { ...input, back: "changed" });
     expect(second).toEqual({ ...first, existed: true });
-    expect(anki.log).toEqual(["findNotes", "notesInfo"]);
+    expect(anki.log.filter((a) => !["findNotes", "notesInfo", "cardsInfo"].includes(a))).toEqual([]);
+  });
+
+  test("a foreign note with the same anki-id is not ours: a Co-reader card is still added (B4)", async () => {
+    const anki = new FakeAnki();
+    const foreign = anki.seed(["anki-id::winner-1980.recall"]);
+    const r = await pushRecallCard(guarded(anki.call), input);
+    expect(r.existed).toBe(false);
+    expect(r.noteId).not.toBe(foreign);
+    const term = await pushCards(guarded(anki.call), [cards[1]], ctx);
+    anki.seed(["anki-id::lens.term"]);
+    expect((await pushCards(guarded(anki.call), [cards[0]], ctx)).added.map((a) => a.id)).toEqual(["lens.term"]);
+    expect(term.added.length).toBe(1);
+  });
+
+  test("Anki not confirming the due date is an error, and a retry schedules the card without a duplicate (B27)", async () => {
+    const anki = new FakeAnki();
+    anki.dueResult = false;
+    await expect(pushRecallCard(guarded(anki.call), input)).rejects.toThrow("did not schedule");
+    anki.dueResult = true;
+    const r = await pushRecallCard(guarded(anki.call), input);
+    expect(r.existed).toBe(true);
+    expect(anki.notes.size).toBe(1);
+    expect(anki.cards.get(r.cardIds[0])).toMatchObject({ queue: 2, interval: 1 });
+  });
+
+  test("two sources with the same title each get a recall card (B29)", async () => {
+    const anki = new FakeAnki();
+    await pushRecallCard(guarded(anki.call), input);
+    const other = await pushRecallCard(guarded(anki.call), { ...input, sourceSlug: "other", id: "other.source-recall", back: "Institutional power" });
+    expect(other.existed).toBe(false);
+    expect(anki.notes.size).toBe(2);
   });
 });
 
@@ -196,6 +242,34 @@ describe("undoPush", () => {
     const studied = anki.seed(["coreader"], 1);
     expect(await undoPush(guarded(anki.call), [studied])).toEqual({ deleted: [], kept: [studied] });
     expect(anki.log).not.toContain("deleteNotes");
+  });
+
+  test("a review that lands after Undo's first check keeps the card: the guard re-checks right before the delete (B1)", async () => {
+    const anki = new FakeAnki();
+    const id = anki.seed(["coreader"]);
+    const [cardId] = anki.notes.get(id)!.cards;
+    anki.afterCardsInfo = (read) => read === 1 && (anki.cards.get(cardId)!.reps = 1);
+    expect(await undoPush(guarded(anki.call), [id])).toEqual({ deleted: [], kept: [id] });
+    expect(anki.notes.has(id)).toBe(true);
+  });
+
+  test("a card the reader moved out of the Co-reader deck is kept (B3)", async () => {
+    const anki = new FakeAnki();
+    const id = anki.seed(["coreader"]);
+    anki.cards.get(anki.notes.get(id)!.cards[0])!.deckName = "Exam";
+    expect(await undoPush(guarded(anki.call), [id])).toEqual({ deleted: [], kept: [id] });
+    expect(anki.notes.has(id)).toBe(true);
+  });
+
+  test("a delete Anki refuses (Browse holds the note) is retried, then the reader is told to close Browse", async () => {
+    const anki = new FakeAnki();
+    const id = anki.seed(["coreader"]);
+    anki.refuseDeletes = 2;
+    expect(await undoPush(guarded(anki.call), [id], { tries: 3, waitMs: 0 })).toEqual({ deleted: [id], kept: [] });
+    const held = anki.seed(["coreader"]);
+    anki.refuseDeletes = 5;
+    await expect(undoPush(guarded(anki.call), [held], { tries: 3, waitMs: 0 })).rejects.toThrow(AnkiBusyError);
+    expect(anki.notes.has(held)).toBe(true);
   });
 });
 

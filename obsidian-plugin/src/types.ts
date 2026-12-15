@@ -71,7 +71,7 @@ export interface BlockedCard {
 export interface PushContext {
   deck: string; // Co-reader::<course or topic>
   sourceSlug: string; // for coreader::src::<sourceSlug>
-  kind: Kind | "recall";
+  kind: string; // a Kind, "recall", or a kind the reader added to atomic.md
   notePath?: string; // atomic note, for the obsidian:// link in Extra
 }
 
@@ -91,13 +91,23 @@ export interface SourceStats {
   recallReviewedAt: number | null; // ms
   recallDueOverdue: boolean;
   retention30d: number | null; // 0..1, null when < 10 review-type answers
-  reviews30d: number;
+  retentionReviews: number; // review-type answers behind retention30d
+  reviews30d: number; // every graded answer, learning included
 }
 
 export interface KindStats {
   kind: string;
   retention30d: number | null;
+  retentionReviews: number;
   reviews30d: number;
+}
+
+/** One source recall card, found by its Anki note id. */
+export interface RecallStats {
+  noteId: number;
+  grade: Ease | null;
+  reviewedAt: number | null; // ms
+  dueOverdue: boolean;
 }
 
 export interface WeakCard {
@@ -106,6 +116,7 @@ export interface WeakCard {
   ankiId: string; // value of the anki-id:: tag
   sourceSlug: string;
   kind: string;
+  deckName: string | null; // the card's deck now
   lapses: number;
   lastEase: Ease | null;
 }
@@ -113,6 +124,7 @@ export interface WeakCard {
 export interface StatsSnapshot {
   readAt: number;
   sources: SourceStats[];
+  recalls: RecallStats[];
   kinds: KindStats[];
   weak: WeakCard[];
   totalReviews30d: number;

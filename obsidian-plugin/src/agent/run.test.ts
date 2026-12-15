@@ -156,3 +156,41 @@ describe("runStream", () => {
     expect(parseEvents(full + full.slice(0, 10))).toEqual({ deltas: ["a"], rest: full.slice(0, 10) });
   });
 });
+
+describe("process output", () => {
+  test("a character split across two chunks comes through whole (B43)", async () => {
+    const bytes = Buffer.from(JSON.stringify({ kind: "José’s café" }));
+    const cut = bytes.indexOf(Buffer.from("é")) + 1; // inside the two bytes of é
+    const { spawnImpl } = fake((c) => {
+      c.stdout.emit("data", bytes.subarray(0, cut));
+      c.stdout.emit("data", bytes.subarray(cut));
+      c.emit("close", 0);
+    });
+    expect(await runJson(opts(spawnImpl), "p", SCHEMA, asObj)).toEqual({ kind: "José’s café" });
+  });
+
+  test("a missing model falls back once to fallbackModel (B42)", async () => {
+    const { calls, spawnImpl } = fake((c) => {
+      const { args } = calls.find((x) => x.child === c)!;
+      const model = args[args.indexOf("--model") + 1];
+      if (model === "missing-model") {
+        c.stderr.emit("data", "Model not found: missing-model");
+        c.emit("close", 1);
+      } else {
+        c.stdout.emit("data", '{"kind":"ok"}');
+        c.emit("close", 0);
+      }
+    });
+    expect(await runJson(opts(spawnImpl, { model: "missing-model", fallbackModel: "available-model" }), "p", SCHEMA, asObj)).toEqual({ kind: "ok" });
+    expect(calls.length).toBe(2);
+  });
+
+  test("other failures do not retry on the fallback model", async () => {
+    const { calls, spawnImpl } = fake((c) => {
+      c.stderr.emit("data", "rate limited");
+      c.emit("close", 1);
+    });
+    await rejection(runJson(opts(spawnImpl, { fallbackModel: "available-model" }), "p", SCHEMA, asObj));
+    expect(calls.length).toBe(1);
+  });
+});

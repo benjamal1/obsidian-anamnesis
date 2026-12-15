@@ -210,12 +210,24 @@ Two adversaries (Opus 5.5 and GPT-6.2 Sol) tried to break the build with runs; o
 | Undo while Anki is closed left cards waiting to push | Fixed: Undo drops waiting cards | Keep |
 | Connection link landed on an earlier copy of the selected words | Fixed: uses the selection's position | Keep |
 | Idea linked after Finish reading came back as missed | Fixed: checks the source's current links | Keep |
-| Anki refuses to delete a note open in its Browse editor, so Undo fails there | Open: the error shows in a notice | Tell the reader to close the Browse window; or retry the delete when Anki allows |
-| Pausing mid-question rescans older marks | Open | Track mark positions through edits (CodeMirror changes) instead of counts |
-| Confirming a guessed kind after editing earlier on the same line | Open | Re-find the link by position mapping, not by key and nearest line |
-| Confirming a missed idea can write inside an existing link or the frontmatter | Open | Search only body text outside links |
-| Recall records keyed by source slug can collide; a second Finish resets the handled grade | Open | Key by path; keep the handled grade |
-| New notes are missing from the connection index until edited | Open | Index on vault create |
+| Anki refuses to delete a note open in its Browse editor, so Undo fails there | Fixed: the delete is retried for about 10 s, then a notice says to close Browse and offers Undo again | Keep |
+| Pausing mid-question rescans older marks | Fixed: handled marks follow edits by position (CodeMirror mapPos) | Keep |
+| Confirming a guessed kind after editing earlier on the same line | Fixed: the link is re-found by a mapped position; label and rename land in one edit | Keep |
+| Confirming a missed idea can write inside an existing link or the frontmatter | Fixed: only visible body text outside links, comments and code is searched | Keep |
+| Recall records keyed by source slug can collide; a second Finish resets the handled grade | Fixed: keyed by vault path; a second Finish keeps the card, ideas and handled grade | Keep |
+| New notes are missing from the connection index until edited | Fixed: indexed on create, rename and delete | Keep |
+| Undo deletes a card studied between its check and the delete | Fixed as far as Anki allows: each note is deleted right after the guard re-reads it; a review inside that one request can still be lost (no transactions in Anki) | Keep |
+| Undo deletes a card the reader moved out of the Co-reader deck | Fixed: moved cards are the reader's; Undo keeps them and the note | Keep |
+| A half-typed label swallows the next line's annotation, or a backticked example acts | Fixed: neither is a mark | Keep |
+| Adding `!` to an answered question does nothing | Fixed: it asks again in Explain mode | Keep |
+| A question on its own line is sent without its passage | Fixed: the paragraph above comes along | Keep |
+| Finish reading with Anki closed is lost | Fixed: the recall card waits and pushes on the next mark or stats read | Keep |
+| Finish leaves `status: reading`; Undo leaves properties changed | Fixed: Finish sets `read`; Undo restores the old values | Keep |
+| A recalled idea that could not be linked is marked done; an old Again list stays after a Good | Fixed: it stays to retry; the list is withdrawn | Keep |
+| A link to a note whose name is shared drops the folder | Fixed: the folder is kept when needed | Keep |
+| A kind missing from `atomic.md` gets cards before approval | Fixed: kind left blank, approval offered, cards after yes | Keep |
+| Strong model missing | Fixed: falls back once to the fast model | Keep |
+| Gate passes cards whose problem hides behind HTML or a line break | Fixed: judged on the text Anki shows | Keep |
 
 ## Open Questions
 

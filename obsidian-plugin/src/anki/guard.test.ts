@@ -8,11 +8,13 @@ function collection() {
     1: { noteId: 1, tags: ["coreader", "coreader::src::winner"], cards: [11] },
     2: { noteId: 2, tags: ["Coreader"], cards: [21] },
     3: { noteId: 3, tags: ["biology"], cards: [31] },
+    4: { noteId: 4, tags: ["coreader"], cards: [41] },
   };
-  const cards: Record<number, { cardId: number; note: number; reps: number }> = {
+  const cards: Record<number, { cardId: number; note: number; reps: number; deckName?: string }> = {
     11: { cardId: 11, note: 1, reps: 0 },
     21: { cardId: 21, note: 2, reps: 3 },
     31: { cardId: 31, note: 3, reps: 0 },
+    41: { cardId: 41, note: 4, reps: 0, deckName: "Exam" },
   };
   const reached: string[] = [];
   const raw = (async (action: string, params: Record<string, unknown> = {}) => {
@@ -68,6 +70,7 @@ describe("guarded: changing existing notes", () => {
   test("deleting an unstudied coreader note passes", () => allowed((c) => c("deleteNotes", { notes: [1] }), "deleteNotes"));
   test("deleting when any note is studied is refused", () => refused((c) => c("deleteNotes", { notes: [1, 2] }), "deleteNotes"));
   test("deleting someone else's note is refused", () => refused((c) => c("deleteNotes", { notes: [3] }), "deleteNotes"));
+  test("deleting a coreader note whose card the reader moved to another deck is refused (B3)", () => refused((c) => c("deleteNotes", { notes: [4] }), "deleteNotes"));
   test("ids that are not numbers are refused", () => refused((c) => c("deleteNotes", { notes: "1" }), "deleteNotes"));
   test("tagging a studied coreader note passes", () =>
     allowed((c) => c("addTags", { notes: [2], tags: "coreader::test" }), "addTags"));

@@ -1,7 +1,7 @@
 // Real omp calls, one per prompt builder. Run with: AGENT_LIVE=1 bun test src/agent/live.test.ts
 import { describe, expect, test } from "bun:test";
-import { readFileSync } from "fs";
-import { join } from "path";
+import { readFileSync, readdirSync } from "fs";
+import { join, relative } from "path";
 import {
   cardsPrompt,
   connectionsPrompt,
@@ -17,8 +17,15 @@ import { runCall, runStream, type AgentOpts, type JsonCall } from "./run";
 import { LENSES } from "./schemas";
 
 const VAULT = join(import.meta.dir, "../../../dev/aieduc-testvault");
+// Find fixtures by file name so the test survives the vault's folders being reorganized.
+const vaultPath = (name: string): string => {
+  const hit = (readdirSync(VAULT, { recursive: true }) as string[]).find((p) => p.split("/").pop() === name && !p.startsWith(".obsidian"));
+  if (!hit) throw new Error(`fixture ${name} not found in the test vault`);
+  return relative(VAULT, join(VAULT, hit));
+};
 const WINNER_FILE = "111026-Winner1980-DoArtifactsHavePolitics-FullText";
-const winner = readFileSync(join(VAULT, `02 AREAS/Class/EDUC1485/Readings/md/${WINNER_FILE}.md`), "utf8");
+const WINNER_PATH = vaultPath(`${WINNER_FILE}.md`);
+const winner = readFileSync(join(VAULT, WINNER_PATH), "utf8");
 const clean = (s: string) => s.replace(/==/g, "");
 const paragraphs = clean(winner).split(/\n\s*\n/);
 const paragraphWith = (words: string) => paragraphs.find((p) => p.includes(words))!;
@@ -109,16 +116,12 @@ describe.skipIf(process.env.AGENT_LIVE !== "1")("live agent calls", () => {
   }, LIVE);
 
   test("connections", async () => {
-    const files = [
-      "03 RESOURCES/Reading/EpistemicLaundering.md",
-      "02 AREAS/Class/EDUC1485/FinalProject/Sources/GenioWhyLearningNeedsFrictionAI.md",
-      "03 RESOURCES/Reading/HealthisMembership-Berry.md",
-    ];
+    const files = ["EpistemicLaundering.md", "GenioWhyLearningNeedsFrictionAI.md", "HealthisMembership-Berry.md"].map(vaultPath);
     const candidates = files.map((path) => {
       const longest = readFileSync(join(VAULT, path), "utf8").split(/\n\s*\n/).sort((a, b) => b.length - a.length)[0];
       return { path, title: path.split("/").pop()!.replace(/\.md$/, ""), heading: "", text: longest.slice(0, 800) };
     });
-    candidates.push({ path: `02 AREAS/Class/EDUC1485/Readings/md/${WINNER_FILE}.md`, title: SOURCE, heading: "", text: paragraphWith("Baron Haussmann").slice(0, 800) });
+    candidates.push({ path: WINNER_PATH, title: SOURCE, heading: "", text: paragraphWith("Baron Haussmann").slice(0, 800) });
     const selection = sentenceWith(MOSES, "Robert Moses");
     const r = await timed("connections", HAIKU, connectionsPrompt({ query: "", selection, sourceTitle: SOURCE, candidates }));
     expect(r.length).toBeGreaterThan(0);
