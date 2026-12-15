@@ -3,3 +3,4 @@ node_modules/
 __pycache__/
 *.sqlite*
 obsidian-plugin/main.js
+prototype/live-coreader/stills/
