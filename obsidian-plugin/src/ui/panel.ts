@@ -350,7 +350,8 @@ export class CoreaderView extends ItemView {
     const st = this.state(item.id);
     const locked = item.picked !== null;
     const card = parent.createDiv({ cls: "coreader-card" });
-    this.markdown(card, mcq.stem, comp, pending);
+    // The stem often repeats the reader's question word for word; show it only when it adds something.
+    if (mcq.stem.trim().replace(/\W+$/, "") !== item.question.trim().replace(/\W+$/, "")) this.markdown(card, mcq.stem, comp, pending);
     const list = card.createDiv({ cls: "coreader-options" });
     const buttons = mcq.options.map((o, i) => {
       const b = list.createEl("button", { cls: "coreader-option" });

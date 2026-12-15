@@ -3,7 +3,7 @@
   "version": "0.2.0",
   "private": true,
   "scripts": {
-    "build": "bun build src/main.ts --outfile main.js --format cjs --external obsidian --external electron --target node",
+    "build": "bun build src/main.ts --outfile main.js --format cjs --external obsidian --external electron --external @codemirror/view --external @codemirror/state --target node",
     "check": "tsc --noEmit",
     "test": "bun test"
   },

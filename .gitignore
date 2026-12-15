@@ -8,3 +8,6 @@ dev/aieduc-testvault/.obsidian/workspace*.json
 dev/aieduc-testvault/.obsidian/plugins/*/*
 !dev/aieduc-testvault/.obsidian/plugins/fileclass/data.json
 dev/aieduc-testvault/.trash/
+
+# demo build scratch
+dev/demo/.build/

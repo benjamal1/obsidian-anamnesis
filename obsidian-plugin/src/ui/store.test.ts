@@ -19,13 +19,19 @@ describe("PanelStore", () => {
     });
   });
 
-  test("upsert appends new ids and replaces existing ones in place", () => {
+  test("upsert puts new ids first and replaces existing ones in place", () => {
     const s = new PanelStore();
     s.upsert(info("a"));
     s.upsert(info("b"));
     s.upsert(info("a", "changed"));
-    expect(s.items.map((x) => x.id)).toEqual(["a", "b"]);
+    expect(s.items.map((x) => x.id)).toEqual(["b", "a"]);
     expect(s.get("a")).toEqual(info("a", "changed"));
+  });
+
+  test("only the 3 newest info lines stay", () => {
+    const s = new PanelStore();
+    for (const id of ["a", "b", "c", "d"]) s.upsert(info(id));
+    expect(s.items.map((x) => x.id)).toEqual(["d", "c", "b"]);
   });
 
   test("rev changes on every upsert, even of the same object", () => {

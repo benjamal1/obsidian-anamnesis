@@ -1,6 +1,7 @@
 import {
-  debounce, Editor, FileSystemAdapter, MarkdownView, Menu, Modal, Notice, Plugin, PluginSettingTab, requestUrl, Setting, TFile, type App, type WorkspaceLeaf,
+  debounce, Editor, editorInfoField, FileSystemAdapter, MarkdownView, Menu, Modal, Notice, Plugin, PluginSettingTab, requestUrl, Setting, TFile, type App, type WorkspaceLeaf,
 } from "obsidian";
+import { EditorView } from "@codemirror/view";
 import type { AgentOpts } from "./agent/run";
 import { killAll, runJson } from "./agent/run";
 import { SKILL_FILES, SKILLS } from "./agent/skills";
@@ -9,7 +10,7 @@ import { guarded } from "./anki/guard";
 import { resolveLinkTarget, validateSelection } from "./annotate";
 import { Bm25Index } from "./connect/bm25";
 import { KINDS } from "./core/kinds";
-import { markAt, parseMarks } from "./core/marks";
+import { markAt, parseMarks, typingLabel } from "./core/marks";
 import { DEFAULT_SETTINGS, EMPTY_DATA, type Ctx, type PluginData } from "./flows/ctx";
 import { findConnections } from "./flows/connections";
 import { handleLink, snapshotMarks, takeNewMarks } from "./flows/marks";
@@ -54,10 +55,15 @@ export default class CoreaderPlugin extends Plugin {
     this.addSettingTab(new CoreaderSettingTab(this.app, this));
     this.addCommands();
 
+    // Scan after edits and after cursor moves: a mark is ready once the cursor leaves it, even with no further typing.
     const onEdit = debounce((editor: Editor, file: TFile) => this.scanMarks(editor, file), SETTLE_MS, true);
-    this.registerEvent(this.app.workspace.on("editor-change", (editor, info) => {
-      if (info.file && isSourceNote(this.ctx, info.file)) onEdit(editor, info.file);
-    }));
+    this.registerEditorExtension(
+      EditorView.updateListener.of((u) => {
+        if (!u.docChanged && !u.selectionSet) return;
+        const info = u.state.field(editorInfoField, false);
+        if (info?.editor && info.file && isSourceNote(this.ctx, info.file)) onEdit(info.editor, info.file);
+      }),
+    );
     this.registerEvent(this.app.workspace.on("file-open", (file) => void this.onOpen(file)));
     this.registerEvent(this.app.workspace.on("editor-menu", (menu, editor, view) => this.editorMenu(menu, editor, view)));
     this.registerEvent(this.app.vault.on("modify", (f) => f instanceof TFile && f.extension === "md" && void this.app.vault.cachedRead(f).then((c) => this.index.upsertNote(f.path, c))));
@@ -108,6 +114,8 @@ export default class CoreaderPlugin extends Plugin {
         system: SKILLS["coreader-vault-standards"],
         cwd,
         signal,
+        // Card and answer calls on the strong model sometimes take over a minute.
+        timeoutMs: model === "strong" ? 120_000 : 60_000,
       }),
       vaultName: this.app.vault.getName(),
       busy: (text) => {
@@ -246,7 +254,8 @@ export default class CoreaderPlugin extends Plugin {
     if (this.app.workspace.getActiveFile()?.path !== file.path) return;
     const cur = editor.getCursor();
     const marks = parseMarks(editor.getValue());
-    const under = markAt(marks, cur.line, cur.ch);
+    // A link whose label the reader is still typing counts as under the cursor.
+    const under = markAt(marks, cur.line, cur.ch) ?? marks.find((m) => m.type === "link" && typingLabel(editor.getLine(m.line), m, cur)) ?? null;
     for (const m of takeNewMarks(file.path, marks, cur, under)) {
       if (m.type === "question") this.questions.ask({ file, q: m, paragraph: editor.getLine(m.line) });
       else if (m.type === "link") this.markQueue = this.markQueue.then(() => handleLink(this.ctx, file, editor, m)).catch((e) => console.error("co-reader", e));

@@ -10,7 +10,7 @@ import { parseMarks } from "../core/marks";
 import { cardId } from "../core/slug";
 import type { Idea, StatsSnapshot, WeakCard } from "../types";
 import { undoNotice } from "../ui/undo";
-import { ankiDay, type Ctx } from "./ctx";
+import { ankiDay, type Ctx, type RecallRecord } from "./ctx";
 import { flushPending, insertAndProcess } from "./marks";
 import { sourceInfo } from "./source";
 
@@ -81,15 +81,23 @@ export async function checkStats(ctx: Ctx, force = false): Promise<StatsSnapshot
   return snap;
 }
 
+/** At most this many unlinked ideas come back after a weak recall, in the agent's order of importance. */
+const MAX_MISSES = 5;
+
+const missCandidates = (r: RecallRecord) => r.ideas.filter((i) => !i.linked).slice(0, MAX_MISSES).filter((i) => !r.done.includes(i.term));
+
 export function ideasLeft(ctx: Ctx, slug: string): number {
   const r = ctx.data.recall[slug];
-  return r ? r.ideas.filter((i) => !i.linked && !r.done.includes(i.term)).length : 0;
+  return r ? missCandidates(r).length : 0;
 }
 
 export function statusFor(ctx: Ctx, file: TFile | null): string {
   if (!file || !ctx.stats) return "";
   const slug = sourceInfo(ctx, file).slug;
-  return statusLine(ctx.stats.sources.find((x) => x.sourceSlug === slug), ideasLeft(ctx, slug));
+  const src = ctx.stats.sources.find((x) => x.sourceSlug === slug);
+  // Ideas to check show only after a weak recall, so the list never gives away the recall.
+  const weak = !!src?.recallGrade && src.recallGrade <= 2;
+  return statusLine(src, weak ? ideasLeft(ctx, slug) : 0);
 }
 
 /** Recall graded Again or Hard: list the source's unlinked ideas to confirm or skip. */
@@ -98,7 +106,7 @@ function offerMisses(ctx: Ctx, snap: StatsSnapshot) {
     const rec = ctx.data.recall[src.sourceSlug];
     if (!rec || src.recallGrade === null || src.recallGrade > 2 || !src.recallReviewedAt) continue;
     if (rec.handledReviewAt && rec.handledReviewAt >= src.recallReviewedAt) continue;
-    const ideas = rec.ideas.filter((i) => !i.linked && !rec.done.includes(i.term));
+    const ideas = missCandidates(rec);
     if (!ideas.length) continue;
     const id = `misses:${src.sourceSlug}`;
     const finish = (terms: string[]) => {
@@ -184,7 +192,7 @@ async function offerNewAngles(ctx: Ctx, weak: WeakCard[]) {
 }
 
 function sourceDeck(ctx: Ctx, slug: string): string {
-  const rec = Object.values(ctx.data.recall).find((r) => sourceInfo(ctx, ctx.app.vault.getAbstractFileByPath(r.sourcePath) as TFile).slug === slug);
+  const rec = ctx.data.recall[slug];
   const file = rec && ctx.app.vault.getAbstractFileByPath(rec.sourcePath);
   return file instanceof TFile ? sourceInfo(ctx, file).deck : "Co-reader::General";
 }
