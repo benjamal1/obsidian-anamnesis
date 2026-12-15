@@ -257,7 +257,12 @@ export async function makeAndPushCards(ctx: Ctx, note: TFile, kind: Kind, s: Sou
   }
   if (!gate.ok.length) return [];
   const job: PendingPush = { notePath: note.path, deck: s.deck, sourceSlug: s.slug, kind, cards: gate.ok };
-  return pushJob(ctx, job);
+  const pushing = ctx.busy(`Pushing ${gate.ok.length} card${gate.ok.length === 1 ? "" : "s"} to Anki…`);
+  try {
+    return await pushJob(ctx, job);
+  } finally {
+    pushing.done();
+  }
 }
 
 /** Push one job; on a closed Anki keep it pending. */
