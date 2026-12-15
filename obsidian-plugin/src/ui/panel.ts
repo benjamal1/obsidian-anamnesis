@@ -427,6 +427,7 @@ export class CoreaderView extends ItemView {
         });
       }
     }
+    if (item.status === "done" && item.error) el.createDiv({ cls: "coreader-muted", text: item.error });
     if (item.status !== "working") button(el, "Skip", "text", () => this.decide(item.id, item.onSkip));
   }
 

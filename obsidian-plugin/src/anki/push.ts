@@ -1,6 +1,6 @@
 import type { CardDraft, PushContext, PushResult } from "../types";
-import type { AnkiCall } from "./connect";
-import { hasCoreaderTag } from "./guard";
+import { AnkiError, type AnkiCall } from "./connect";
+import { GuardError, hasCoreaderTag, isCoreaderDeck } from "./guard";
 
 export const ID_TAG_PREFIX = "anki-id::";
 export const RECALL_TAG = "coreader::recall";
@@ -11,8 +11,11 @@ interface NoteInfo {
   cards: number[];
 }
 interface CardReps {
+  cardId?: number;
   note: number;
   reps: number;
+  queue?: number;
+  deckName?: string;
 }
 
 const ALLOWED_TAG = /<\/?(?:br|b|i|code|ol|ul|li)\s*\/?>|<a\s[^<>]*>|<\/a>/gi;
@@ -40,9 +43,15 @@ export function coreaderTags(sourceSlug: string, kind: string, id: string): stri
   return ["coreader", `coreader::src::${sourceSlug}`, `coreader::kind::${kind}`, `${ID_TAG_PREFIX}${id}`];
 }
 
-/** Note ids carrying `anki-id::<id>`. `_` is a wildcard in Anki search, so it is escaped. */
-export function findById(call: AnkiCall, id: string): Promise<number[]> {
-  return call<number[]>("findNotes", { query: `"tag:${ID_TAG_PREFIX}${id.replace(/_/g, "\\_")}"` });
+/**
+ * Co-reader note ids carrying `anki-id::<id>`. `_` is a wildcard in Anki search, so it is escaped.
+ * A note without the exact `coreader` tag is not ours, even with a matching id tag.
+ */
+export async function findById(call: AnkiCall, id: string): Promise<number[]> {
+  const ids = await call<number[]>("findNotes", { query: `"tag:${ID_TAG_PREFIX}${id.replace(/_/g, "\\_")}"` });
+  if (!ids.length) return ids;
+  const notes = await call<NoteInfo[]>("notesInfo", { notes: ids });
+  return notes.filter((n) => n.noteId !== undefined && hasCoreaderTag(n.tags)).map((n) => n.noteId as number);
 }
 
 export async function pushCards(call: AnkiCall, cards: CardDraft[], ctx: PushContext, vault?: string): Promise<PushResult> {
@@ -86,7 +95,10 @@ export interface RecallInput {
   id: string;
 }
 
-/** Adds the source recall card (Basic) and makes it due tomorrow. An existing card is left alone. */
+/**
+ * Adds the source recall card (Basic) and makes it due tomorrow. An existing card keeps its text; if an
+ * earlier try added it but could not schedule it, it is scheduled now while still new.
+ */
 export async function pushRecallCard(
   call: AnkiCall,
   input: RecallInput,
@@ -94,6 +106,7 @@ export async function pushRecallCard(
   const [existing] = await findById(call, input.id);
   if (existing) {
     const [note] = await call<NoteInfo[]>("notesInfo", { notes: [existing] });
+    await scheduleTomorrow(call, note.cards);
     return { noteId: existing, cardIds: note.cards, existed: true };
   }
   await call("createDeck", { deck: input.deck });
@@ -107,21 +120,52 @@ export async function pushRecallCard(
         Back: ankiHtml(input.back),
       },
       tags: [base, RECALL_TAG, ...rest],
-      options: NEW_NOTE_OPTIONS,
+      // Two sources may share a title; the anki-id tag, not the front text, keeps one card per source.
+      options: { ...NEW_NOTE_OPTIONS, allowDuplicate: true },
     },
   });
   const cardIds = await call<number[]>("findCards", { query: `nid:${noteId}` });
-  await call("setDueDate", { cards: cardIds, days: "1!" });
+  await scheduleTomorrow(call, cardIds);
   return { noteId, cardIds, existed: false };
 }
 
-async function studiedNotes(call: AnkiCall, notes: NoteInfo[]): Promise<Set<number>> {
-  const cards = await call<CardReps[]>("cardsInfo", { cards: notes.flatMap((n) => n.cards) });
-  return new Set(cards.filter((c) => c.reps > 0).map((c) => c.note));
+/** Makes still-new cards due tomorrow. Throws when Anki does not confirm it, so the caller retries. */
+async function scheduleTomorrow(call: AnkiCall, cardIds: number[]) {
+  const cards = await call<CardReps[]>("cardsInfo", { cards: cardIds });
+  const fresh = cards.filter((c) => c.reps === 0 && c.queue === 0 && c.cardId !== undefined).map((c) => c.cardId as number);
+  if (!fresh.length) return;
+  if ((await call<boolean>("setDueDate", { cards: fresh, days: "1!" })) !== true) throw new AnkiError("setDueDate", "Anki did not schedule the recall card.");
 }
 
-/** Deletes the pushed notes nobody has studied yet. Studied or foreign notes are kept; missing ones are skipped. */
-export async function undoPush(call: AnkiCall, noteIds: number[]): Promise<{ deleted: number[]; kept: number[] }> {
+/** Anki kept refusing to delete, most often because its Browse window has the note open. */
+export class AnkiBusyError extends Error {
+  constructor() {
+    super("Anki would not delete the card. Close Anki's Browse window, then press Undo again.");
+    this.name = "AnkiBusyError";
+  }
+}
+
+export interface RetryOptions {
+  tries: number;
+  waitMs: number;
+}
+const RETRY: RetryOptions = { tries: 5, waitMs: 2000 };
+
+/** Notes with a studied card, or a card the reader moved out of the Co-reader deck: never ours to change. */
+async function studiedNotes(call: AnkiCall, notes: NoteInfo[]): Promise<Set<number>> {
+  const cards = await call<CardReps[]>("cardsInfo", { cards: notes.flatMap((n) => n.cards) });
+  return new Set(cards.filter((c) => c.reps > 0 || (c.deckName !== undefined && !isCoreaderDeck(c.deckName))).map((c) => c.note));
+}
+
+const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+
+/**
+ * Deletes the pushed notes nobody has studied yet. Studied, moved, or foreign notes are kept; missing ones
+ * are skipped. Each note is deleted alone right after the guard re-reads its cards, so a review that lands
+ * between the check and the delete is caught unless it falls inside that one request (Anki has no
+ * transactions). A delete Anki refuses (its Browse window holds the note) is retried, then AnkiBusyError.
+ */
+export async function undoPush(call: AnkiCall, noteIds: number[], retry: RetryOptions = RETRY): Promise<{ deleted: number[]; kept: number[] }> {
   if (!noteIds.length) return { deleted: [], kept: [] };
   const found = (await call<NoteInfo[]>("notesInfo", { notes: noteIds })).filter((n) => n.noteId !== undefined);
   const studied = await studiedNotes(call, found);
@@ -129,9 +173,26 @@ export async function undoPush(call: AnkiCall, noteIds: number[]): Promise<{ del
   const kept: number[] = [];
   for (const note of found) {
     const id = note.noteId as number;
-    (studied.has(id) || !hasCoreaderTag(note.tags) ? kept : deleted).push(id);
+    if (studied.has(id) || !hasCoreaderTag(note.tags)) {
+      kept.push(id);
+      continue;
+    }
+    for (let attempt = 1; ; attempt++) {
+      try {
+        await call("deleteNotes", { notes: [id] });
+        deleted.push(id);
+        break;
+      } catch (e) {
+        if (e instanceof GuardError) {
+          kept.push(id); // studied or moved since the first check
+          break;
+        }
+        if (!(e instanceof AnkiError)) throw e;
+        if (attempt >= retry.tries) throw new AnkiBusyError();
+        await wait(retry.waitMs);
+      }
+    }
   }
-  if (deleted.length) await call("deleteNotes", { notes: deleted });
   return { deleted, kept };
 }
 

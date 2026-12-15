@@ -94,6 +94,7 @@ interface CardLite {
   cardId?: number;
   note?: number;
   reps?: number;
+  deckName?: string;
 }
 
 export const isCoreaderDeck = (deck: unknown) =>
@@ -130,7 +131,6 @@ async function touched(call: AnkiCall, target: Target, ids: number[]): Promise<{
   }
   const notes = await call<NoteLite[]>("notesInfo", { notes: ids });
   if (notes.some((n) => n.noteId === undefined)) return "a note was not found.";
-  if (!target.unstudied) return { notes, cards: [] };
   const cards = await call<CardLite[]>("cardsInfo", { cards: notes.flatMap((n) => n.cards ?? []) });
   return { notes, cards };
 }
@@ -142,6 +142,8 @@ async function writeReason(call: AnkiCall, target: Target, p: Record<string, unk
   const found = await touched(call, target, ids);
   if (typeof found === "string") return found;
   if (found.notes.some((n) => !hasCoreaderTag(n.tags))) return `a touched note is not a ${COREADER_TAG} note.`;
+  // The reader may move a card to another deck in Anki; from then on it is theirs.
+  if (found.cards.some((c) => c.deckName !== undefined && !isCoreaderDeck(c.deckName))) return `a touched card is outside the ${COREADER_DECK} deck.`;
   if (target.unstudied && found.cards.some((c) => (c.reps ?? 0) > 0)) return "a card of the note has already been studied.";
   return null;
 }

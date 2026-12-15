@@ -46,6 +46,12 @@ describe("gateCards: blocked cards", () => {
     ["extra that gives the answer", card("The term is {{c1::determinism}}.", "Common error: confusing determinism with fate"), "gives away"],
     ["a bad id", card("The term is {{c1::determinism}}.", "", "Social Determination"), "note-slug.prompt-slug"],
     ["an id with no prompt part", card("The term is {{c1::determinism}}.", "", "social-determination"), "note-slug.prompt-slug"],
+    // B5: judged on the text Anki shows, so line breaks and formatting tags do not hide a problem.
+    ["a second deletion across a line break", card("A lens {{c1::focuses}} and {{c2::alters\nlight}}."), "exactly one"],
+    ["a bold yes/no answer", card("Does a diverging lens spread light? {{c1::<b>Yes</b>}}"), "yes or no"],
+    ["extra that gives the answer through formatting", card("A diverging lens spreads rays by {{c1::refraction}}.", "Common error: confusing re<b>frac</b>tion with reflection."), "gives away"],
+    ["an empty Must mention line", card("Why does a lens bend light? {{c1::Its refractive index differs from air}}", "Must mention:<br>Common error: curved rays"), "Must mention: line is empty"],
+    ["a long prompt split by <br>", card(`${"another word<br>".repeat(16)}{{c1::lens}}`), "prompt is over 30"],
   ];
   for (const [name, c, expected] of cases)
     test(name, () => {

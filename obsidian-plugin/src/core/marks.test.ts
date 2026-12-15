@@ -1,6 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { countKeys, headingAbove, markAt, markKey, parseMarks, sentenceAround, takeNew, typingLabel } from "./marks";
-import type { LinkMark } from "../types";
+import { headingAbove, knownMarks, type KnownMark, lineStarts, markAt, markKey, parseMarks, passageAround, sentenceAround, takeNew } from "./marks";
 
 const note = [
   "---", // 0
@@ -112,44 +111,67 @@ describe("headingAbove", () => {
     expect(headingAbove(lines, 3)).toBe("Part One");
     expect(headingAbove(lines, 2)).toBeNull();
   });
+  test("a heading inside a multi-line comment is not the section (B22)", () => {
+    expect(headingAbove(["# Optics", "%%", "## Scratchpad", "%%", "A [[lens]]%%diagram%% bends light."], 4)).toBe("Optics");
+  });
+});
+
+describe("half-typed labels and literal text", () => {
+  const links = (s: string) => parseMarks(s).map((m) => (m.type === "link" ? `${m.target}|${m.label ?? ""}` : m.type));
+  test("a link followed by part of a label is not a mark yet (A1-A3, B8)", () => {
+    for (const s of ["[[low bridges]]%", "[[low bridges]]%%claim%", "[[idea]]%%def%", "the [[x]]%%def and more"]) expect(links(s)).toEqual([]);
+  });
+  test("an unfinished label does not swallow the next line's annotation (B9)", () => {
+    expect(links("[[lens]]%%def\n[[mirror]]%%definition%%")).toEqual(["mirror|definition"]);
+  });
+  test("a backticked example is literal text (B10)", () => {
+    expect(links("Type `[[lens]]%%definition%%` to annotate.")).toEqual([]);
+    expect(links("Code `%%` here, then [[lens]]%%definition%%")).toEqual(["lens|definition"]);
+  });
+  test("adding ! to a question makes it a new mark (B40)", () => {
+    const [plain] = parseMarks("%% how does it work? %%");
+    const [forced] = parseMarks("%% !how does it work? %%");
+    expect(markKey(forced)).not.toBe(markKey(plain));
+  });
 });
 
 describe("takeNew", () => {
-  const doc = (s: string) => parseMarks(s);
+  const take = (known: KnownMark[], s: string, under: number | null = null) => {
+    const marks = parseMarks(s);
+    return takeNew(known, marks, lineStarts(s), under === null ? null : marks[under]).map(markKey);
+  };
   test("old marks stay quiet; a second copy of a known link is new", () => {
-    const known = countKeys(doc("a [[X]]%%definition%% b"));
-    const marks = doc("a [[X]]%%definition%% b\nc [[X]]%%definition%% d");
-    const out = takeNew(known, marks, { line: 1, ch: 0 }, null);
-    expect(out.map((m) => m.line)).toEqual([1]);
-    expect(takeNew(known, marks, { line: 1, ch: 0 }, null)).toEqual([]);
+    const known = knownMarks("a [[X]]%%definition%% b");
+    const s = "a [[X]]%%definition%% b\nc [[X]]%%definition%% d";
+    expect(take(known, s)).toEqual(["link:X|definition"]);
+    expect(take(known, s)).toEqual([]);
   });
   test("the mark under the cursor waits until the cursor leaves", () => {
-    const known = new Map<string, number>();
-    const marks = doc("a [[Y]] b");
-    expect(takeNew(known, marks, { line: 0, ch: 5 }, marks[0])).toEqual([]);
-    expect(takeNew(known, marks, { line: 0, ch: 9 }, null).length).toBe(1);
+    const known = knownMarks("");
+    expect(take(known, "a [[Y]] b", 0)).toEqual([]);
+    expect(take(known, "a [[Y]] b")).toEqual(["link:Y|"]);
   });
-  test("deleting a mark lowers the count, so typing it again is new", () => {
-    const known = countKeys(doc("[[Z]]%%claim%%"));
-    takeNew(known, doc("nothing"), { line: 0, ch: 0 }, null);
-    expect(takeNew(known, doc("[[Z]]%%claim%%"), { line: 0, ch: 20 }, null).length).toBe(1);
+  test("pausing mid-question does not re-process the marks below it (A4)", () => {
+    const head = "# Do Artifacts Have Politics\n\n";
+    const below = "Moses built [[low bridges]] on Long Island.\n%% why did nobody object? %%\nWinner names [[Robert Moses]] as the planner.";
+    const known = knownMarks(`${head}\n${below}`);
+    // Typing moves the handled marks after the insertion point, as noteChanged does with CodeMirror's mapPos.
+    const type = (at: number, text: string) => known.forEach((k) => k.pos >= at && (k.pos += text.length));
+    const q = "%% does Winner think this was deliberate";
+    type(head.length, q);
+    expect(take(known, `${head}${q}\n${below}`)).toEqual([]); // the open %% hides the lines below for now
+    type(head.length + q.length, "? %%");
+    expect(take(known, `${head}${q}? %%\n${below}\nNext`)).toEqual(["question:does Winner think this was deliberate?"]);
   });
 });
 
-describe("typingLabel", () => {
-  const line = "the [[social determination]]%%def and more";
-  const link = parseMarks(line)[0] as LinkMark;
-  test("cursor at the end of a half-typed label", () => {
-    expect(typingLabel(line, link, { line: 0, ch: line.indexOf(" and") })).toBe(true);
+describe("passageAround", () => {
+  test("a question on its own line brings the paragraph above it (B41)", () => {
+    const lines = ["A bridge can exclude buses by limiting their clearance.", "", "%% !How does it do that? %%"];
+    expect(passageAround(lines, 2)).toBe("A bridge can exclude buses by limiting their clearance.\n\n%% !How does it do that? %%");
   });
-  test("a pause after one % of the label or of the closing %% still waits", () => {
-    for (const l of ["the [[x]]% more", "the [[x]]%%claim% more"]) {
-      const m = parseMarks(l)[0] as LinkMark;
-      expect(typingLabel(l, m, { line: 0, ch: l.indexOf(" more") })).toBe(true);
-    }
-  });
-  test("cursor further on, past other words, or on another line", () => {
-    expect(typingLabel(line, link, { line: 0, ch: line.length })).toBe(false);
-    expect(typingLabel(line, link, { line: 1, ch: 3 })).toBe(false);
+  test("a question inside a paragraph keeps just that paragraph", () => {
+    expect(passageAround(["Intro.", "", "Moses built bridges. %%why?%%", "", "Next."], 2)).toBe("Moses built bridges. %%why?%%");
   });
 });
+

@@ -35,16 +35,29 @@ export function bodyMask(lines: string[]): boolean[] {
   return mask;
 }
 
+/** Inline code spans (`` `x` ``, ``` ``x`` ```) on one line: their text is literal, never a mark. */
+function codeSpans(line: string): Range[] {
+  if (!line.includes("`")) return [];
+  return [...line.matchAll(/(`+)[^`]*?\1/g)].map((m) => ({ from: m.index, to: m.index + m[0].length }));
+}
+
+/** A label still being typed right after a link: `]]%`, `]]%%cla`, `]]%%claim%`. Labels are one line, so it never opens a block. */
+const HALF_LABEL = /^%%[^%\s]*%?$/;
+
 /** Single-line `%%...%%` comments per line, plus the ranges hidden inside multi-line `%%` blocks. */
-function scanComments(lines: string[], mask: boolean[]): { single: Comment[][]; hidden: Range[][] } {
+function scanComments(lines: string[], mask: boolean[], code: Range[][]): { single: Comment[][]; hidden: Range[][] } {
   const single: Comment[][] = lines.map(() => []);
   const hidden: Range[][] = lines.map(() => []);
   let open = false;
   lines.forEach((line, i) => {
     if (!mask[i]) return;
+    const next = (from: number) => {
+      for (let a = line.indexOf("%%", from); a >= 0; a = line.indexOf("%%", a + 1)) if (!inside(code[i], a)) return a;
+      return -1;
+    };
     let pos = 0;
     if (open) {
-      const close = line.indexOf("%%");
+      const close = next(0);
       if (close < 0) {
         hidden[i].push({ from: 0, to: line.length });
         return;
@@ -54,12 +67,12 @@ function scanComments(lines: string[], mask: boolean[]): { single: Comment[][]; 
       open = false;
     }
     for (;;) {
-      const a = line.indexOf("%%", pos);
+      const a = next(pos);
       if (a < 0) return;
-      const b = line.indexOf("%%", a + 2);
+      const b = next(a + 2);
       if (b < 0) {
         hidden[i].push({ from: a, to: line.length });
-        open = true;
+        open = !(line.slice(a - 2, a) === "]]" && HALF_LABEL.test(line.slice(a)));
         return;
       }
       single[i].push({ from: a, to: b + 2, inner: line.slice(a + 2, b) });
@@ -71,8 +84,8 @@ function scanComments(lines: string[], mask: boolean[]): { single: Comment[][]; 
 
 const inside = (ranges: Range[], pos: number) => ranges.some((r) => pos >= r.from && pos < r.to);
 
-function lineMarks(line: string, n: number, comments: Comment[], hidden: Range[]): Mark[] {
-  const blocked = [...comments, ...hidden];
+function lineMarks(line: string, n: number, comments: Comment[], hidden: Range[], code: Range[]): Mark[] {
+  const blocked = [...comments, ...hidden, ...code];
   const labels = new Set<Comment>();
   const out: Mark[] = [];
 
@@ -82,6 +95,8 @@ function lineMarks(line: string, n: number, comments: Comment[], hidden: Range[]
     const linkTo = from + m[0].length;
     const bar = m[2].indexOf("|");
     const label = comments.find((c) => c.from === linkTo);
+    // `]]%` with no finished label after it: the reader is still typing the label, so the link is not a mark yet.
+    if (!label && line[linkTo] === "%") continue;
     if (label) labels.add(label);
     out.push({
       type: "link",
@@ -124,8 +139,24 @@ function lineMarks(line: string, n: number, comments: Comment[], hidden: Range[]
 export function parseMarks(content: string): Mark[] {
   const lines = content.split("\n");
   const mask = bodyMask(lines);
-  const { single, hidden } = scanComments(lines, mask);
-  return lines.flatMap((line, i) => (mask[i] ? lineMarks(line, i, single[i], hidden[i]) : []));
+  const code = lines.map((l, i) => (mask[i] ? codeSpans(l) : []));
+  const { single, hidden } = scanComments(lines, mask, code);
+  return lines.flatMap((line, i) => (mask[i] ? lineMarks(line, i, single[i], hidden[i], code[i]) : []));
+}
+
+/** Per line: true when the whole line is note text a reader sees (not frontmatter, code, or inside a multi-line comment). */
+export function visibleLines(lines: string[]): boolean[] {
+  const mask = bodyMask(lines);
+  const code = lines.map((l, i) => (mask[i] ? codeSpans(l) : []));
+  const { hidden } = scanComments(lines, mask, code);
+  return mask.map((m, i) => m && !hidden[i].some((r) => r.from === 0 && r.to === lines[i].length && lines[i].length > 0));
+}
+
+/** Ranges on one line where inserted text would land inside markup: links, comments, inline code. */
+export function markupRanges(line: string): Range[] {
+  const code = codeSpans(line);
+  const { single, hidden } = scanComments([line], [true], [code]);
+  return [...code, ...single[0], ...hidden[0], ...[...line.matchAll(LINK_RE)].map((m) => ({ from: m.index, to: m.index + m[0].length }))];
 }
 
 /** The mark covering a position, both edges included. */
@@ -139,7 +170,8 @@ export function markKey(m: Mark): string {
     case "link":
       return `link:${m.target}|${m.label ?? ""}`;
     case "question":
-      return `question:${m.text}`;
+      // Adding `!` makes it a new request: the reader wants Explain now.
+      return `question:${m.forceExplain ? "!" : ""}${m.text}`;
     case "footnote":
       return `footnote:${m.id}`;
   }
@@ -179,9 +211,32 @@ export function sentenceAround(line: string, ch: number): string {
   return text.slice(start).trim() || previous;
 }
 
+/**
+ * The paragraph a mark on `line` is about: the block of non-blank lines around it. A question on a line
+ * of its own (its own block) asks about the paragraph above it, so that block comes along.
+ */
+export function passageAround(lines: string[], line: number): string {
+  const block = (i: number) => {
+    let a = i;
+    let b = i;
+    while (a > 0 && lines[a - 1].trim()) a--;
+    while (b < lines.length - 1 && lines[b + 1].trim()) b++;
+    return { a, b };
+  };
+  const own = block(line);
+  const alone = own.a === own.b && !plainLine(lines[line], 0).text.trim();
+  let start = own.a;
+  if (alone) {
+    let i = own.a - 1;
+    while (i >= 0 && !lines[i].trim()) i--;
+    if (i >= 0) start = block(i).a;
+  }
+  return lines.slice(start, own.b + 1).join("\n");
+}
+
 /** Text of the nearest markdown heading at or above `line`, ignoring frontmatter and code. */
 export function headingAbove(lines: string[], line: number): string | null {
-  const mask = bodyMask(lines.slice(0, line + 1));
+  const mask = visibleLines(lines.slice(0, line + 1));
   for (let i = line; i >= 0; i--) {
     const m = mask[i] ? HEADING_RE.exec(lines[i]) : null;
     if (m) return m[1];
@@ -189,37 +244,40 @@ export function headingAbove(lines: string[], line: number): string | null {
   return null;
 }
 
-export function countKeys(marks: Mark[]): Map<string, number> {
-  const c = new Map<string, number>();
-  for (const m of marks) c.set(markKey(m), (c.get(markKey(m)) ?? 0) + 1);
-  return c;
+/** A mark the plugin already handled, by key and document offset of its start. Offsets follow edits (see flows/marks). */
+export interface KnownMark {
+  key: string;
+  pos: number;
+}
+
+/** Offset of each line start in `content`. */
+export function lineStarts(content: string): number[] {
+  const starts = [0];
+  for (let i = content.indexOf("\n"); i >= 0; i = content.indexOf("\n", i + 1)) starts.push(i + 1);
+  return starts;
+}
+
+export const markOffset = (starts: number[], m: { line: number; from: number }) => starts[m.line] + m.from;
+
+/** Every mark of a note, as already handled. */
+export function knownMarks(content: string): KnownMark[] {
+  const starts = lineStarts(content);
+  return parseMarks(content).map((m) => ({ key: markKey(m), pos: markOffset(starts, m) }));
 }
 
 /**
- * New, finished marks given how many marks per key were already known. Per key, the extra
- * occurrences nearest the cursor are new; the mark under the cursor waits. Updates `known`,
- * so each new mark is returned once; deletions lower the known count.
+ * New, finished marks: a mark is known only when a known entry has its key at its offset. Marks that
+ * vanish for a moment (an unclosed `%%` hides the lines below it) stay known, since entries are
+ * dropped only when their text is deleted. The mark under the cursor waits. Adds the new ones to `known`.
  */
-export function takeNew(known: Map<string, number>, marks: Mark[], cursor: { line: number; ch: number }, under: Mark | null): Mark[] {
-  const byKey = new Map<string, Mark[]>();
-  for (const m of marks) byKey.set(markKey(m), [...(byKey.get(markKey(m)) ?? []), m]);
-  for (const key of known.keys()) if (!byKey.has(key)) known.set(key, 0);
+export function takeNew(known: KnownMark[], marks: Mark[], starts: number[], under: Mark | null): Mark[] {
+  const seen = new Set(known.map((k) => `${k.pos}\u0000${k.key}`));
   const out: Mark[] = [];
-  for (const [key, list] of byKey) {
-    const have = known.get(key) ?? 0;
-    if (list.length <= have) {
-      known.set(key, list.length);
-      continue;
-    }
-    const near = (m: Mark) => Math.abs(m.line - cursor.line) * 1e6 + Math.abs(m.from - cursor.ch);
-    const fresh = list.filter((m) => m !== under).sort((a, b) => near(a) - near(b)).slice(0, list.length - have);
-    known.set(key, have + fresh.length);
-    out.push(...fresh);
+  for (const m of marks) {
+    const k = { key: markKey(m), pos: markOffset(starts, m) };
+    if (seen.has(`${k.pos}\u0000${k.key}`) || m === under) continue;
+    known.push(k);
+    out.push(m);
   }
-  return out.sort((a, b) => a.line - b.line || a.from - b.from);
-}
-
-/** The reader is still typing a label right after this link (`]]%%cla` with the cursor at its end). */
-export function typingLabel(line: string, link: LinkMark, cursor: { line: number; ch: number }): boolean {
-  return cursor.line === link.line && link.label === null && cursor.ch > link.linkTo && /^%{1,2}[^%\s]*%?$/.test(line.slice(link.linkTo, cursor.ch));
+  return out;
 }

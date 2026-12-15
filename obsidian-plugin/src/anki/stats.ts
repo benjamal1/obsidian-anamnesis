@@ -1,5 +1,6 @@
-import type { Ease, KindStats, SourceStats, StatsSnapshot, WeakCard } from "../types";
+import type { Ease, KindStats, RecallStats, SourceStats, StatsSnapshot, WeakCard } from "../types";
 import type { AnkiCall } from "./connect";
+import { hasCoreaderTag } from "./guard";
 import { ID_TAG_PREFIX, RECALL_TAG } from "./push";
 
 export interface CardInfoLite {
@@ -11,6 +12,7 @@ export interface CardInfoLite {
   due?: number;
   queue?: number;
   type?: number;
+  deckName?: string;
   /** Caller found it with `tag:coreader::recall is:due`. */
   isOverdue?: boolean;
 }
@@ -46,7 +48,7 @@ function windowStats(cards: CardInfoLite[], reviews: Record<number, ReviewLite[]
   const recent = cards.flatMap((c) => answers(reviews[c.cardId]).filter((r) => r.id >= now - WINDOW_MS));
   const graded = recent.filter((r) => r.type === REVIEW_TYPE);
   const retention30d = graded.length < MIN_RETENTION_ANSWERS ? null : graded.filter((r) => r.ease >= 2).length / graded.length;
-  return { retention30d, reviews30d: recent.length };
+  return { retention30d, retentionReviews: graded.length, reviews30d: recent.length };
 }
 
 function groupBy(cards: CardInfoLite[], prefix: string): Map<string, CardInfoLite[]> {
@@ -71,6 +73,10 @@ export function computeStats(cards: CardInfoLite[], reviews: Record<number, Revi
       ...windowStats(group, reviews, now),
     };
   });
+  const recalls: RecallStats[] = cards.filter(isRecall).map((c) => {
+    const last = latest(answers(reviews[c.cardId]));
+    return { noteId: c.noteId, grade: last ? (last.ease as Ease) : null, reviewedAt: last?.id ?? null, dueOverdue: Boolean(c.reps === 0 && c.isOverdue) };
+  });
   const studyCards = cards.filter((c) => !isRecall(c));
   const kinds: KindStats[] = [...groupBy(studyCards, KIND_PREFIX)].map(([kind, group]) => ({
     kind,
@@ -86,12 +92,13 @@ export function computeStats(cards: CardInfoLite[], reviews: Record<number, Revi
         ankiId: tagValue(card.tags, ID_TAG_PREFIX) ?? "",
         sourceSlug: tagValue(card.tags, SRC_PREFIX) ?? "",
         kind: tagValue(card.tags, KIND_PREFIX) ?? "",
+        deckName: card.deckName ?? null,
         lapses: card.lapses,
         lastEase,
       },
     ];
   });
-  return { readAt: now, sources, kinds, weak, totalReviews30d: windowStats(cards, reviews, now).reviews30d };
+  return { readAt: now, sources, recalls, kinds, weak, totalReviews30d: windowStats(cards, reviews, now).reviews30d };
 }
 
 const CHUNK = 500;
@@ -110,16 +117,23 @@ interface AnkiCard {
   due: number;
   queue: number;
   type: number;
+  deckName: string;
 }
 
-/** Reads every Co-reader card and its reviews from Anki, then computes the snapshot. */
+/**
+ * Reads every Co-reader card and its reviews from Anki, then computes the snapshot. Anki's `tag:coreader`
+ * also matches child tags such as `coreader::src::x`; only notes with the exact `coreader` tag count.
+ */
 export async function readStats(call: AnkiCall, now = Date.now()): Promise<StatsSnapshot> {
-  const ids = await call<number[]>("findCards", { query: "tag:coreader" });
-  if (!ids.length) return computeStats([], {}, now);
-  const infos = await chunked(ids, (cards) => call<AnkiCard[]>("cardsInfo", { cards }));
-  const noteIds = [...new Set(infos.map((c) => c.note))];
+  const found = await call<number[]>("findCards", { query: "tag:coreader" });
+  if (!found.length) return computeStats([], {}, now);
+  const allInfos = await chunked(found, (cards) => call<AnkiCard[]>("cardsInfo", { cards }));
+  const noteIds = [...new Set(allInfos.map((c) => c.note))];
   const notes = await chunked(noteIds, (part) => call<{ noteId: number; tags: string[] }[]>("notesInfo", { notes: part }));
-  const tagsByNote = new Map(notes.map((n) => [n.noteId, n.tags]));
+  const tagsByNote = new Map(notes.filter((n) => hasCoreaderTag(n.tags)).map((n) => [n.noteId, n.tags]));
+  const infos = allInfos.filter((c) => tagsByNote.has(c.note));
+  const ids = infos.map((c) => c.cardId);
+  if (!ids.length) return computeStats([], {}, now);
   const reviewsByKey = await call<Record<string, ReviewLite[]>>("getReviewsOfCards", { cards: ids.map(String) });
   const overdue = new Set(await call<number[]>("findCards", { query: `tag:${RECALL_TAG} is:due` }));
   const cards: CardInfoLite[] = infos.map((c) => ({
@@ -131,6 +145,7 @@ export async function readStats(call: AnkiCall, now = Date.now()): Promise<Stats
     due: c.due,
     queue: c.queue,
     type: c.type,
+    deckName: c.deckName,
     isOverdue: overdue.has(c.cardId),
   }));
   const reviews = Object.fromEntries(Object.entries(reviewsByKey).map(([k, v]) => [Number(k), v]));
@@ -144,7 +159,7 @@ export function statusLine(s: SourceStats | undefined, ideasLeft: number): strin
   const parts: string[] = [];
   if (s?.recallGrade && s.recallReviewedAt !== null) parts.push(`Recall: ${EASE_NAMES[s.recallGrade]} (${shortDate(s.recallReviewedAt)})`);
   else if (s?.recallDueOverdue) parts.push("Recall is waiting in Anki");
-  if (s && s.retention30d !== null) parts.push(`Retention ${Math.round(s.retention30d * 100)}% (${s.reviews30d} reviews)`);
+  if (s && s.retention30d !== null) parts.push(`Retention ${Math.round(s.retention30d * 100)}% (${s.retentionReviews} reviews)`);
   if (ideasLeft > 0) parts.push(`${ideasLeft} ${ideasLeft === 1 ? "idea" : "ideas"} to check`);
   return parts.join(" · ");
 }

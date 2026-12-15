@@ -1,6 +1,7 @@
 import {
   debounce, Editor, editorInfoField, FileSystemAdapter, MarkdownView, Menu, Modal, Notice, Plugin, PluginSettingTab, requestUrl, Setting, TFile, type App, type WorkspaceLeaf,
 } from "obsidian";
+import { MapMode } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import type { AgentOpts } from "./agent/run";
 import { killAll, runJson } from "./agent/run";
@@ -10,12 +11,13 @@ import { guarded } from "./anki/guard";
 import { resolveLinkTarget, validateSelection } from "./annotate";
 import { Bm25Index } from "./connect/bm25";
 import { KINDS } from "./core/kinds";
-import { markAt, parseMarks, typingLabel } from "./core/marks";
-import { DEFAULT_SETTINGS, EMPTY_DATA, type Ctx, type PluginData } from "./flows/ctx";
+import { tagSlug } from "./core/slug";
+import { markAt, parseMarks, passageAround } from "./core/marks";
+import { DEFAULT_SETTINGS, EMPTY_DATA, type Ctx, type PluginData, type RecallRecord } from "./flows/ctx";
 import { findConnections } from "./flows/connections";
-import { handleLink, snapshotMarks, takeNewMarks } from "./flows/marks";
+import { handleLink, noteChanged, openNote, takeNewMarks } from "./flows/marks";
 import { QuestionQueue } from "./flows/questions";
-import { checkStats, finishSource, statusFor } from "./flows/recall";
+import { checkStats, finishSource, flushWaiting, statusFor } from "./flows/recall";
 import { fillSourceProperties, isSourceNote, sourceInfo, depthOf } from "./flows/source";
 import { KIND_NAMES, type Depth, type Kind, type StatsSnapshot } from "./types";
 import { KindSuggest } from "./ui/kindsuggest";
@@ -40,6 +42,8 @@ export default class CoreaderPlugin extends Plugin {
   async onload() {
     const saved = (await this.loadData()) as Partial<PluginData> | null;
     this.data = { ...structuredClone(EMPTY_DATA), ...saved, settings: { ...DEFAULT_SETTINGS, ...saved?.settings, versions: { ...DEFAULT_SETTINGS.versions, ...saved?.settings?.versions } } };
+    // Recall records were keyed by source slug before; key them by vault path.
+    this.data.recall = Object.fromEntries(Object.values(this.data.recall).map((r: RecallRecord) => [r.sourcePath, r]));
     if (!this.data.settings.ompPath) this.data.settings.ompPath = defaultOmpPath();
     this.ctx = this.makeCtx();
     this.questions = new QuestionQueue(this.ctx);
@@ -61,12 +65,16 @@ export default class CoreaderPlugin extends Plugin {
       EditorView.updateListener.of((u) => {
         if (!u.docChanged && !u.selectionSet) return;
         const info = u.state.field(editorInfoField, false);
+        // Handled marks and waiting flows follow the edit by position.
+        if (u.docChanged && info?.file) noteChanged(info.file.path, u.startState.doc, u.state.doc, (p) => u.changes.mapPos(p, 1, MapMode.TrackAfter));
         if (info?.editor && info.file && isSourceNote(this.ctx, info.file)) onEdit(info.editor, info.file);
       }),
     );
     this.registerEvent(this.app.workspace.on("file-open", (file) => void this.onOpen(file)));
     this.registerEvent(this.app.workspace.on("editor-menu", (menu, editor, view) => this.editorMenu(menu, editor, view)));
-    this.registerEvent(this.app.vault.on("modify", (f) => f instanceof TFile && f.extension === "md" && void this.app.vault.cachedRead(f).then((c) => this.index.upsertNote(f.path, c))));
+    const index = (f: unknown) => f instanceof TFile && f.extension === "md" && void this.app.vault.cachedRead(f).then((c) => this.index.upsertNote(f.path, c));
+    this.registerEvent(this.app.vault.on("modify", index));
+    this.app.workspace.onLayoutReady(() => this.registerEvent(this.app.vault.on("create", index))); // vault load fires create for every file
     this.registerEvent(this.app.vault.on("delete", (f) => this.index.removeNote(f.path)));
     this.registerEvent(this.app.vault.on("rename", (f, old) => {
       this.index.removeNote(old);
@@ -111,6 +119,8 @@ export default class CoreaderPlugin extends Plugin {
       agent: (model, signal): AgentOpts => ({
         ompPath: this.data.settings.ompPath,
         model: model === "fast" ? this.data.settings.fastModel : this.data.settings.strongModel,
+        // The spec's model fallback: a missing strong model falls back to the fast one.
+        fallbackModel: model === "strong" ? this.data.settings.fastModel : undefined,
         system: SKILLS["coreader-vault-standards"],
         cwd,
         signal,
@@ -245,7 +255,7 @@ export default class CoreaderPlugin extends Plugin {
     }
     const leaf = this.app.workspace.getLeaf("tab");
     await leaf.setViewState({ type: VIEW_TYPE_STATS, active: true });
-    const titles = Object.fromEntries(Object.entries(this.data.recall).map(([slug, r]) => [slug, r.sourceTitle]));
+    const titles = Object.fromEntries(Object.values(this.data.recall).map((r) => [tagSlug(r.sourcePath.split("/").pop()!.replace(/\.md$/, "")), r.sourceTitle]));
     (leaf.view as StatsView).setData(snap, titles);
   }
 
@@ -253,14 +263,22 @@ export default class CoreaderPlugin extends Plugin {
   private scanMarks(editor: Editor, file: TFile) {
     if (this.app.workspace.getActiveFile()?.path !== file.path) return;
     const cur = editor.getCursor();
-    const marks = parseMarks(editor.getValue());
-    // A link whose label the reader is still typing counts as under the cursor.
+    const content = editor.getValue();
+    // A link whose label is half typed is not parsed as a mark yet.
+    const marks = parseMarks(content);
     // A finished question or labelled link with the cursor right after its closing %% is done: the reader may scroll on without clicking.
     const at = markAt(marks, cur.line, cur.ch);
     const closed = at && cur.ch === at.to && (at.type === "question" || (at.type === "link" && at.label !== null));
-    const under = (closed ? null : at) ?? marks.find((m) => m.type === "link" && typingLabel(editor.getLine(m.line), m, cur)) ?? null;
-    for (const m of takeNewMarks(file.path, marks, cur, under)) {
-      if (m.type === "question") this.questions.ask({ file, q: m, paragraph: editor.getLine(m.line) });
+    const fresh = takeNewMarks(file.path, content, marks, closed ? null : at);
+    if (fresh.some((m) => m.type === "link") && (this.data.pending.length || this.data.pendingRecall.length)) {
+      // A new mark is a moment Anki may be open again: push what waited first.
+      this.markQueue = this.markQueue.then(() => flushWaiting(this.ctx)).catch((e) => console.error("co-reader", e));
+    }
+    const lines = content.split("\n");
+    for (const m of fresh) {
+      if (m.type === "question") this.questions.ask({ file, q: m, paragraph: passageAround(lines, m.line) });
+      // An unlabelled link waits on the reader's kind choice; it runs on its own so later marks are not held up.
+      else if (m.type === "link" && m.label === null) void handleLink(this.ctx, file, editor, m).catch((e) => console.error("co-reader", e));
       else if (m.type === "link") this.markQueue = this.markQueue.then(() => handleLink(this.ctx, file, editor, m)).catch((e) => console.error("co-reader", e));
     }
   }
@@ -270,10 +288,12 @@ export default class CoreaderPlugin extends Plugin {
       this.refreshStatus(file);
       return;
     }
-    const content = await this.app.vault.read(file);
-    snapshotMarks(file.path, content);
+    // The editor's text, when open: the file on disk may lag the last keystrokes.
+    const active = this.app.workspace.activeEditor;
+    const content = active?.file?.path === file.path && active.editor ? active.editor.getValue() : await this.app.vault.read(file);
+    openNote(file.path, content);
     const s = sourceInfo(this.ctx, file);
-    this.store.setHeader({ sourcePath: file.path, sourceTitle: s.title, depth: depthOf(this.ctx, s), finished: !!this.data.recall[s.slug] });
+    this.store.setHeader({ sourcePath: file.path, sourceTitle: s.title, depth: depthOf(this.ctx, s), finished: !!this.data.recall[file.path] });
     void fillSourceProperties(this.ctx, file, content);
     await this.refreshStats(false);
   }

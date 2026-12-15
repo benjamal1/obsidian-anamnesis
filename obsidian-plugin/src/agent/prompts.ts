@@ -95,7 +95,7 @@ ${block("paragraph", p.paragraph)}`,
 
 export function cardsPrompt(p: {
   noteName: string;
-  kind: Kind;
+  kind: string;
   minCards: number;
   maxCards: number;
   shapes: string[];

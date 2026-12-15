@@ -1,7 +1,7 @@
 import { TFile } from "obsidian";
 import { propertyGuessPrompt } from "../agent/prompts";
 import { runCall } from "../agent/run";
-import { bindingFor, deckFor, defaultDepth, guessFieldsFor, sourceExactFill } from "../core/frontmatter";
+import { bindingFor, deckFor, defaultDepth, fileClassesOf, guessFieldsFor, sourceExactFill } from "../core/frontmatter";
 import { parseMarks } from "../core/marks";
 import { tagSlug } from "../core/slug";
 import type { Depth, PropertyGuess } from "../types";
@@ -41,7 +41,7 @@ export function sourceInfo(ctx: Ctx, file: TFile): SourceInfo {
     deck: deckFor(file.path, tags),
     slug: tagSlug(file.basename),
     fm,
-    fileClasses: asList(fm.fileClass),
+    fileClasses: fileClassesOf(fm), // `[[article]]` and `article` name the same class
     tags,
   };
 }

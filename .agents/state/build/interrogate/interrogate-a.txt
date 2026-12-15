@@ -1,0 +1,71 @@
+Eight findings. I proved each one by running bun tests in `/tmp/interrogate-a/`. They import the real modules from `obsidian-plugin/src` by absolute path. `harness.ts` stubs the obsidian API, gives an in-memory vault, a fake omp spawn and an in-memory fake Anki. Nothing touched port 8765, Obsidian or omp, and the repo is unchanged. Where `main.ts` is involved, the tests run an exact copy of `scanMarks`.
+
+**1. A pause after the first `%` of a label acts on a half-typed mark**
+- Command: `cd /tmp/interrogate-a && bun test halftyped.test.ts`
+- Printed:
+  - For `[[low bridges]]%` with the cursor at the end: `acts on: [ "link low bridges label=null" ]`
+- Intent requires `[]`. `typingLabel` only matches `%%…`, so a single `%` counts as "cursor left the mark".
+
+**2. A pause after the first `%` of the closing `%%` does the same**
+- Command: same file, second test.
+- Printed:
+  - For `[[low bridges]]%%claim%`: `acts on: [ "link low bridges label=null" ]`
+- Intent requires `[]`.
+
+**3. Findings 1 and 2 start two flows for one mark**
+- Command: `bun test halftyped2.test.ts`
+- Printed:
+  - `pause 1 acts on: [ "low bridges label=null" ]`
+  - `after finishing acts on: [ "low bridges label=claim" ]`
+  - `agent calls from the half-typed mark: [ "The reader linked \"low bridges\" … with no kind label. Guess which kind…" ]`
+  - `panel: [ "kind-confirm low bridges guess=comparison" ]`
+- Intent requires one flow, for `label=claim` only.
+
+**4. Pausing mid-question re-processes every older mark below it**
+- Command: `bun test openComment.test.ts`
+- What happens: an unclosed `%% …` hides every line below it. `takeNew` then resets those marks' known counts to 0, so when the `%%` is closed they all count as new again.
+- Printed: `scan 2 (question closed): [ "question does Winner think this was deliberate?", "link low bridges", "question why did nobody object?", "link Robert Moses" ]`
+- Intent requires only `[ "question does Winner think this was deliberate?" ]`. Old questions get asked again and old plain links go through the kind guess again.
+
+**5. Confirming a guessed kind after editing earlier on the same line destroys the link**
+- Command: `bun test relabel.test.ts`
+- Cause: `handleLink` slices the line it saved before the agent call, using positions from the current editor.
+- Printed: `line after: In Winner's account, The planner t low bridges.%%person%% built low bridges.`
+- Intent requires `In Winner's account, The planner [[Robert Moses]]%%person%% built low bridges.`
+
+**6. Confirming a weak-recall idea writes a link inside an existing link, or into the frontmatter**
+- Command: `bun test insert.test.ts`
+- Printed:
+  - `line 4 after: Moses built [[LowBridges|[[low bridges]]%%claim%%]]%%claim%% so buses could not pass.`
+  - `frontmatter after: [ "---", "title: \"artifacts [[politics]]%%definition%%\"", … ]`
+- Intent requires both lines unchanged. The idea is already linked, and frontmatter is not note text.
+
+**7. An idea linked after Finish reading still comes back as unlinked**
+- Command: `bun test recall.test.ts`, third test.
+- Printed: `offered as unlinked: [ "low bridges" ]`
+- Intent requires `[]`. The `linked` flag is frozen at Finish time. Confirming the idea then produces the nested link in finding 6.
+
+**8. Recall-card mistakes in `finishSource`**
+- Command: `bun test recall.test.ts`, first and second tests.
+- Same file name in two courses (`Class/EDUC1485/Week 3.md` and `Class/CS50/Week 3.md`):
+  - Printed: one recall note only, in `Co-reader::EDUC1485`, tagged `anki-id::week-3.source-recall`.
+  - Panel: `"This source already has a recall card in Anki."`
+  - Record: `[ "week-3", "Class/CS50/Week 3.md", 1000 ]`, which is CS50's path tied to the EDUC card.
+  - Intent requires 2 recall cards, one per source.
+- Pressing Finish reading again after the weak recall was handled:
+  - Printed: `after skip, misses shown: 0 handledReviewAt set: true`, then `after second Finish + stats, misses shown: [ [ "low bridges" ] ]`
+  - Intent requires 0. The second Finish resets `handledReviewAt` and `done`.
+
+**9. Undo while Anki is closed does not cancel the waiting cards**
+- Command: `bun test pending.test.ts`
+- Printed:
+  - `pending after push with Anki closed: 1 | undo registered: 1`
+  - `note exists after Undo: false | line: Moses built [[low bridges]]%%claim%% on the parkways.`
+  - `Anki notes after flush: [ "anki-id::low-bridges-class-bias.what-claim", "anki-id::low-bridges-class-bias.why" ]`
+- Intent requires 0 Anki notes. Undo removes the note and the link, but `data.pending` keeps the job, so the cards push later for a note that no longer exists.
+
+**10. A connection link lands on the first copy of the selected words, not on the selection**
+- Command: `bun test connect.test.ts`
+- What happens: the reader selected `low bridges` on line 3, and the same words also appear on line 1.
+- Printed: `[ "# Winner", "Intro: [[Exclusion by design|low bridges]] come up later.", "", "Moses built low bridges on the parkways." ]`
+- Intent requires line 3 to become `Moses built [[Exclusion by design|low bridges]] on the parkways.`, with line 1 unchanged.

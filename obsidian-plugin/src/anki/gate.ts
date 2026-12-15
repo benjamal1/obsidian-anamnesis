@@ -7,7 +7,7 @@ export interface GateOptions {
 }
 
 export const CARD_ID = /^[a-z0-9][a-z0-9_-]*(\.[a-z0-9][a-z0-9_-]*)+$/;
-export const CLOZE = /\{\{c(\d+)::(.*?)\}\}/g;
+export const CLOZE = /\{\{c(\d+)::([\s\S]*?)\}\}/g;
 const MAX_PROMPT_WORDS = 30;
 const MAX_ANSWER_WORDS = 20;
 const YES_NO = new Set(["yes", "no", "true", "false"]);
@@ -17,9 +17,12 @@ const DOLLAR_MATH = /\$[^$\s][^$]*\$/;
 
 const words = (s: string) => s.split(/\s+/).filter(Boolean).length;
 const normal = (s: string) => s.toLowerCase().replace(/\s+/g, " ").trim();
+/** What the reader sees in Anki: `<br>` is a line break, other tags only format. */
+const visible = (s: string) => s.replace(/<br\s*\/?>/gi, "\n").replace(/<\/?[a-z][^<>]*>/gi, "");
 
-/** Every reason one card fails, judged alone. */
-export function cardProblems(card: CardDraft): string[] {
+/** Every reason one card fails, judged alone, on the text as Anki shows it. */
+export function cardProblems(draft: CardDraft): string[] {
+  const card = { ...draft, text: visible(draft.text), extra: visible(draft.extra) };
   const problems: string[] = [];
   if (!CARD_ID.test(card.id)) problems.push("The id must look like note-slug.prompt-slug.");
   const deletions = [...card.text.matchAll(CLOZE)];
@@ -39,6 +42,7 @@ export function cardProblems(card: CardDraft): string[] {
   if (words(answer) > MAX_ANSWER_WORDS) problems.push(`The answer is over ${MAX_ANSWER_WORDS} words.`);
   if (WHY_HOW.test(card.text.slice(0, deletions[0].index)) && !/must mention:/i.test(card.extra))
     problems.push("A why or how card needs a Must mention: line in Extra.");
+  if (/must mention:[ \t]*(\n|$)/i.test(card.extra)) problems.push("The Must mention: line is empty.");
   const literal = normal(answer).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   if (answer && new RegExp(`(^|\\W)${literal}($|\\W)`).test(normal(card.extra)))
     problems.push("Extra gives away the answer.");
