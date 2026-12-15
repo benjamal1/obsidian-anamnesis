@@ -188,3 +188,33 @@ export function headingAbove(lines: string[], line: number): string | null {
   }
   return null;
 }
+
+export function countKeys(marks: Mark[]): Map<string, number> {
+  const c = new Map<string, number>();
+  for (const m of marks) c.set(markKey(m), (c.get(markKey(m)) ?? 0) + 1);
+  return c;
+}
+
+/**
+ * New, finished marks given how many marks per key were already known. Per key, the extra
+ * occurrences nearest the cursor are new; the mark under the cursor waits. Updates `known`,
+ * so each new mark is returned once; deletions lower the known count.
+ */
+export function takeNew(known: Map<string, number>, marks: Mark[], cursor: { line: number; ch: number }, under: Mark | null): Mark[] {
+  const byKey = new Map<string, Mark[]>();
+  for (const m of marks) byKey.set(markKey(m), [...(byKey.get(markKey(m)) ?? []), m]);
+  for (const key of known.keys()) if (!byKey.has(key)) known.set(key, 0);
+  const out: Mark[] = [];
+  for (const [key, list] of byKey) {
+    const have = known.get(key) ?? 0;
+    if (list.length <= have) {
+      known.set(key, list.length);
+      continue;
+    }
+    const near = (m: Mark) => Math.abs(m.line - cursor.line) * 1e6 + Math.abs(m.from - cursor.ch);
+    const fresh = list.filter((m) => m !== under).sort((a, b) => near(a) - near(b)).slice(0, list.length - have);
+    known.set(key, have + fresh.length);
+    out.push(...fresh);
+  }
+  return out.sort((a, b) => a.line - b.line || a.from - b.from);
+}

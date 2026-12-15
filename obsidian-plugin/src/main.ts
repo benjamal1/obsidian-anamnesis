@@ -9,14 +9,14 @@ import { guarded } from "./anki/guard";
 import { resolveLinkTarget, validateSelection } from "./annotate";
 import { Bm25Index } from "./connect/bm25";
 import { KINDS } from "./core/kinds";
-import { markAt, markKey, parseMarks } from "./core/marks";
+import { markAt, parseMarks } from "./core/marks";
 import { DEFAULT_SETTINGS, EMPTY_DATA, type Ctx, type PluginData } from "./flows/ctx";
 import { findConnections } from "./flows/connections";
-import { handleLink, isSeen, markSeen, snapshotMarks } from "./flows/marks";
+import { handleLink, snapshotMarks, takeNewMarks } from "./flows/marks";
 import { QuestionQueue } from "./flows/questions";
 import { checkStats, finishSource, statusFor } from "./flows/recall";
 import { fillSourceProperties, isSourceNote, sourceInfo, depthOf } from "./flows/source";
-import { KIND_NAMES, type Depth, type Kind, type LinkMark, type QuestionMark, type StatsSnapshot } from "./types";
+import { KIND_NAMES, type Depth, type Kind, type StatsSnapshot } from "./types";
 import { KindSuggest } from "./ui/kindsuggest";
 import { CoreaderView, VIEW_TYPE_COREADER } from "./ui/panel";
 import { StatsView, VIEW_TYPE_STATS } from "./ui/statsview";
@@ -247,18 +247,9 @@ export default class CoreaderPlugin extends Plugin {
     const cur = editor.getCursor();
     const marks = parseMarks(editor.getValue());
     const under = markAt(marks, cur.line, cur.ch);
-    for (const m of marks) {
-      if (m === under || m.type === "footnote") continue;
-      const key = markKey(m);
-      if (isSeen(file.path, key)) continue;
-      if (m.type === "question") {
-        markSeen(file.path, key);
-        this.questions.ask({ file, q: m as QuestionMark, paragraph: editor.getLine(m.line) });
-        continue;
-      }
-      markSeen(file.path, key);
-      const link = m as LinkMark;
-      this.markQueue = this.markQueue.then(() => handleLink(this.ctx, file, editor, link)).catch((e) => console.error("co-reader", e));
+    for (const m of takeNewMarks(file.path, marks, cur, under)) {
+      if (m.type === "question") this.questions.ask({ file, q: m, paragraph: editor.getLine(m.line) });
+      else if (m.type === "link") this.markQueue = this.markQueue.then(() => handleLink(this.ctx, file, editor, m)).catch((e) => console.error("co-reader", e));
     }
   }
 

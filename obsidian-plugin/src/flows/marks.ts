@@ -6,28 +6,36 @@ import { gateCards } from "../anki/gate";
 import { pushCards, undoPush } from "../anki/push";
 import { atomicFrontmatter } from "../core/frontmatter";
 import { KINDS, normalizeKind } from "../core/kinds";
-import { headingAbove, markKey, parseMarks, sentenceAround } from "../core/marks";
+import { countKeys, headingAbove, markKey, parseMarks, sentenceAround, takeNew } from "../core/marks";
 import { isConceptName } from "../core/slug";
-import type { Kind, LinkMark, NoteDraft } from "../types";
+import type { Kind, LinkMark, Mark, NoteDraft } from "../types";
 import { undoNotice } from "../ui/undo";
 import { showKindMenu } from "../ui/kindmenu";
 import { todayIso, type Ctx, type PendingPush } from "./ctx";
 import { fileclassApi, sourceInfo, type SourceInfo } from "./source";
 
-/** Mark keys already present (or handled) per note, so only new marks act. */
-const seen = new Map<string, Set<string>>();
+/**
+ * How many marks with each key the plugin already knows per note. A mark is new when the note holds
+ * more marks with its key than were known (the same link can appear twice in one note).
+ */
+const known = new Map<string, Map<string, number>>();
 
 export function snapshotMarks(path: string, content: string) {
-  seen.set(path, new Set(parseMarks(content).map(markKey)));
+  known.set(path, countKeys(parseMarks(content)));
 }
 
-export function isSeen(path: string, key: string) {
-  return seen.get(path)?.has(key) ?? false;
-}
-
+/** The plugin wrote a mark itself (renamed or inserted a link): count it as known. */
 export function markSeen(path: string, key: string) {
-  if (!seen.has(path)) seen.set(path, new Set());
-  seen.get(path)!.add(key);
+  const k = known.get(path) ?? new Map<string, number>();
+  k.set(key, (k.get(key) ?? 0) + 1);
+  known.set(path, k);
+}
+
+/** New, finished marks in a note since the last call; see `takeNew` in core. */
+export function takeNewMarks(path: string, marks: Mark[], cursor: { line: number; ch: number }, under: Mark | null): Mark[] {
+  const k = known.get(path) ?? new Map<string, number>();
+  known.set(path, k);
+  return takeNew(k, marks, cursor, under);
 }
 
 const pascal = (s: string) =>
@@ -52,7 +60,6 @@ function refind(editor: Editor, key: string, nearLine: number): LinkMark | null 
 /** A labelled or unlabelled new link the reader just typed. Returns when the whole flow is done. */
 export async function handleLink(ctx: Ctx, file: TFile, editor: Editor, mark: LinkMark): Promise<void> {
   const key = markKey(mark);
-  markSeen(file.path, key);
   const existing = ctx.app.metadataCache.getFirstLinkpathDest(mark.target.split("#")[0], file.path);
   if (existing) {
     if (mark.label) ctx.store.upsert({ id: `exists:${key}`, type: "info", text: `Linked to existing note ${existing.basename}. No new note or cards.` });
@@ -155,7 +162,7 @@ export async function processLabelled(ctx: Ctx, file: TFile, editor: Editor | nu
 
   const folder = normalizePath(ctx.data.settings.atomicFolder);
   if (!ctx.app.vault.getAbstractFileByPath(folder)) await ctx.app.vault.createFolder(folder);
-  const fm = atomicFrontmatter({ h1: draft.h1, kind, sourceBasename: s.file.basename, heading, today: todayIso(), tags: s.tags });
+  const fm = { ...atomicFrontmatter({ h1: draft.h1, kind, sourceBasename: s.file.basename, heading, today: todayIso(), tags: s.tags }), "anki-ids": [] };
   const notePath = `${folder}/${name}.md`;
   const note = await ctx.app.vault.create(notePath, `---\n${stringifyYaml(fm)}---\n# ${draft.h1}\n\n${draft.body.trim()}\n`);
   const revert = async (cardNoteIds: number[]) => {
@@ -204,7 +211,6 @@ async function validateNote(ctx: Ctx, note: TFile) {
   const api = fileclassApi(ctx);
   if (!api?.validate) return;
   await sleep(400); // Fileclass reads classes from the metadata cache, which updates just after the write.
-  await api.insertMissing?.(note.path);
   const errors = await api.validate({ path: note.path });
   if (Array.isArray(errors) && errors.length) {
     ctx.store.upsert({ id: `validate:${note.path}`, type: "info", text: `${note.basename}: ${errors.length} property issue(s): ${JSON.stringify(errors).slice(0, 160)}` });
