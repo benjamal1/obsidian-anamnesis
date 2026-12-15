@@ -1,0 +1,69 @@
+import type { BlockedCard, CardDraft } from "../types";
+
+export interface GateOptions {
+  maxCards: number;
+  sourceSlug: string;
+  kind: string;
+}
+
+export const CARD_ID = /^[a-z0-9][a-z0-9_-]*(\.[a-z0-9][a-z0-9_-]*)+$/;
+export const CLOZE = /\{\{c(\d+)::(.*?)\}\}/g;
+const MAX_PROMPT_WORDS = 30;
+const MAX_ANSWER_WORDS = 20;
+const YES_NO = new Set(["yes", "no", "true", "false"]);
+/** A why/how question that asks for reasons, not a count or amount. */
+const WHY_HOW = /\b(why|how)\b(?!\s+(many|much|often|long|old|far)\b)[^.?!]*\?/i;
+const DOLLAR_MATH = /\$[^$\s][^$]*\$/;
+
+const words = (s: string) => s.split(/\s+/).filter(Boolean).length;
+const normal = (s: string) => s.toLowerCase().replace(/\s+/g, " ").trim();
+
+/** Every reason one card fails, judged alone. */
+export function cardProblems(card: CardDraft): string[] {
+  const problems: string[] = [];
+  if (!CARD_ID.test(card.id)) problems.push("The id must look like note-slug.prompt-slug.");
+  const deletions = [...card.text.matchAll(CLOZE)];
+  if (deletions.length !== 1 || deletions[0][1] !== "1") {
+    problems.push("A card needs exactly one {{c1::...}} deletion.");
+    return problems;
+  }
+  const answer = deletions[0][2].trim();
+  const prompt = card.text.replace(deletions[0][0], " ");
+  if (!answer) problems.push("The deletion is empty.");
+  if (/[{}]/.test(answer)) problems.push("The deletion contains braces.");
+  if (answer.includes("::")) problems.push("The deletion contains ::.");
+  if (answer.includes("$") || DOLLAR_MATH.test(card.text) || DOLLAR_MATH.test(card.extra))
+    problems.push("Use \\( \\) for math, not $.");
+  if (YES_NO.has(normal(answer).replace(/[.!?]+$/, ""))) problems.push("The answer is yes or no.");
+  if (words(prompt) > MAX_PROMPT_WORDS) problems.push(`The prompt is over ${MAX_PROMPT_WORDS} words.`);
+  if (words(answer) > MAX_ANSWER_WORDS) problems.push(`The answer is over ${MAX_ANSWER_WORDS} words.`);
+  if (WHY_HOW.test(card.text.slice(0, deletions[0].index)) && !/must mention:/i.test(card.extra))
+    problems.push("A why or how card needs a Must mention: line in Extra.");
+  const literal = normal(answer).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  if (answer && new RegExp(`(^|\\W)${literal}($|\\W)`).test(normal(card.extra)))
+    problems.push("Extra gives away the answer.");
+  return problems;
+}
+
+/** Splits drafted cards into ones safe to push with no confirm step and ones blocked with a reason. */
+export function gateCards(cards: CardDraft[], opts: GateOptions): { ok: CardDraft[]; blocked: BlockedCard[] } {
+  const ok: CardDraft[] = [];
+  const blocked: BlockedCard[] = [];
+  const seenText = new Set<string>();
+  const seenId = new Set<string>();
+  const missing = [!opts.sourceSlug && "The source is missing.", !opts.kind && "The kind is missing."].filter(
+    (p): p is string => Boolean(p),
+  );
+  for (const card of cards) {
+    const problems = [...missing, ...cardProblems(card)];
+    if (seenText.has(normal(card.text))) problems.push("Same text as another card.");
+    if (seenId.has(card.id)) problems.push("Same id as another card.");
+    seenText.add(normal(card.text));
+    seenId.add(card.id);
+    if (!problems.length && ok.length >= opts.maxCards)
+      problems.push(`More cards than a ${opts.kind} allows (max ${opts.maxCards}).`);
+    if (problems.length) blocked.push({ card, reason: problems.join(" ") });
+    else ok.push(card);
+  }
+  return { ok, blocked };
+}
