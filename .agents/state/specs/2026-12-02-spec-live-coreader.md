@@ -149,6 +149,7 @@ Shared
 
 ## Open Questions (Benjamin answers)
 
+- **OQ-1 update 2026-12-15:** The project builds features 4.0 to 4.5 of `2026-12-15-project-goal.md`. The scope is not tied to the submission deadline.
 - **OQ-1 Dec 3 slice:** Recommended: Rule 1 working end to end in the real plugin with the polished Suggestion box, side panel, and agent cursor. Rules 2–4 shown with the video and specified here. Agree, or does more need to run live?
 - **OQ-2 When the note is made:** On Confirm (written in the background), or on first open (written live, as in the video)? Recommended: on open.
 - **OQ-3 Speed:** How long may the wait for the Suggestion box be before it feels broken: 3 s, 5 s, or 10 s? This decides between Haiku and a faster local model.
@@ -157,7 +158,7 @@ Shared
 - **OQ-6 Already-good names:** No box and a "kept" log line, or always show the box?
 - **OQ-7 Which notes:** Resolved 2026-12-03: both source notes and atomic notes. The answer design differs by source type; details to be specified later.
 - **OQ-8 Answered comments:** Leave the comment as is, or change it to `%% … ✓ answered %%`?
-- **OQ-9 Anki import policy:** The current anki skill says never import; drafts go to CSV for manual import (AE-T19). Is pushing straight to Anki through AnkiConnect OK for this tool?
+- **OQ-9 Anki import policy:** Decided 2026-12-15: cards go straight to Anki through AnkiConnect with no confirm step. The steps before must make card quality consistent enough that Benjamin only makes small edits in Anki. The anki skill's never-import rule does not apply to this tool (AE-T19).
 - **OQ-10 Deck:** One deck per source topic (`Image Processing`), per class, or one fixed deck?
 - **OQ-11 Skill location:** Decided 2026-12-15: the pipeline skills ship packaged with the plugin, with initial recommended settings. Not in the project's or the vault's `.agents/skills/`.
 - **OQ-12 Terms:** Accept Co-reader, Rule, Suggestion box, Side panel, Agent cursor, and Reader comment for `GLOSSARY.md`?

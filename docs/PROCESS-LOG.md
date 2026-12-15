@@ -320,9 +320,103 @@ flowchart LR
 - AI: copied the Roddan 2024 hyperspectral paper (10 pages) into the test vault. It found only link annotations in it, no highlights or comments.
 - Prompt: "add one pdf too just in case i decide to build a feature for processing pdf annotations: it should be the most recent download"
 
+#### 04:50 [co-reader-spec] Project goal before feature specs
+
+- Me: on the board I wrote the next steps in ink. "Finalize Project Goal": open ideas can stay open, and the spec should leave the agent room to work, with a subsection for each feature. Then "Work on Specs": I want to change how I write specs, so they are less constrained and planned differently.
+- AI: read the ink, the design spec draft, the roles research and the Dec 2 co-reader spec. It drafted `.agents/state/specs/2026-12-15-project-goal.md`. The draft keeps two pairs of roles apart: the reader and the co-reader agent in the tool, and me and the coding agent in building it. It also sets a lighter shape for feature specs, lists the features, and ends with four open questions for me. It put a sticky on the board next to my ink.
+- Prompt: "go to my open coink board, we are on the finalize project goal step. the goal of this doc will be to completely outline my intent + what your jobs are + what my jobs are + where we collaborate. before we make specs for each feature in a similar manner"
+
+#### 05:30 [co-reader-spec] Comments on the project goal
+
+- Me: I edited the intent myself and left 15 comments in the doc. The agent's rules were too strong: "Nothing changes without Confirm" was too concrete, and the agent may propose highlights when a reader does not want to annotate. I removed options and recommendations from open questions: "The agent should provide the information Benjamin needs to make a decision." Cards go straight to Anki with no confirm step. The annotation system becomes the first feature. I questioned feature 4.1 because it seemed to repeat suggested connections. I asked for different answer skills per question type, and for the agent to ask back. I set the live scope to everything up to 4.5, and I agreed that "Rule" stays the word for agent behavior.
+- AI: applied the clear edits in the doc and left a reply under each of my comments. It recorded OQ-9 and the new live scope in the Dec 2 spec, and added **Rule** to `GLOSSARY.md`. Four parallel subagents wrote research files on edge-case elicitation and spec sections, note connections (with timings measured on my Mac), question types and asking back, and the annotation system. The AI then posted six fact-only cards (AE-D1 to AE-D6) on the board. AE-D1 flags that 4.0 and 4.1 are not designed yet, and the deadline is tonight.
+- The research found a conflict in the repo: the design spec draft calls ask-and-answer "interactive" in ICAP terms, and the memory argument calls it "constructive".
+- Prompt: "left a bunch of comments in the doc. respond to them. if they require discussion use coink. if there is clear research to be done do that before posting to coink"
+
+#### 07:35 [co-reader-spec] Answers in ink on the cards
+
+- Me: answered on the cards in ink. AE-D1: "Did I state that? We are building the whole thing." The scope is 4.0 to 4.5, not tied to the deadline. The AI had read my "everything up until 4.5" as "live today". AE-D2: the main mark is a link followed by a label comment, `[[term]]%%definition%%`. The agent may infer the kind, and then I must confirm. Each kind gets its own title format. AE-D3: agent highlighting is out of scope, maybe highlights in general. Checking the last-edit time before a re-push is "great". I asked the AI a question back: how do you remember what you read without direct annotations, and how does that differ by source type? AE-D5: maybe a skill similar to feynman, where I explain and the LLM refines. Maybe the reader sets a depth per source, which decides whether the agent answers or asks back.
+- Me, on process: "why are you making me go read another doc? That defeats the purpose of this whiteboard. Add at least the relevant details & if I want more context I can read the doc." The cards had facts, but they pointed to research files.
+- AI: applied the settled decisions in the doc and removed the closed comments. It kept the open comments, rewrote the open questions as information only, added **Kind label** to `GLOSSARY.md`, and added the board rule to the doc's collaboration section.
+- Prompt: "i responded on the coink. read those. i agree with most of what is in the spec. make the edits for the completed ones and remove the comments. leave the ones we're still discussing open"
+
+#### 07:50 [task-board] Open questions go on the board, not in chat
+
+- Me: corrected the AI a second time on how to use the board: "STOP GIVING ME A LIST OF OPEN QUESTIONS. use the whiteboard for the purpose i created it for. move shit around if you need space andor draw arrows". Its last two replies had ended with lists of open items and unclear ink.
+- AI: moved the second row of cards and my ink on them 440 units down. It added a grey status card under each discussion card, with what is settled and what is still open, and drew an arrow to each card. It put highlight boxes on the four pieces of my ink it could not read for sure. A subagent researched my AE-D3 question (how to remember without annotating, by source type), and the answer went on a purple card next to AE-D3 with the numbers on the card.
+- Prompt: "STOP GIVING ME A LIST OF OPEN QUESTIONS. use the whiteboard for the purpose i created it for. move shit around if you need space andor draw arrows"
+
+#### 08:20 [co-reader-spec] Third round of ink
+
+- Me: answered on the board again.
+  - AE-D4: I agreed to replace 4.1 with connections ("select text or ask in chat"). A local index is fine "as long as it's effective".
+  - AE-D2: "Question should not be a kind." I asked whether argument and main idea should be highlights, and told the AI to "Do research to figure out a good system".
+  - AE-D3: "why should a re-push not only push new stuff?"
+  - AE-D3 answer card: "these suggestions must fit into the workflow we are building", so "we should just probably do recall after reading". Then: "how? do research for a good method".
+  - AE-D5: yes to a depth per source. I wrote "Do research!" on the two open items, confirmed "compare to write-like-agni skill", and wrote "MCQ + optionally the user gives reason for their choice".
+  - AE-D6: "Idk what you mean by this" on the edge-case method. Also: "edge cases can have recommendations".
+- AI: three subagents researched the annotation system, recall after reading, and answer skills with ask back. Each answer went on a pink card next to my ink, with the numbers on the card. The AI explained the edge-case method in plain words and answered the re-push question with facts on a card. It marked AE-D4 settled and removed its highlight boxes on ink I had confirmed. In the doc, 4.1 became "Connections between notes", and edge cases now allow a recommendation.
+- Prompt: "left comments"
+
+#### 08:50 [co-reader-spec] I hand three decisions to the AI
+
+- Me: on the recall card: "It has to fit into the workflow: read -> annotate -> anki. You should figure out how." On answer skills: "If something is simpler with no detriment to the learning, pick that. When I say 'learning' make sure that aligns w/ my class notes." On edge cases: use skills in my harnesses, "pick the best set from one system or find a new one online. I don't want a new skill." On re-push: "this makes sense", and "if I have already started learning a card, don't change it". I circled something on the annotation system card.
+- AI: three subagents made the calls. Recall: read, annotate, next-day recall, then Anki, free recall before cued recall, and misses shown at the end. Answers: one skill, two depth levels (Explain and Guess first), multiple choice with an optional "why". The AI defined learning from my class notes as what I can recall, explain and apply without the tool. Edge cases: three addy skills, `spec-driven-development`, `doubt-driven-development` and `interview-me`. It posted each decision on a pink card and recorded them in the doc. It asked on the board whether my circle means system B.
+- The recall agent first proposed three depth levels, while the answer agent had cut one. The AI made recall use the same two levels.
+- Prompt: "responded"
+
+#### 09:10 [co-reader-spec] Recall belongs in Anki
+
+- Me: on the recall decision: "Why would I recall outside of Anki when Anki is literally for that???" On the edge-case pick: "why not pstack?" On the answer design: "this should be in the extension interface", because "temporary writing shouldn't make notes more messy". I drew an arrow from my circle on system B to the line about the cost of marks for ADHD readers.
+- AI: agreed and revised recall. Each source now gets one recall card in Anki, with the agent's idea list on the back. I check myself against it. The blank note, the held cards and the 3-day fallback are gone. The AI read all 60 pstack skills: pstack has no spec skill and no skill that interviews me, so it kept addy. It recorded that the ask-back happens in the plugin panel. It asked on the board whether the circle means "not B".
+- Reversal: the AI's first recall design added a step outside the app I already use for recall.
+- Prompt: "check ink"
+
+#### 09:30 [co-reader-spec] System C, Anki stats, and autonomy
+
+- Me: "since you cant read i clearly chose C." On recall: "The agent can easily see Anki stats. I'm sure you can figure that out", card stats and overall, so research it and add it to the plan. On the harness card: interviewing me "is not a requirement. Also this isn't that relevant anymore. We are collaborating here", and "once I'm done I want the agent to implement autonomously."
+- AI: recorded system C. Everything is a link, claim and argument are kind labels, and there are no highlights. It removed the three highlight terms from `GLOSSARY.md` and updated the Annotation key. A subagent checked the AnkiConnect API. Anki stores only the button pressed, so a weak recall grade opens a list of unlinked ideas for me to confirm, and cards are tagged by source and kind for stats. A second subagent re-picked the harness under the new criteria: pstack (`interrogate`, `poteto-mode`, `figure-it-out`, `show-me-your-work`) instead of addy, because addy stops for review at each phase.
+- Correction: the AI misread my C as a circle on B twice, and asked about it on the board both times.
+- Prompt: "since you cant read i clearly chose C. everything else i left comments for"
+
+#### 09:50 [co-reader-spec] Cards, fileClasses and UI join the plan
+
+- Me: "You need a plan/skill for making good anki cards. I have done a lot of research on this, I think it's in my vault, search my mac. Refinement may be needed." I asked "what does this mean?" about the per-source stats line. "Need UI skills planned too + use ~/adhd-design". In chat: "automatic property filling with fileclasses needs to be a part of this. i think you can figure that out from my system and the rest of the requirements? ask questions if needed".
+- AI: explained the stats line in plain words on the board. Three subagents worked in parallel. The first found my card rules and push scripts and planned one packaged card skill, with the push script blocking bad cards in code because there is no confirm step. The second mapped my Fileclass setup and set fill rules: plugin code fills exact fields, the agent guesses and I confirm, and I set depth and new kinds. The third found `adhd-design` in `~/Downloads` (not `~/`) and paired it with `obsidian-plugin-ux` and two pstack principles. The AI posted each result as a card with its questions for me, and added 4.4a and the UI rules to the doc.
+- Prompt: "left coomments. also automatic property filling with fileclasses needs to be a part of this. i think you can figure that out from my system and the rest of the requirements? ask questions if needed"
+
+#### 10:10 [co-reader-spec] What's left, and the build brief
+
+- Me: answered on the fileClass card. Depth: "Neither, only in agent interface". A paper's type "depends if it's a note or the reading. Refer to my definitions in my vault", and "bj-vault-standards should be ported as vault standards". On card count: "I don't know if it should be 1 card per note, maybe 1 per topic? agent can manage". In chat I asked what still needs to be figured out, and said I want the agent to build soon and make a demo video I can comment on. It should log ambiguities, sometimes build several versions for me to pick from, and act as the reader in the demo.
+- AI: recorded the answers in the doc. Depth lives in the panel, Anki stats stay in the interface, and `bj-vault-standards` gets ported. It posted a "What's left" card on the board: most items go to the build agent to decide and log, three wait until I test myself, and one needs me now (the go). It wrote `.agents/state/specs/2026-12-15-build-brief.md` with the demo plan. The build uses the test vault and a separate Anki profile, and the review page reuses the deck's comment tool.
+- Prompt: "left some comments. what still needs to be figured out? after, i kind of just want the agent to build soon and make a demonstration vid of the full workflow that i can leave comments on. if there are ambiguities it should log them but also decide at times to make multiple versions or prototypes so i can pick. it can act like it is a user highllighting for the demo, then once i give that feedback i can test myself."
+
+#### 10:40 [co-reader-spec] [tooling] Go: rewrite, build, test, demo
+
+- Me: in ink: "I also need a full user workflow mapped out so I can edit. Have every action they can take / feature they can use." And: "Agent needs to rewrite the spec based on all this first", using `specification-writing`, "then build by orchestration, then test (software testing (unit, integration, etc.) + live testing), then debug, then demo". I said to use the test vault, but the agent "can write to my real anki as long as you don't touch cards already there". I also said "get rid of rating fully". In the question form, I answered: "I BUILT IT" (adhd-design). I asked for the workflow map as a Mermaid diagram on CoInk: "deploy an agent to that repo to add that feature if it is not yet possible. it has permission to build and deploy". I also said "rewrite and build straight", with live testing refining the map. New cards go into one fixed Co-reader deck with subdecks per class or topic. The agent may clean up its own unstudied cards.
+- AI: asked eight remaining questions in one form. It updated the build brief and wrote the first user workflow map (22 actions, plus a Mermaid diagram). It then launched two agents. One adds Mermaid input to CoInk on a new branch, deploys it and draws the map on the board. The other rewrites the spec and builds the plugin with subagents. That agent then tests, debugs and records the demo.
+- Prompt: "look at my comments. ask me any remaining questions"
+
+#### 11:00 [tooling] CoInk draws Mermaid
+
+- AI: a subagent added a `mermaid` input to CoInk's `create_diagram`, with subgraphs drawn as titled frames. It was built on its own branch, away from the `feat/coink-clear` work in progress. All checks passed. It snapshotted the database and deployed 9d0792d to the server, keeping the old binary for rollback. It opened PR #20 without merging. Then it drew the workflow map on the EDUC Proj board at y 8300 to 12600.
+- Limit: board arrows are straight. Two long links in the map cross other boxes.
+
+#### 12:05 [co-reader-build] First full build and demo
+
+- AI: the build agent rewrote the spec, then split the build across four workers: core and search index, Anki, agent and skills, and panel UI. It integrated their work and made 14 commits on `feat/annotation-plugin`. All of 4.0 to 4.5, 4.3a and 4.4a now run in the test vault. Five skills ship inside the plugin. An Anki guard in code blocks any write without the `coreader` tag or outside the Co-reader deck, and any change to a card with reviews.
+- Tests: 188 unit and integration tests pass. A separate Obsidian instance ran 19 live steps. Two adversary models tried to break the build: Opus proved 10 problems and GPT proved 49. The most serious were fixed, and the open ones are in the spec's edge-case table.
+- It built four pairs of versions for me to pick from: where the status line goes, where the kind is confirmed, the Guess-first layout, and how missed ideas are shown.
+- Demo: a 3:19 video with 12 scenes, plus 9 clips and a review page where I can pin comments. It used real agent calls and my real Anki.
+- Dead end: the demo crashed my Anki once, because it left the Browse window open while notes arrived. Anki reopened with the collection intact, and the demo now avoids that window.
+- Blocked: the repo has no git remote, so nothing was pushed.
+
 ## Open threads
 
 - Report (800 to 1,200 words plus the AI Methods Note), artifact and final reflection, all due Dec 15.
 - `[YOU]` gaps in `docs/report/design-spec-draft.md`.
 - The agent roster from Dec 1 was never settled.
 - Explain the repo layout, and why, in the report or the reflection.
+- Open questions 1 to 3 in `.agents/state/specs/2026-12-15-project-goal.md`, section 5.
+- Board cards still open: see the grey status cards under AE-D2 to AE-D6 on the board.
+- ICAP label for ask-and-answer: interactive or constructive.
