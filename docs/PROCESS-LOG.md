@@ -301,6 +301,12 @@ flowchart LR
 - AI: added four notes of different kinds to the test vault: a highlighted class reading (Winner 1980), an essay (Berry), a paper with figures (Epistemic Laundering) and an autonotes lecture note. It recorded OQ-11 in the spec and deleted Tern's `aieduc-map.path`.
 - Prompt: "check board"
 
+#### 04:40 [repo-layout] Trim the test vault
+
+- Me: wrote "get rid of this" next to the autonotes lecture note. I also checked off "Draft report" and "Organize repo" on the board.
+- AI: could not see which line my arrow pointed at, so it asked. Then it removed the note from the test vault.
+- Prompt: "response needed"
+
 ## Open threads
 
 - Report (800 to 1,200 words plus the AI Methods Note), artifact and final reflection, all due Dec 15.
