@@ -255,7 +255,10 @@ export default class CoreaderPlugin extends Plugin {
     const cur = editor.getCursor();
     const marks = parseMarks(editor.getValue());
     // A link whose label the reader is still typing counts as under the cursor.
-    const under = markAt(marks, cur.line, cur.ch) ?? marks.find((m) => m.type === "link" && typingLabel(editor.getLine(m.line), m, cur)) ?? null;
+    // A finished question or labelled link with the cursor right after its closing %% is done: the reader may scroll on without clicking.
+    const at = markAt(marks, cur.line, cur.ch);
+    const closed = at && cur.ch === at.to && (at.type === "question" || (at.type === "link" && at.label !== null));
+    const under = (closed ? null : at) ?? marks.find((m) => m.type === "link" && typingLabel(editor.getLine(m.line), m, cur)) ?? null;
     for (const m of takeNewMarks(file.path, marks, cur, under)) {
       if (m.type === "question") this.questions.ask({ file, q: m, paragraph: editor.getLine(m.line) });
       else if (m.type === "link") this.markQueue = this.markQueue.then(() => handleLink(this.ctx, file, editor, m)).catch((e) => console.error("co-reader", e));

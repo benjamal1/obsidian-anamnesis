@@ -1,0 +1,189 @@
+{
+  "recordedAt": "2026-12-15T15:21:49.414Z",
+  "dry": false,
+  "main": {
+    "file": "coreader-demo.mp4",
+    "length": 199.233333,
+    "scenes": [
+      {
+        "id": "s01",
+        "label": "Open a source",
+        "features": "4.4a",
+        "text": "The reader opens a course reading. The plugin fills the exact properties and binds the fileClasses; the agent's author guess waits in the panel.",
+        "start": 4,
+        "length": 6.066667
+      },
+      {
+        "id": "s02",
+        "label": "Mark a phrase with a kind",
+        "features": "4.0, 4.2, 4.4",
+        "text": "The reader types [[ ]] around a phrase and picks “definition” from the kind list, then keeps reading. The co-reader names the link, writes the atomic note and pushes cards.",
+        "start": 10.066666999999999,
+        "length": 18.833333
+      },
+      {
+        "id": "s03",
+        "label": "The atomic note",
+        "features": "4.2, 4.4a",
+        "text": "The new note quotes the source sentence and carries its fileClass properties, kind, source link and Anki ids.",
+        "start": 28.9,
+        "length": 9.233333
+      },
+      {
+        "id": "s04",
+        "label": "A link with no label",
+        "features": "4.0",
+        "text": "The reader links “Robert Moses” with no kind. The agent guesses, the reader confirms or picks another kind. Nothing is written until the reader picks.",
+        "start": 38.133333,
+        "length": 17.133333
+      },
+      {
+        "id": "s05",
+        "label": "Ask while reading: Guess first",
+        "features": "4.3",
+        "text": "The reader writes a question as a comment. This reading is at Guess first, so the panel asks back with one multiple-choice question. The answer says why each option fails.",
+        "start": 55.266666,
+        "length": 26.733333
+      },
+      {
+        "id": "s06",
+        "label": "Connections",
+        "features": "4.1",
+        "text": "The reader selects a passage and asks for connections. The agent searches a local index of the vault and gives options, each with a relation and a reason. The reader picks one.",
+        "start": 81.999999,
+        "length": 15
+      },
+      {
+        "id": "s07",
+        "label": "Cards in Anki",
+        "features": "4.4",
+        "text": "The cards are already in Benjamin's Anki, in the Co-reader::EDUC1485 deck, tagged by source and kind. No confirm step: the gate in code held back any bad card.",
+        "start": 96.999999,
+        "length": 7
+      },
+      {
+        "id": "s08",
+        "label": "Finish reading",
+        "features": "4.3a",
+        "text": "The reader presses Finish reading. The agent lists the source's ideas and pushes one recall card, due tomorrow.",
+        "start": 103.999999,
+        "length": 19.333333
+      },
+      {
+        "id": "s09",
+        "label": "Recall in Anki",
+        "features": "4.3a",
+        "text": "Front: what do you remember from this source? The reader recalls, flips, checks against the idea list (their links marked) and grades Again. One term card gets Again too.",
+        "start": 127.333332,
+        "length": 18
+      },
+      {
+        "id": "s10",
+        "label": "Back in Obsidian",
+        "features": "4.3a",
+        "text": "Opening the source reads Anki once a day. Recall was Again, so the panel lists the ideas the reader did not link: confirm adds the link and a card. A card that slipped gets one new card from another angle.",
+        "start": 145.33333199999998,
+        "length": 31.133333
+      },
+      {
+        "id": "s11",
+        "label": "Status line and stats",
+        "features": "4.3a",
+        "text": "The status line shows the recall grade and ideas left. The stats view opens only on command and waits for 10 reviews.",
+        "start": 176.46666499999998,
+        "length": 11.766667
+      },
+      {
+        "id": "s12",
+        "label": "Packaged skills and settings",
+        "features": "4.5",
+        "text": "The five pipeline skills ship inside the plugin and install into the vault's .agents/skills. Settings hold the models, the atomic-note folder, Test buttons and the version switches.",
+        "start": 188.233332,
+        "length": 11
+      }
+    ]
+  },
+  "clips": [
+    {
+      "id": "v1a-statusline-statusbar",
+      "label": "V1a Status line in the status bar",
+      "features": "statusLine",
+      "text": "The one-line recall status sits in Obsidian's status bar.",
+      "start": 0,
+      "length": 7.966667,
+      "clip": "clips/v1a-statusline-statusbar.mp4"
+    },
+    {
+      "id": "v1b-statusline-above-note",
+      "label": "V1b Status line above the note",
+      "features": "statusLine",
+      "text": "The same line sits above the note, where the reader's eyes already are.",
+      "start": 0,
+      "length": 7.033333,
+      "clip": "clips/v1b-statusline-above-note.mp4"
+    },
+    {
+      "id": "v2a-kind-panel",
+      "label": "V2a Kind confirm in the panel",
+      "features": "kindConfirm",
+      "text": "A link with no label: the guess waits in the panel; the reader picks there.",
+      "start": 0,
+      "length": 15.033333,
+      "clip": "clips/v2a-kind-panel.mp4"
+    },
+    {
+      "id": "v2b-kind-menu",
+      "label": "V2b Kind confirm as a menu at the link",
+      "features": "kindConfirm",
+      "text": "The same, as a small menu at the link: guess first, the other kinds below. The cursor stays put.",
+      "start": 0,
+      "length": 18.133333,
+      "clip": "clips/v2b-kind-menu.mp4"
+    },
+    {
+      "id": "v3a-guess-stacked",
+      "label": "V3a Guess first, stacked",
+      "features": "guessLayout",
+      "text": "Question, options, then the answer below them.",
+      "start": 0,
+      "length": 18.133333,
+      "clip": "clips/v3a-guess-stacked.mp4"
+    },
+    {
+      "id": "v3b-guess-cards",
+      "label": "V3b Guess first, one card at a time",
+      "features": "guessLayout",
+      "text": "The question card turns into the answer card; one card on screen at a time.",
+      "start": 0,
+      "length": 24.966667,
+      "clip": "clips/v3b-guess-cards.mp4"
+    },
+    {
+      "id": "v4a-misses-one",
+      "label": "V4a Missed ideas one at a time",
+      "features": "misses",
+      "text": "One idea at a time, “2 of 5”: add it or skip it.",
+      "start": 0,
+      "length": 7.666667,
+      "clip": "clips/v4a-misses-one.mp4"
+    },
+    {
+      "id": "v4b-misses-checklist",
+      "label": "V4b Missed ideas as a checklist",
+      "features": "misses",
+      "text": "All missed ideas at once; check the ones to add.",
+      "start": 0,
+      "length": 7.6,
+      "clip": "clips/v4b-misses-checklist.mp4"
+    },
+    {
+      "id": "x1-video-explain",
+      "label": "Second source type: video notes, Explain",
+      "features": "default depth: explain",
+      "text": "A video summary gets the media fileClass binding and the Explain depth by default: a short streamed answer, no ask-back.",
+      "start": 0,
+      "length": 13.6,
+      "clip": "clips/x1-video-explain.mp4"
+    }
+  ]
+}

@@ -73,7 +73,7 @@ const TARGETS = new Map<string, Target>([
   ["deleteNotes", { param: "notes", unstudied: true }],
   ["addTags", { param: "notes", unstudied: false }],
   ["removeTags", { param: "notes", unstudied: false }],
-  ["setDueDate", { param: "cards", unstudied: false }],
+  ["setDueDate", { param: "cards", unstudied: true }],
   ["suspend", { param: "cards", unstudied: false }],
   ["unsuspend", { param: "cards", unstudied: false }],
   ["changeDeck", { param: "cards", unstudied: false }],

@@ -15,7 +15,7 @@ interface CardReps {
   reps: number;
 }
 
-const ALLOWED_TAG = /<\/?(?:br|b|i|code)\s*\/?>|<a\s[^<>]*>|<\/a>/gi;
+const ALLOWED_TAG = /<\/?(?:br|b|i|code|ol|ul|li)\s*\/?>|<a\s[^<>]*>|<\/a>/gi;
 const BARE_AMP = /&(?![a-z][a-z0-9]*;|#\d+;|#x[0-9a-f]+;)/gi;
 const NEW_NOTE_OPTIONS = { allowDuplicate: false, duplicateScope: "deck" };
 

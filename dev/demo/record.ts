@@ -94,7 +94,9 @@ async function typeAtEnd(marker: string, text: string, cps = 16) {
   await lookAt(marker);
   await ob.ev(`${ED} const lines = ed.getValue().split("\\n"); const line = lines.findIndex(l => l.includes(arg)); ed.setCursor({ line, ch: lines[line].length }); return 1;`, marker);
   await typeLikeReader(ob, text, cps);
-  await ob.page.keyboard.press("ArrowUp");
+  await sleep(400);
+  await ob.page.keyboard.press("ArrowDown");
+  await ob.page.keyboard.press("ArrowDown");
 }
 
 async function scene(id: string, label: string, features: string, text: string, body: () => Promise<void>, into: string[] | null = mainParts) {
@@ -146,7 +148,7 @@ async function reviewCurrent(choose: (isRecall: boolean) => 1 | 2 | 3 | null, sh
   if (!note.tags.includes("coreader") || info.reps > 0) throw new Error(`refusing to review card ${cur.cardId}: not an unstudied coreader card`);
   const isRecall = note.tags.includes("coreader::recall");
   const ease = choose(isRecall);
-  if (ease === null) return { isRecall, ease };
+  if (ease === null) return { isRecall, ease, cardId: cur.cardId };
   await sleep(1500);
   ankiStill(`${shotPrefix}-front.png`);
   await raw("guiShowAnswer");
@@ -154,7 +156,7 @@ async function reviewCurrent(choose: (isRecall: boolean) => 1 | 2 | 3 | null, sh
   ankiStill(`${shotPrefix}-back.png`);
   await raw("guiAnswerCard", { ease });
   await sleep(800);
-  return { isRecall, ease };
+  return { isRecall, ease, cardId: cur.cardId };
 }
 
 // ── main run: one course reading, Guess first ───────────────────────────────
@@ -261,8 +263,11 @@ if (DRY) {
   let recallDone = false;
   let againDone = false;
   for (let i = 0; i < 6 && !(recallDone && againDone); i++) {
-    const r = await reviewCurrent((isRecall) => (isRecall ? 2 : againDone ? 3 : 1), `${BUILD}review-${i}`);
+    // His Anki shows two buttons (Again, Good), so the weak recall grade is Again.
+    const r = await reviewCurrent((isRecall) => (isRecall ? 1 : againDone ? 3 : 1), `${BUILD}review-${i}`);
     if (!r) break;
+    const [after] = await raw<{ reps: number }[]>("cardsInfo", { cards: [r.cardId] });
+    if (!after.reps) throw new Error(`Anki did not record the review of card ${r.cardId}`);
     if (r.isRecall) {
       recallDone = true;
       shots.push({ png: `${BUILD}review-${i}-front.png`, seconds: 6 }, { png: `${BUILD}review-${i}-back.png`, seconds: 8 });
@@ -272,10 +277,10 @@ if (DRY) {
     }
   }
   await raw("guiDeckBrowser").catch(() => {});
-  await stillScene("s09", "Recall in Anki", "4.3a", "Front: what do you remember from this source? The reader recalls, flips, checks against the idea list (their links marked) and grades Hard. One term card gets Again.", shots);
+  await stillScene("s09", "Recall in Anki", "4.3a", "Front: what do you remember from this source? The reader recalls, flips, checks against the idea list (their links marked) and grades Again. One term card gets Again too.", shots);
 }
 
-await scene("s10", "Back in Obsidian", "4.3a", "Opening the source reads Anki once a day. Recall was Hard, so the panel lists the ideas the reader did not link: confirm adds the link and a card. A card that slipped gets one new card from another angle.", async () => {
+await scene("s10", "Back in Obsidian", "4.3a", "Opening the source reads Anki once a day. Recall was Again, so the panel lists the ideas the reader did not link: confirm adds the link and a card. A card that slipped gets one new card from another angle.", async () => {
   await openNote(ob, "README.md");
   await sleep(800);
   await ob.ev(`${P} p.data.statsDay = ""; await p.saveData(p.data); return 1;`);

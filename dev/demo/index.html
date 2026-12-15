@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Co-reader demo review</title>
+<style>
+  :root { color-scheme: light dark; --ink: #1a1d21; --muted: #5b6270; --line: #e3e5ea; --bg: #faf9f6; --accent: #6b4fd8; }
+  @media (prefers-color-scheme: dark) { :root { --ink: #e8e8ec; --muted: #a3a7b3; --line: #33363d; --bg: #1c1d21; --accent: #b8a4ff; } }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 17px/1.5 -apple-system, "SF Pro Text", "Helvetica Neue", sans-serif; }
+  main { max-width: 1000px; margin: 0 auto; padding: 24px 20px 120px; }
+  h1 { margin: 0 0 6px; font-size: 30px; } h2 { margin: 0; font-size: 21px; }
+  .lead { color: var(--muted); max-width: 65ch; }
+  .player { position: sticky; top: 0; z-index: 5; background: var(--bg); padding: 10px 0; border-bottom: 1px solid var(--line); }
+  .player video { width: 100%; border-radius: 8px; background: #000; }
+  .scene { border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; margin: 18px 0; }
+  .scene header { display: flex; gap: 12px; align-items: baseline; flex-wrap: wrap; }
+  .scene p { max-width: 65ch; margin: 8px 0 12px; }
+  .n { color: var(--accent); font-weight: 700; } .feat { color: var(--muted); font-size: 14px; }
+  .scene img, .scene video { width: 100%; border-radius: 6px; border: 1px solid var(--line); margin-top: 8px; }
+  button.play { font: inherit; padding: 6px 12px; border-radius: 8px; border: 1px solid var(--line); background: transparent; color: var(--ink); cursor: pointer; min-height: 32px; }
+  button.play:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  h3 { margin-top: 40px; }
+  @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
+</style></head>
+<body><main>
+<h1>Co-reader demo</h1>
+<p class="lead">The agent plays the reader in real Obsidian (the test vault), with real agent calls and your real Anki (Co-reader deck only). Recorded 2026-12-15 15:21 UTC. Main video 3:19. Pin a comment on any scene or clip with the panel at the bottom right.</p>
+<div class="player" data-comments-anchor="player" data-comments-label="Main video"><video id="main" controls preload="metadata" src="coreader-demo.mp4"></video></div>
+<section class="scene" data-comments-anchor="s01" data-comments-label="Scene 1: Open a source">
+  <header><span class="n">Scene 1</span><h2>Open a source</h2><span class="feat">4.4a</span></header>
+  <p>The reader opens a course reading. The plugin fills the exact properties and binds the fileClasses; the agent's author guess waits in the panel.</p>
+  <button class="play" data-start="4.00" data-end="10.07">Play this scene (0:04 to 0:10)</button>
+  <img src="stills/s01.jpg" alt="Still from scene 1" loading="lazy">
+</section>
+<section class="scene" data-comments-anchor="s02" data-comments-label="Scene 2: Mark a phrase with a kind">
+  <header><span class="n">Scene 2</span><h2>Mark a phrase with a kind</h2><span class="feat">4.0, 4.2, 4.4</span></header>
+  <p>The reader types [[ ]] around a phrase and picks “definition” from the kind list, then keeps reading. The co-reader names the link, writes the atomic note and pushes cards.</p>
+  <button class="play" data-start="10.07" data-end="28.90">Play this scene (0:10 to 0:28)</button>
+  <img src="stills/s02.jpg" alt="Still from scene 2" loading="lazy">
+</section>
+<section class="scene" data-comments-anchor="s03" data-comments-label="Scene 3: The atomic note">
+  <header><span class="n">Scene 3</span><h2>The atomic note</h2><span class="feat">4.2, 4.4a</span></header>
+  <p>The new note quotes the source sentence and carries its fileClass properties, kind, source link and Anki ids.</p>
+  <button class="play" data-start="28.90" data-end="38.13">Play this scene (0:28 to 0:38)</button>
+  <img src="stills/s03.jpg" alt="Still from scene 3" loading="lazy">
+</section>
+<section class="scene" data-comments-anchor="s04" data-comments-label="Scene 4: A link with no label">
+  <header><span class="n">Scene 4</span><h2>A link with no label</h2><span class="feat">4.0</span></header>
+  <p>The reader links “Robert Moses” with no kind. The agent guesses, the reader confirms or picks another kind. Nothing is written until the reader picks.</p>
+  <button class="play" data-start="38.13" data-end="55.27">Play this scene (0:38 to 0:55)</button>
+  <img src="stills/s04.jpg" alt="Still from scene 4" loading="lazy">
+</section>
+<section class="scene" data-comments-anchor="s05" data-comments-label="Scene 5: Ask while reading: Guess first">
+  <header><span class="n">Scene 5</span><h2>Ask while reading: Guess first</h2><span class="feat">4.3</span></header>
+  <p>The reader writes a question as a comment. This reading is at Guess first, so the panel asks back with one multiple-choice question. The answer says why each option fails.</p>
+  <button class="play" data-start="55.27" data-end="82.00">Play this scene (0:55 to 1:21)</button>
+  <img src="stills/s05.jpg" alt="Still from scene 5" loading="lazy">
+</section>
+<section class="scene" data-comments-anchor="s06" data-comments-label="Scene 6: Connections">
+  <header><span class="n">Scene 6</span><h2>Connections</h2><span class="feat">4.1</span></header>
+  <p>The reader selects a passage and asks for connections. The agent searches a local index of the vault and gives options, each with a relation and a reason. The reader picks one.</p>
+  <button class="play" data-start="82.00" data-end="97.00">Play this scene (1:21 to 1:36)</button>
+  <img src="stills/s06.jpg" alt="Still from scene 6" loading="lazy">
+</section>
+<section class="scene" data-comments-anchor="s07" data-comments-label="Scene 7: Cards in Anki">
+  <header><span class="n">Scene 7</span><h2>Cards in Anki</h2><span class="feat">4.4</span></header>
+  <p>The cards are already in Benjamin's Anki, in the Co-reader::EDUC1485 deck, tagged by source and kind. No confirm step: the gate in code held back any bad card.</p>
+  <button class="play" data-start="97.00" data-end="104.00">Play this scene (1:36 to 1:43)</button>
+  <img src="stills/s07.jpg" alt="Still from scene 7" loading="lazy">
+</section>
+<section class="scene" data-comments-anchor="s08" data-comments-label="Scene 8: Finish reading">
+  <header><span class="n">Scene 8</span><h2>Finish reading</h2><span class="feat">4.3a</span></header>
+  <p>The reader presses Finish reading. The agent lists the source's ideas and pushes one recall card, due tomorrow.</p>
+  <button class="play" data-start="104.00" data-end="123.33">Play this scene (1:43 to 2:03)</button>
+  <img src="stills/s08.jpg" alt="Still from scene 8" loading="lazy">
+</section>
+<section class="scene" data-comments-anchor="s09" data-comments-label="Scene 9: Recall in Anki">
+  <header><span class="n">Scene 9</span><h2>Recall in Anki</h2><span class="feat">4.3a</span></header>
+  <p>Front: what do you remember from this source? The reader recalls, flips, checks against the idea list (their links marked) and grades Again. One term card gets Again too.</p>
+  <button class="play" data-start="127.33" data-end="145.33">Play this scene (2:07 to 2:25)</button>
+  <img src="stills/s09.jpg" alt="Still from scene 9" loading="lazy">
+</section>
+<section class="scene" data-comments-anchor="s10" data-comments-label="Scene 10: Back in Obsidian">
+  <header><span class="n">Scene 10</span><h2>Back in Obsidian</h2><span class="feat">4.3a</span></header>
+  <p>Opening the source reads Anki once a day. Recall was Again, so the panel lists the ideas the reader did not link: confirm adds the link and a card. A card that slipped gets one new card from another angle.</p>
+  <button class="play" data-start="145.33" data-end="176.47">Play this scene (2:25 to 2:56)</button>
+  <img src="stills/s10.jpg" alt="Still from scene 10" loading="lazy">
+</section>
+<section class="scene" data-comments-anchor="s11" data-comments-label="Scene 11: Status line and stats">
+  <header><span class="n">Scene 11</span><h2>Status line and stats</h2><span class="feat">4.3a</span></header>
+  <p>The status line shows the recall grade and ideas left. The stats view opens only on command and waits for 10 reviews.</p>
+  <button class="play" data-start="176.47" data-end="188.23">Play this scene (2:56 to 3:08)</button>
+  <img src="stills/s11.jpg" alt="Still from scene 11" loading="lazy">
+</section>
+<section class="scene" data-comments-anchor="s12" data-comments-label="Scene 12: Packaged skills and settings">
+  <header><span class="n">Scene 12</span><h2>Packaged skills and settings</h2><span class="feat">4.5</span></header>
+  <p>The five pipeline skills ship inside the plugin and install into the vault's .agents/skills. Settings hold the models, the atomic-note folder, Test buttons and the version switches.</p>
+  <button class="play" data-start="188.23" data-end="199.23">Play this scene (3:08 to 3:19)</button>
+  <img src="stills/s12.jpg" alt="Still from scene 12" loading="lazy">
+</section>
+<h3>Versions to pick from</h3>
+<p class="lead">Each pair is a setting under Settings, Co-reader, Versions. Say which one feels right.</p>
+<section class="scene" data-comments-anchor="v1a-statusline-statusbar" data-comments-label="V1a Status line in the status bar">
+  <header><h2>V1a Status line in the status bar</h2><span class="feat">statusLine</span></header>
+  <p>The one-line recall status sits in Obsidian's status bar.</p>
+  <video controls preload="metadata" src="clips/v1a-statusline-statusbar.mp4"></video>
+</section>
+<section class="scene" data-comments-anchor="v1b-statusline-above-note" data-comments-label="V1b Status line above the note">
+  <header><h2>V1b Status line above the note</h2><span class="feat">statusLine</span></header>
+  <p>The same line sits above the note, where the reader's eyes already are.</p>
+  <video controls preload="metadata" src="clips/v1b-statusline-above-note.mp4"></video>
+</section>
+<section class="scene" data-comments-anchor="v2a-kind-panel" data-comments-label="V2a Kind confirm in the panel">
+  <header><h2>V2a Kind confirm in the panel</h2><span class="feat">kindConfirm</span></header>
+  <p>A link with no label: the guess waits in the panel; the reader picks there.</p>
+  <video controls preload="metadata" src="clips/v2a-kind-panel.mp4"></video>
+</section>
+<section class="scene" data-comments-anchor="v2b-kind-menu" data-comments-label="V2b Kind confirm as a menu at the link">
+  <header><h2>V2b Kind confirm as a menu at the link</h2><span class="feat">kindConfirm</span></header>
+  <p>The same, as a small menu at the link: guess first, the other kinds below. The cursor stays put.</p>
+  <video controls preload="metadata" src="clips/v2b-kind-menu.mp4"></video>
+</section>
+<section class="scene" data-comments-anchor="v3a-guess-stacked" data-comments-label="V3a Guess first, stacked">
+  <header><h2>V3a Guess first, stacked</h2><span class="feat">guessLayout</span></header>
+  <p>Question, options, then the answer below them.</p>
+  <video controls preload="metadata" src="clips/v3a-guess-stacked.mp4"></video>
+</section>
+<section class="scene" data-comments-anchor="v3b-guess-cards" data-comments-label="V3b Guess first, one card at a time">
+  <header><h2>V3b Guess first, one card at a time</h2><span class="feat">guessLayout</span></header>
+  <p>The question card turns into the answer card; one card on screen at a time.</p>
+  <video controls preload="metadata" src="clips/v3b-guess-cards.mp4"></video>
+</section>
+<section class="scene" data-comments-anchor="v4a-misses-one" data-comments-label="V4a Missed ideas one at a time">
+  <header><h2>V4a Missed ideas one at a time</h2><span class="feat">misses</span></header>
+  <p>One idea at a time, “2 of 5”: add it or skip it.</p>
+  <video controls preload="metadata" src="clips/v4a-misses-one.mp4"></video>
+</section>
+<section class="scene" data-comments-anchor="v4b-misses-checklist" data-comments-label="V4b Missed ideas as a checklist">
+  <header><h2>V4b Missed ideas as a checklist</h2><span class="feat">misses</span></header>
+  <p>All missed ideas at once; check the ones to add.</p>
+  <video controls preload="metadata" src="clips/v4b-misses-checklist.mp4"></video>
+</section>
+<section class="scene" data-comments-anchor="x1-video-explain" data-comments-label="Second source type: video notes, Explain">
+  <header><h2>Second source type: video notes, Explain</h2><span class="feat">default depth: explain</span></header>
+  <p>A video summary gets the media fileClass binding and the Explain depth by default: a short streamed answer, no ask-back.</p>
+  <video controls preload="metadata" src="clips/x1-video-explain.mp4"></video>
+</section>
+</main>
+<script>
+  const v = document.getElementById("main");
+  let stopAt = null;
+  document.querySelectorAll("button.play").forEach((b) => b.addEventListener("click", () => {
+    v.currentTime = Number(b.dataset.start); stopAt = Number(b.dataset.end); v.play();
+    v.scrollIntoView({ block: "nearest" });
+  }));
+  v.addEventListener("timeupdate", () => { if (stopAt !== null && v.currentTime >= stopAt) { v.pause(); stopAt = null; } });
+</script>
+<script src="../../docs/presentation/comments.js" data-port="8780"></script>
+</body></html>
