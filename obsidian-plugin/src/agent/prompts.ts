@@ -1,0 +1,272 @@
+import type { CardsReply, ConnectionOption, GuessReply, Idea, Kind, KindGuess, NoteDraft } from "../types";
+import type { JsonCall } from "./run";
+import {
+  CARDS_SCHEMA,
+  CONNECTIONS_SCHEMA,
+  GUESS_SCHEMA,
+  IDEAS_SCHEMA,
+  KIND_GUESS_SCHEMA,
+  NEW_ANGLE_SCHEMA,
+  NOTE_DRAFT_SCHEMA,
+  PROPERTIES_SCHEMA,
+  validateCardsReply,
+  validateConnections,
+  validateGuessReply,
+  validateIdeas,
+  validateKindGuess,
+  validateNewAngle,
+  validateNoteDraft,
+  validatePropertyReply,
+  type Lens,
+  type NewAngle,
+  type PropertyReply,
+} from "./schemas";
+import { SKILLS } from "./skills";
+
+export interface StreamCall {
+  system: string;
+  prompt: string;
+}
+
+const block = (tag: string, text: string) => `<${tag}>\n${text.trim()}\n</${tag}>`;
+
+const missedLine = (missedPicks: string[]) =>
+  missedPicks.length
+    ? `The reader picked these wrong answers on this idea earlier:\n${missedPicks.map((p) => `- ${p}`).join("\n")}\n`
+    : "";
+
+export function kindGuessPrompt(p: { term: string; sentence: string; sourceTitle: string }): JsonCall<KindGuess> {
+  return {
+    system: SKILLS["coreader-vault-standards"],
+    prompt: `The reader linked "${p.term}" in "${p.sourceTitle}" with no kind label.
+Guess which kind of atomic note it asks for. Give a one-line reason in plain words.
+
+${block("sentence", p.sentence)}`,
+    schema: KIND_GUESS_SCHEMA,
+    validate: validateKindGuess,
+  };
+}
+
+export function noteDraftPrompt(p: {
+  term: string;
+  kind: Kind;
+  sentence: string;
+  paragraph: string;
+  sourceTitle: string;
+  sourceAuthor: string;
+  sourceBasename: string;
+  heading: string | null;
+  missedPicks: string[];
+  titleFormat: string;
+  titleExample: string;
+}): JsonCall<NoteDraft> {
+  const link = `[[${p.sourceBasename}${p.heading ? `#${p.heading}` : ""}]]`;
+  const kindTitle = p.kind[0].toUpperCase() + p.kind.slice(1);
+  return {
+    system: SKILLS["coreader-vault-standards"],
+    prompt: `Draft an atomic note of kind "${p.kind}" for the words the reader linked: "${p.term}".
+Source: "${p.sourceTitle}" by ${p.sourceAuthor || "unknown author"}.
+
+- name: the file name, format \`${p.titleFormat}\` (example: \`${p.titleExample}\`). Condensed PascalCase parts joined by hyphens, no spaces.
+- h1: the normal title.
+- body: exactly this shape, nothing before it:
+
+> [!abstract] ${kindTitle}
+> 1 to 3 plain sentences in the source's terms.
+
+> [!quote] Source
+> the sentence below, exactly, without ==highlight== marks, [[link]] brackets or %%comments%%
+> ${link}
+
+Then an optional "## Boundaries" section with one line, only if the source gives a limit or contrast.
+Never go beyond the source. If the source leaves the idea incomplete, say what it does not say in one line of the abstract.
+${missedLine(p.missedPicks)}
+${block("sentence", p.sentence)}
+
+${block("paragraph", p.paragraph)}`,
+    schema: NOTE_DRAFT_SCHEMA,
+    validate: validateNoteDraft,
+  };
+}
+
+export function cardsPrompt(p: {
+  noteName: string;
+  kind: Kind;
+  minCards: number;
+  maxCards: number;
+  shapes: string[];
+  h1: string;
+  body: string;
+  sentence: string;
+  sourceTitle: string;
+  sourceAuthor: string;
+  missedPicks: string[];
+}): JsonCall<CardsReply> {
+  const prefix = `${p.noteName}.`;
+  const count =
+    p.maxCards === 0
+      ? "Write no cards. Give an Image Occlusion hint naming the labels to occlude."
+      : `Write ${p.minCards} to ${p.maxCards} cards; start at the low end. Leave imageOcclusionHint "".`;
+  return {
+    system: SKILLS["coreader-cards"],
+    prompt: `Write Cloze cards for the atomic note "${p.noteName}" (kind: ${p.kind}).
+Source: "${p.sourceTitle}" by ${p.sourceAuthor || "unknown author"}.
+${count}
+Shapes for this kind: ${p.shapes.join("; ")}
+Card ids start with "${prefix}". Run the self-check on every card before you reply.
+${missedLine(p.missedPicks)}
+${block("note", `# ${p.h1}\n\n${p.body}`)}
+
+${block("source-sentence", p.sentence)}`,
+    schema: CARDS_SCHEMA,
+    validate: (x) => {
+      const reply = validateCardsReply(x);
+      for (const c of reply.cards) if (!c.id.startsWith(prefix)) c.id = prefix + c.id;
+      return reply;
+    },
+  };
+}
+
+function questionPrompt(p: { question: string; paragraph: string; sourceTitle: string }, depth: string): string {
+  return `Depth: ${depth}.
+The reader is reading "${p.sourceTitle}" and asked about this passage.
+
+${block("question", p.question)}
+
+${block("passage", p.paragraph)}`;
+}
+
+/** Explain depth; the reply streams as plain text. */
+export function explainPrompt(p: { question: string; paragraph: string; sourceTitle: string }): StreamCall {
+  return {
+    system: SKILLS["coreader-answer"],
+    prompt: `${questionPrompt(p, "Explain")}
+
+Answer in 3 to 10 lines of plain text, core sentence first.`,
+  };
+}
+
+export function guessPrompt(p: { question: string; paragraph: string; sourceTitle: string }): JsonCall<GuessReply> {
+  return {
+    system: SKILLS["coreader-answer"],
+    prompt: `${questionPrompt(p, "Guess first")}
+
+If this is a check question (the reader states his own guess, e.g. "So X causes Y?"), use mode "direct": put the answer in "answer", leave "stem" "" and "options" [].
+Otherwise use mode "mcq": one stem, 3 or 4 options with exactly one correct, a "why" for every option, and the folded "answer".`,
+    schema: GUESS_SCHEMA,
+    validate: validateGuessReply,
+  };
+}
+
+export function connectionsPrompt(p: {
+  query: string;
+  selection: string;
+  sourceTitle: string;
+  candidates: { path: string; title: string; heading: string | null; text: string }[];
+}): JsonCall<ConnectionOption[]> {
+  const paths = new Set(p.candidates.map((c) => c.path));
+  const list = p.candidates
+    .map(
+      (c, i) =>
+        `<candidate n="${i + 1}">\npath: ${c.path}\ntitle: ${c.title}\nheading: ${c.heading ?? ""}\n${c.text.trim()}\n</candidate>`,
+    )
+    .join("\n\n");
+  return {
+    system: SKILLS["coreader-connections"],
+    prompt: `The reader is reading "${p.sourceTitle}".
+${p.query ? `He asks: ${p.query}\n` : ""}
+${block("selection", p.selection)}
+
+Candidates from his vault:
+
+${list}
+
+Give 3 to 6 options from these candidates only, best first.`,
+    schema: CONNECTIONS_SCHEMA,
+    validate: (x) =>
+      validateConnections(x)
+        .filter((o) => paths.has(o.path))
+        .slice(0, 6)
+        .map((o) => (p.selection.includes(o.anchor) ? o : { ...o, anchor: "" })),
+  };
+}
+
+export function propertyGuessPrompt(p: {
+  basename: string;
+  fields: { name: string; allowed: string[] | null }[];
+  head: string;
+}): JsonCall<PropertyReply> {
+  const byName = new Map(p.fields.map((f) => [f.name, f.allowed]));
+  const asksType = byName.has("type");
+  const fieldLines = p.fields
+    .map((f) => `- ${f.name}${f.allowed ? `: one of ${f.allowed.map((a) => `"${a}"`).join(", ")}` : ""}`)
+    .join("\n");
+  const fits = (value: string | string[], allowed: string[] | null) =>
+    allowed === null || [value].flat().every((v) => allowed.includes(v));
+  return {
+    system: SKILLS["coreader-vault-standards"],
+    prompt: `Guess properties for the note "${p.basename}" from its file name and opening text.
+Fields to guess:
+${fieldLines}
+
+Leave out any field the text does not support. Cite the evidence for each guess.
+${asksType ? 'Also set suggestedType and suggestedSubtype from the definitions, or "" when unsure.' : 'Leave suggestedType and suggestedSubtype "".'}
+
+${block("note-head", p.head)}`,
+    schema: PROPERTIES_SCHEMA,
+    validate: (x) => {
+      const reply = validatePropertyReply(x);
+      const guesses = reply.guesses.filter(
+        (g) => byName.has(g.field) && [g.value].flat().some((v) => v.trim()) && fits(g.value, byName.get(g.field)!),
+      );
+      return { ...reply, guesses };
+    },
+  };
+}
+
+export function ideaListPrompt(p: { sourceTitle: string; text: string; linkedTerms: string[] }): JsonCall<Idea[]> {
+  const linked = p.linkedTerms.length ? p.linkedTerms.map((t) => `- ${t}`).join("\n") : "(none)";
+  return {
+    system: SKILLS["coreader-recall"],
+    prompt: `The reader finished "${p.sourceTitle}". Write the idea list for its recall card: 6 to 15 ideas in source order.
+
+Terms the reader linked:
+${linked}
+
+${block("source", p.text)}`,
+    schema: IDEAS_SCHEMA,
+    validate: validateIdeas,
+  };
+}
+
+export function newAnglePrompt(p: {
+  noteName: string;
+  kind: Kind;
+  body: string;
+  existingCards: string[];
+  lensOrder: readonly Lens[];
+}): JsonCall<NewAngle> {
+  return {
+    system: SKILLS["coreader-cards"],
+    prompt: `A card of the atomic note "${p.noteName}" (kind: ${p.kind}) is weak.
+Write exactly one new card from the first lens in this order that the existing cards do not use: ${p.lensOrder.join(", ")}.
+
+Existing cards (never repeat or reword them):
+${p.existingCards.map((c) => `- ${c}`).join("\n")}
+
+${block("note", p.body)}`,
+    schema: NEW_ANGLE_SCHEMA,
+    validate: (x) => {
+      const reply = validateNewAngle(x);
+      return { ...reply, card: { ...reply.card, id: `${p.noteName}.${reply.lens.replace(/ /g, "-")}-n` } };
+    },
+  };
+}
+
+const escapeHtml = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+/** Back of the source recall card: one item per idea, the reader's own links marked. */
+export function recallBack(ideas: Idea[]): string {
+  const rows = ideas.map((i) => `<li>${escapeHtml(i.idea)}${i.linked ? " <b>★ linked</b>" : ""}</li>`);
+  return `<ol>${rows.join("")}</ol>`;
+}
