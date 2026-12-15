@@ -10,5 +10,5 @@ Agent skills and an Obsidian plugin that take a source through Benjamin's annota
 | `dev/examples/` | Worked examples of the expected output | Dev |
 | `dev/potential/` | Candidate skills, inactive until promoted | Dev |
 | `docs/` | Class work: `assignment/`, `presentation/`, `report/`, `research/`, and `PROCESS-LOG.md` | Docs |
-| `.agents/skills/` | Project-only skills the coding agent loads here | Agent |
+| `.agents/skills/` | Project-only skills the coding agent loads here. `adhd-design` was built by Benjamin Jamal and is installed as is. | Agent |
 | `.agents/state/` | Agent research, specs and session diaries | Agent |
