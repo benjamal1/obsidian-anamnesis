@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Fileclass maps · Co-reader</title>
+<style>
+:root{color-scheme:light dark;--paper:#f5f5f5;--panel:#fff;--ink:#2d3142;--muted:#535968;--line:#a3a6af;--rule:#d5d6db;--accent:#a6381d;--tint:#fbe8df}
+@media(prefers-color-scheme:dark){:root{--paper:#171923;--panel:#222531;--ink:#f1f1f6;--muted:#c0c2ce;--line:#888c9d;--rule:#414554;--accent:#ffae90;--tint:#3a2828}}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:1rem/1.55 system-ui,sans-serif}main{max-width:68rem;margin:auto;padding:clamp(1rem,4vw,3rem)}header{padding-bottom:1.2rem;border-bottom:1px solid var(--rule)}h1,h2{font-family:Georgia,serif;line-height:1.08;font-weight:400}h1{font-size:clamp(2.5rem,7vw,4.4rem);margin:.24em 0}h2{font-size:clamp(2rem,5vw,3.25rem);margin:.25em 0}h3{font-size:1rem;margin:.4em 0}.eyebrow{color:var(--accent);font:600 .78rem/1.2 ui-monospace,monospace;letter-spacing:.09em;text-transform:uppercase}p{max-width:68ch;margin:.6em 0 1em}a{color:var(--accent);text-underline-offset:.2em}a:focus-visible,.canvas:focus-visible{outline:2px solid var(--accent);outline-offset:4px}nav{display:flex;flex-wrap:wrap;gap:.6rem 1.4rem}section{margin-top:2.75rem;scroll-margin-top:1rem}.canvas{max-width:100%;overflow-x:auto;background:var(--panel);border:1px solid var(--rule);border-radius:6px}.canvas svg{display:block;width:100%;min-width:880px}.hint{display:none;color:var(--muted);font-size:.875rem}@media(max-width:950px){.hint{display:block}}.box{fill:var(--panel);stroke:var(--ink)}.focal{fill:var(--tint);stroke:var(--accent)}.line{fill:none;stroke:var(--muted);stroke-width:1.5}.arrowhead{fill:var(--muted)}.node{fill:var(--ink);font:600 16px system-ui,sans-serif}.sub{fill:var(--muted);font:12px system-ui,sans-serif}.tag{fill:var(--muted);font:600 10px ui-monospace,monospace;letter-spacing:.08em}.label{fill:var(--ink);font:600 10px ui-monospace,monospace}.mask{fill:var(--panel)}.rule{stroke:var(--rule)}.band{fill:var(--panel);stroke:var(--rule)}.band-alt{fill:var(--paper);stroke:var(--rule)}.band-key{fill:var(--tint);stroke:var(--accent)}.notes{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,18rem),1fr));gap:1rem;margin-top:1rem}.notes>div{padding:1rem 1rem .3rem;border-top:1px solid var(--rule)}code{font-family:ui-monospace,monospace;font-size:.9em;overflow-wrap:anywhere}details{margin-top:1rem;padding:.75rem 1rem;border:1px solid var(--rule);border-radius:6px}summary{cursor:pointer;font-weight:600}.inventory{display:grid;gap:.5rem;grid-template-columns:repeat(auto-fit,minmax(min(100%,17rem),1fr))}.inventory div{padding:.55rem 0;border-top:1px solid var(--rule)}dt{font-weight:600}dd{margin:0;color:var(--muted)}footer{margin-top:2.5rem;border-top:1px solid var(--rule);padding-top:1rem;color:var(--muted);font-size:.875rem}@media print{.canvas{overflow:visible}.canvas svg{min-width:0}.hint,nav{display:none}}
+</style>
+</head>
+<body><main>
+<header>
+  <div class="eyebrow">Co-reader / Workflow review</div>
+  <h1>Fileclass maps</h1>
+  <p>How a source note gets its classes, and what each class contributes. This is the desired flow, not a description of the current plugin.</p>
+  <nav aria-label="Maps"><a href="#setup">01 · Set up a source note</a><a href="#classes">02 · See the Fileclass stack</a></nav>
+</header>
+<section id="setup" aria-labelledby="setup-title">
+  <div class="eyebrow">01 / Source note setup</div>
+  <h2 id="setup-title">Pick the type first</h2>
+  <p>The type sets the first class after <code>global</code>. That class supplies the subtype choices. The agent chooses among their definitions, not from the folder name.</p>
+  <p class="hint">Scroll the diagram sideways to see the existing-note path.</p>
+  <div class="canvas" tabindex="0" role="region" aria-label="Scrollable setup map">
+  <svg viewBox="0 0 880 676" role="img" aria-labelledby="setup-svg-title setup-svg-desc" xmlns="http://www.w3.org/2000/svg">
+    <title id="setup-svg-title">Source note setup and Fileclass binding</title>
+    <desc id="setup-svg-desc">Open or create a source note. Keep a valid existing classification. Otherwise infer the type from its content, use that type class to get allowed subtypes, and choose the subtype by definition. Bind global, type, subtype class, then existing extras. Fill only supported empty fields, write and validate, then continue reading.</desc>
+    <defs><marker id="setup-arrow" viewBox="0 0 8 8" refX="8" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path class="arrowhead" d="M0 0 8 4 0 8Z"/></marker></defs>
+    <g class="line" marker-end="url(#setup-arrow)">
+      <path d="M268 84V112"/>
+      <path d="M268 184V224"/>
+      <path d="M456 148H792Q800 148 800 156V508Q800 516 792 516H500"/>
+      <path d="M268 272V304"/>
+      <path d="M268 352V388"/>
+      <path d="M268 452V484"/>
+      <path d="M268 548V580"/>
+    </g>
+    <rect class="mask" x="280" y="198" width="112" height="12"/><text class="label" x="284" y="207">MISSING / LEGACY</text>
+    <rect class="mask" x="554" y="126" width="88" height="12"/><text class="label" x="558" y="135">VALID · KEEP</text>
+    <g text-anchor="middle">
+      <rect class="box" x="116" y="36" width="304" height="48" rx="20"/><text class="node" x="268" y="57">Open or create a source note</text><text class="sub" x="268" y="74">New · Templater Entry · existing</text>
+      <path class="box" d="M268 112 456 148 268 184 80 148Z"/><text class="node" x="268" y="153">Valid type and subtype?</text>
+    </g>
+    <g>
+      <rect class="focal" x="40" y="224" width="460" height="48" rx="6"/><text class="tag" x="56" y="244">AGENT</text><text class="node" x="128" y="253">Infer type from the note</text>
+      <rect class="box" x="40" y="304" width="460" height="48" rx="6"/><text class="tag" x="56" y="325">PLUGIN</text><text class="node" x="128" y="326">Set the first class from the type</text><text class="sub" x="128" y="342">Read that class’s allowed subtype choices.</text>
+      <rect class="focal" x="40" y="388" width="460" height="64" rx="6"/><text class="tag" x="56" y="410">AGENT</text><text class="node" x="128" y="411">Choose subtype by definition</text><text class="sub" x="128" y="431">Use the allowed choices, not a confidence gate.</text>
+      <rect class="box" x="40" y="484" width="460" height="64" rx="6"/><text class="tag" x="56" y="507">PLUGIN</text><text class="node" x="128" y="507">Bind the ordered classes</text><text class="sub" x="128" y="528">global → type → subtype class → existing extras</text>
+      <rect class="box" x="40" y="580" width="460" height="64" rx="20"/><text class="tag" x="56" y="604">OUTCOME</text><text class="node" x="128" y="604">Fill, validate, and keep reading</text><text class="sub" x="128" y="625">Write only supported blanks; flag issues inline.</text>
+      <text class="tag" x="556" y="210">EXISTING NOTES</text><text class="sub" x="556" y="234">Keep valid type and subtype.</text><text class="sub" x="556" y="254">Preserve filled fields and extra classes.</text>
+    </g>
+  </svg>
+  </div>
+  <div class="notes">
+    <div><h3>Binding and filling</h3><p>Resolve the subtype class by name or declared alias. If no subtype fits, leave it unset and flag it only if required. Load the live effective schema after binding. The plugin fills known facts; the agent supplies evidence-backed values without a separate confirmation step. Neither overwrites a filled property.</p></div>
+    <div><h3>If a write does not fit</h3><p>Recheck that the note has not changed before writing. Retry a rejected value once, then leave it blank. Report unresolved required or invalid properties inline. The reader can continue, edit, or undo. Optional <code>/context</code> research comes later.</p></div>
+  </div>
+  <details><summary>Implementation questions kept from CoInk</summary><ul><li>Should Co-reader and Templater share one bind operation that preserves extras?</li><li>Should legacy notes be migrated on open or only on command? The map describes classification when setup runs, not when migration runs.</li><li>When should test-vault schema changes be carried back to the real vault?</li></ul><p>The board audit describes Templater dropping extras when it rebinds. It also calls for one guarded write. The current Fileclass <code>setValue</code> handles one field at a time; the map does not assume a bulk atomic write exists.</p></details>
+  <p><a href="#classes">Open the Fileclass submap ↓</a></p>
+</section>
+<section id="classes" aria-labelledby="classes-title">
+  <div class="eyebrow">02 / Fileclass submap</div>
+  <h2 id="classes-title">What each class adds</h2>
+  <p>A note has one ordered stack of classes. When two classes define the same field, the later definition wins. This changes the field’s rules, not the user’s saved value.</p>
+  <p class="hint">Scroll the diagram sideways to read what each layer contributes.</p>
+  <div class="canvas" tabindex="0" role="region" aria-label="Scrollable class stack">
+  <svg viewBox="0 0 880 400" role="img" aria-labelledby="layers-title layers-desc" xmlns="http://www.w3.org/2000/svg">
+    <title id="layers-title">Fileclass stack from earliest to latest</title>
+    <desc id="layers-desc">Global gives common properties. A type class defines the note role and allowed subtypes. A subtype class adds specific fields and overrides earlier definitions. Extras add workflow fields and can override conflicts too.</desc>
+    <text class="tag" x="40" y="35">BIND EARLIER</text><text class="tag" x="300" y="35">CONTRIBUTION</text>
+    <g>
+      <rect class="band" x="40" y="56" width="800" height="64"/><text class="tag" x="56" y="92">01 · BASE</text><text class="node" x="160" y="92">global</text><text class="sub" x="300" y="92">Title, date, type, note-author</text>
+      <rect class="band-key" x="40" y="120" width="800" height="64"/><text class="tag" x="56" y="156">02 · TYPE</text><text class="node" x="160" y="156">Type class</text><text class="sub" x="300" y="148">note · reading · transcript · log · action</text><text class="sub" x="300" y="166">Defines the note’s role and narrows its subtype choices.</text>
+      <rect class="band" x="40" y="184" width="800" height="64"/><text class="tag" x="56" y="220">03 · DETAIL</text><text class="node" x="160" y="220">Subtype class</text><text class="sub" x="300" y="212">Examples: class · paper · article · media · atomic</text><text class="sub" x="300" y="230">Adds fields and overrides shared definitions. Not every subtype has a class.</text>
+      <rect class="band-alt" x="40" y="248" width="800" height="64"/><text class="tag" x="56" y="284">04 · EXTRAS</text><text class="node" x="160" y="284">Existing extras</text><text class="sub" x="300" y="276">Examples: Anki · autonotes · Agent</text><text class="sub" x="300" y="294">Keep their relative order. They can also override shared fields.</text>
+    </g>
+    <text class="tag" x="40" y="342">BIND LATER</text><text class="sub" x="300" y="342">If a field is defined twice, read the later definition.</text>
+  </svg>
+  </div>
+  <div class="notes">
+    <div><h3>Same subject, different type</h3><p>A paper itself is <code>reading · paper</code>. Your processed notes on it are <code>note · paper</code>. Both can use <code>paper</code>, but <code>reading</code> and <code>note</code> define different <code>status</code> fields.</p></div>
+    <div><h3>One later class can change the rules</h3><p><code>[global, note, atomic, Anki]</code> uses <code>atomic</code> to make <code>source</code> required. A stray <code>class</code> after <code>todo</code> can override the pinned <code>todo</code> subtype instead. Report that conflict; automatic repair is still open.</p></div>
+  </div>
+  <h3>Definitions in the test vault</h3>
+  <dl class="inventory">
+    <div><dt>Common · 1</dt><dd><code>global</code></dd></div>
+    <div><dt>Types · 5</dt><dd><code>action</code>, <code>log</code>, <code>note</code>, <code>reading</code>, <code>transcript</code></dd></div>
+    <div><dt>Content and action detail · 12</dt><dd><code>article</code>, <code>atomic</code>, <code>book</code>, <code>class</code>, <code>event</code>, <code>media</code>, <code>meeting</code>, <code>paper</code>, <code>reading-list</code>, <code>seminar</code>, <code>todo</code>, <code>webpage</code></dd></div>
+    <div><dt>Workflow extras · 3</dt><dd><code>Agent</code>, <code>Anki</code>, <code>autonotes</code></dd></div>
+    <div><dt>Other specialized schema · 1</dt><dd><code>watchcase</code> (not part of source setup)</dd></div>
+  </dl>
+  <p><a href="#setup">Back to source note setup ↑</a></p>
+</section>
+<footer>Sources: Benjamin’s edits to the EDUC Proj setup map, BJ vault standards, and the 22 definitions in <code>dev/aieduc-testvault/Templates/</code>. Editorial flowchart and layer stack made with Diagram Design’s default style.</footer>
+</main></body>
+</html>
