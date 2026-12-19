@@ -1,6 +1,6 @@
 ---
 title: health-is-membership-berry
-date:
+date: 2026-12-15
 note-author:
   - me
 type: reading
