@@ -70,7 +70,7 @@ Working title: **Co-reader: an AI that reads beside you, not for you**
 5. Ask a question in a comment: `%% Why is bending power measured as a distance? %%`. The agent answers below it, Feynman-style: one sentence, gist, analogy with where it breaks, "check yourself" questions.
 6. Highlight the facts you want to keep. Click "Create Anki cards". Fact highlights become cloze cards; check-yourself questions become basic cards. They appear in Anki.
 7. Return to the source and keep reading.
-- Video: `dev/prototypes/live-coreader/walkthrough.mp4` (106 s). Built plugin today: right-click a highlight to make an empty link, small agent renames it.
+- Video: `docs/presentation/assets/walkthrough.mp4` (106 s). Built plugin today: right-click a highlight to make an empty link, small agent renames it.
 
 ### What I left out, and why
 - **Agent auto-annotation / "you missed X" suggestions:** choosing what matters is the learning step (memo; Estling "think first, then scaffold"). Agent picks would anchor my judgment.
