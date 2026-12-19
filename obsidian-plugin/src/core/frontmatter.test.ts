@@ -10,28 +10,26 @@ import {
   sourceExactFill,
 } from "./frontmatter";
 
-const READING = "02 AREAS/Class/EDUC1485/Readings/Winner1980.md";
-
 describe("courseOf and deckFor", () => {
-  test("course from Class or Courses folder", () => {
-    expect(courseOf(READING)).toEqual({ course: "educ1485", deckSub: "EDUC1485" });
-    expect(courseOf("02 AREAS/Courses/ImageProcessingCVNotes/FPCV03.md")?.deckSub).toBe("ImageProcessingCVNotes");
-    expect(courseOf("02 AREAS/Class/Readme.md")).toBeNull();
-    expect(courseOf("00 INBOX/x.md")).toBeNull();
+  test("course from the course property only", () => {
+    expect(courseOf({ course: "EDUC1485" })).toBe("EDUC1485");
+    expect(courseOf({ course: ["[[ImageProcessingCV]]"] })).toBe("ImageProcessingCV");
+    expect(courseOf({ course: "" })).toBeNull();
+    expect(courseOf({})).toBeNull();
   });
   test("deck: course, else first topic tag, else General", () => {
-    expect(deckFor(READING, ["sts"])).toBe("Co-reader::EDUC1485");
-    expect(deckFor("x/Note.md", ["#coreader", "technology/Political Philosophy"])).toBe("Co-reader::political-philosophy");
-    expect(deckFor("x/Note.md", [])).toBe("Co-reader::General");
+    expect(deckFor({ course: "EDUC1485" }, ["sts"])).toBe("Co-reader::EDUC1485");
+    expect(deckFor({}, ["#coreader", "technology/Political Philosophy"])).toBe("Co-reader::political-philosophy");
+    expect(deckFor({}, [])).toBe("Co-reader::General");
   });
 });
 
 describe("defaultDepth", () => {
-  test("guess only for readings in a course folder", () => {
-    expect(defaultDepth(READING, { type: "reading" })).toBe("guess");
-    expect(defaultDepth(READING, { fileClass: ["global", "reading", "paper"] })).toBe("guess");
-    expect(defaultDepth(READING, { type: "note" })).toBe("explain");
-    expect(defaultDepth("03 RESOURCES/Papers/X.md", { type: "reading" })).toBe("explain");
+  test("guess only for readings with a course", () => {
+    expect(defaultDepth({ type: "reading", course: "EDUC1485" })).toBe("guess");
+    expect(defaultDepth({ fileClass: ["global", "reading", "paper"], course: "EDUC1485" })).toBe("guess");
+    expect(defaultDepth({ type: "note", course: "EDUC1485" })).toBe("explain");
+    expect(defaultDepth({ type: "reading" })).toBe("explain");
   });
 });
 
@@ -45,7 +43,6 @@ describe("fileClassesOf", () => {
 
 describe("sourceExactFill", () => {
   const base = {
-    path: READING,
     basename: "110526-Winner1980",
     h1: "Do Artifacts Have Politics?",
     today: "2026-12-15",
@@ -59,7 +56,6 @@ describe("sourceExactFill", () => {
       date: "2026-12-15",
       "note-author": ["me"],
       source: ["https://example.org/winner.pdf"],
-      course: "educ1485",
       "anki-status": ["needs-anki", "annotations-inprogress"],
     });
   });
@@ -77,10 +73,10 @@ describe("sourceExactFill", () => {
     expect(sourceExactFill({ ...base, fm })).toEqual({});
   });
 
-  test("title from basename without date prefix; reading source is a single value; no label, no status", () => {
-    const out = sourceExactFill({ ...base, h1: null, hasLabel: false, fm: { fileClass: ["global", "reading"], source: "" } });
+  test("title from basename without date prefix; reading source is a list; no label, no status", () => {
+    const out = sourceExactFill({ ...base, h1: null, hasLabel: false, fm: { fileClass: ["reading"], source: "" } });
     expect(out.title).toBe("winner1980");
-    expect(out.source).toBe("https://example.org/winner.pdf");
+    expect(out.source).toEqual(["https://example.org/winner.pdf"]);
     expect(out["anki-status"]).toBeUndefined();
     expect(out.course).toBeUndefined();
   });
@@ -101,7 +97,7 @@ describe("atomicFrontmatter", () => {
   };
   test("full atomic note frontmatter", () => {
     expect(atomicFrontmatter(input)).toEqual({
-      fileClass: ["global", "note", "atomic", "Anki"],
+      fileClass: ["note", "atomic", "Anki"],
       title: "social-determination-of-technology",
       date: "2026-12-15",
       type: "note",
@@ -132,11 +128,11 @@ describe("guessFieldsFor", () => {
 
 describe("bindingFor", () => {
   const exists = (n: string) => ["global", "reading", "article", "note", "media", "autonotes"].includes(n);
-  test("adds global and the subtype class to a bare binding", () => {
-    expect(bindingFor({ fileClass: "reading", type: "reading", subtype: "article" }, exists)).toEqual(["global", "reading", "article"]);
+  test("adds the subtype class to a bare binding, without global", () => {
+    expect(bindingFor({ fileClass: "reading", type: "reading", subtype: "article" }, exists)).toEqual(["reading", "article"]);
   });
-  test("youtube binds to media and keeps extra classes", () => {
-    expect(bindingFor({ fileClass: ["autonotes"], type: "note", subtype: "youtube" }, exists)).toEqual(["global", "note", "media", "autonotes"]);
+  test("youtube binds to media, keeps extra classes, and drops a listed global", () => {
+    expect(bindingFor({ fileClass: ["global", "autonotes"], type: "note", subtype: "youtube" }, exists)).toEqual(["note", "media", "autonotes"]);
   });
   test("complete binding or missing type: nothing to do", () => {
     expect(bindingFor({ fileClass: ["global", "reading", "article"], type: "reading", subtype: "article" }, exists)).toBeNull();

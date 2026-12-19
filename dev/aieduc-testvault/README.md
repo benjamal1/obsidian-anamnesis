@@ -2,6 +2,7 @@
 
 Test vault for the `aieduc-annotate` plugin. The notes are copies from `~/BJsObsidianVault`, committed so tests do not break when the real vault changes. Open this folder in Obsidian with "Open folder as vault".
 
+
 | Path | What |
 |---|---|
 | `ImageProcessingCV/` | FPCV01 to FPCV03. FPCV01 has a colored-highlight test line. FPCV03 is the input to `dev/examples/exemplar-1`. |

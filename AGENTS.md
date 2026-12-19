@@ -12,9 +12,27 @@ Run the `domain-modeling` skill in every working session here. The annotation sy
 - `obsidian-plugin/`: the plugin (prod). Its test harness is in `scripts/`.
 - `dev/`: test vault, prototypes, examples, and `potential/` (unmodified copies of skills under evaluation; promote one by copying it into `.agents/skills/`).
 - `docs/`: class work (assignment, presentation, report, research) and the process log.
+- `docs/diagrams/`: spec diagrams. `fileclass-maps.html` is the main spec for Fill properties: user flow and data model.
 - `.agents/skills/`: project-only skills. Skills that already exist in the global harness do not go here.
 - `.agents/state/research/`: research artifacts, named `YYYY-MM-DD-topic.md`.
 - `docs/PROCESS-LOG.md`: the process log (see below).
+
+## Fileclass
+
+Ground every Fileclass claim or suggestion in the [Fileclass docs](https://mdelobelle.github.io/fileclass/), and name the page you used. That covers schema, binding, inheritance, field types, required fields, and field conflicts. The pages that matter most are [Schema layer](https://mdelobelle.github.io/fileclass/schema/) (binding, inheritance, global fileClass), [Fields & input](https://mdelobelle.github.io/fileclass/fields/), [Modeling](https://mdelobelle.github.io/fileclass/modeling/), and [CLI & API](https://mdelobelle.github.io/fileclass/cli/). Read a class's fields from its frontmatter. Its body text is not part of the schema.
+
+## Diagrams
+
+Use the `diagram-design` skill for any diagram Benjamin reviews or uses as a spec: user flows, data models, trees of choices.
+
+Also reach for it when Benjamin has the context and requirements but not the structure: he knows what should happen and what the data holds, but not how to organize it into a spec or plan. Turn what he gives you into the structure that fits, such as a user flow for behavior or a data model for what each class owns. Then iterate on it with him in `show-me` until he approves it.
+
+- Write one self-contained HTML file in `docs/diagrams/` and open it for annotation in the `show-me` workspace. CoInk file cards are not ready for review yet.
+- Show every option and branch, so he can audit it. Lay it out so no lines cross. A shared choice repeats under each parent.
+- Use the skill's presentation type sizes, so labels read at 100%.
+- Before showing it, `self_check.py` and `verify_geometry.py` from the skill report nothing, and you have rendered it and looked.
+
+Pick a table when it says the same thing, a Mermaid block for a quick sketch in chat, and CoInk `create_diagram` for the task board.
 
 ## Process log
 

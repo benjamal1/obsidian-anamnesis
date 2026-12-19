@@ -38,7 +38,7 @@ export function sourceInfo(ctx: Ctx, file: TFile): SourceInfo {
     file,
     title: h1 ?? file.basename,
     author: [...asList(fm.authors), ...asList(fm.speakers), ...asList(fm.channel)].join(", "),
-    deck: deckFor(file.path, tags),
+    deck: deckFor(fm, tags),
     slug: tagSlug(file.basename),
     fm,
     fileClasses: fileClassesOf(fm), // `[[article]]` and `article` name the same class
@@ -47,7 +47,7 @@ export function sourceInfo(ctx: Ctx, file: TFile): SourceInfo {
 }
 
 export function depthOf(ctx: Ctx, s: SourceInfo): Depth {
-  return ctx.data.depth[s.file.path] ?? defaultDepth(s.file.path, s.fm);
+  return ctx.data.depth[s.file.path] ?? defaultDepth(s.fm);
 }
 
 /** 4.4a: write the exact fields the plugin can compute; ask the agent for the rest and show them for confirmation. */
@@ -59,7 +59,7 @@ export async function fillSourceProperties(ctx: Ctx, file: TFile, content: strin
   const classDir = classFolder(ctx);
   const binding = bindingFor(s.fm, (name) => !!ctx.app.vault.getAbstractFileByPath(`${classDir}${name}.md`));
   const fmBound = binding ? { ...s.fm, fileClass: binding } : s.fm;
-  const fill = { ...(binding ? { fileClass: binding } : {}), ...sourceExactFill({ path: file.path, basename: file.basename, h1, fm: fmBound, today: todayIso(), firstUrl, hasLabel }) };
+  const fill = { ...(binding ? { fileClass: binding } : {}), ...sourceExactFill({ basename: file.basename, h1, fm: fmBound, today: todayIso(), firstUrl, hasLabel }) };
   const api = fileclassApi(ctx);
   if (Object.keys(fill).length) {
     await ctx.app.fileManager.processFrontMatter(file, (fm) => Object.assign(fm, fill));
