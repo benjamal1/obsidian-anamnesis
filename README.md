@@ -10,7 +10,7 @@ This is a project done for my EDUC1485 (AI & Education: Critical and Applied Per
 
 **Anamnesis** refers to Plato's idea, in the *Meno*, that learning is recollection. 
 
-The plugin aims to implement this idea in a modern sense through Anki: you learn something when you pull it back out of memory, not when you read it or file it. Each time you recall a fact, you remember it better next time. Plato's recollection meant recovering knowledge the soul already had. Here, you recover what you chose to keep while you read.
+The plugin aims to implement this idea in a modern sense through Anki: you learn something when you pull it back out of memory, not when you read it or file it. Each time you recall a fact, you remember it better next time. Plato's recollection meant recovering knowledge the soul already had. Here, you recover what you decided was meaningful to remember while you read.
 
 So the plugin protects two moments. While you read/take notes/review notes, you decide what matters, and you mark it and question it. Later, in Anki, you recall it. Everything in between is setup work: naming links, writing atomic notes, formatting cards. That work does not help you learn, and it is the step where I usually stop.
 
