@@ -1,7 +1,7 @@
 ---
 branch: feat/annotation-plugin
 status: draft, waiting on Benjamin's answers to Open Questions
-prototype: .agents/state/specs/2026-12-02-live-coreader-prototype.md (video: dev/prototypes/live-coreader/walkthrough.mp4)
+prototype: .agents/state/specs/2026-12-02-live-coreader-prototype.md (video: docs/presentation/assets/walkthrough.mp4)
 ---
 # Spec: Live co-reader for Obsidian
 
