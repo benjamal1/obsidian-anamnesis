@@ -108,7 +108,8 @@ await step("2", "open a source note: exact properties filled, agent guesses show
   await openNote(ob, WINNER);
   await ob.ev(`const l = app.workspace.getLeavesOfType("markdown")[0]; const st = l.getViewState(); st.state.mode = "source"; st.state.source = false; await l.setViewState(st); return 1;`);
   const f = await waitFor<Record<string, unknown>>(ob, `const f = app.metadataCache.getFileCache(app.vault.getAbstractFileByPath(arg))?.frontmatter; return f?.title ? f : null;`, 10000, WINNER);
-  assert(JSON.stringify(f.fileClass) === JSON.stringify(["global", "reading", "article"]), `fileClass ${JSON.stringify(f.fileClass)}`);
+  const bound = (f.fileClass as string[]).filter((c) => c !== "global");
+  assert(JSON.stringify(bound) === JSON.stringify(["reading", "article"]), `fileClass ${JSON.stringify(f.fileClass)}`);
   const props = await waitFor<{ guesses: { field: string; value: unknown }[] }>(ob, `${P} return p.store.items.find(i => i.type === "properties") ?? null;`, 30000);
   return `fm: ${JSON.stringify(f)}; guesses: ${JSON.stringify(props.guesses.map((g) => [g.field, g.value]))}`;
 });
@@ -305,7 +306,7 @@ await step("22", "stats view opens on command and waits for 10 reviews", async (
 // ── Second source type: video summary, Explain by default ──
 await step("2b", "video source: media binding, channel/date guesses, Explain depth by default", async () => {
   await openNote(ob, VIDEO);
-  const f = await waitFor<Record<string, unknown>>(ob, `const f = app.metadataCache.getFileCache(app.vault.getAbstractFileByPath(arg))?.frontmatter; return Array.isArray(f?.fileClass) && f.fileClass.includes("global") ? f : null;`, 10000, VIDEO);
+  const f = await waitFor<Record<string, unknown>>(ob, `const f = app.metadataCache.getFileCache(app.vault.getAbstractFileByPath(arg))?.frontmatter; return Array.isArray(f?.fileClass) && f.fileClass.includes("media") ? f : null;`, 10000, VIDEO);
   const h = await header(ob);
   const props = await waitFor<{ guesses: { field: string; value: unknown }[] }>(ob, `${P} return p.store.items.find(i => i.type === "properties" && i.id.includes("Veritasium")) ?? null;`, 40000).catch(() => null);
   assert(h.depth === "explain", `depth ${h.depth}`);

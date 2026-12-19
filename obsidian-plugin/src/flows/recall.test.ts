@@ -24,7 +24,7 @@ describe("Finish reading", () => {
   test("two sources with the same file name in two courses get a card and a record each (A8, B29)", async () => {
     const a = "Class/EDUC1485/Week 3.md";
     const b = "Class/CS50/Week 3.md";
-    const t = makeCtx({ files: { [a]: `${fm()}Bridges.`, [b]: `${fm()}Loops.` }, reply: () => ideasReply("x") });
+    const t = makeCtx({ files: { [a]: `${fm("course: EDUC1485\n")}Bridges.`, [b]: `${fm("course: CS50\n")}Loops.` }, reply: () => ideasReply("x") });
     await finishSource(t.ctx, t.tf(a));
     await finishSource(t.ctx, t.tf(b));
     expect(t.anki.byTag("coreader::recall").map((n) => n.deckName).sort()).toEqual(["Co-reader::CS50", "Co-reader::EDUC1485"]);

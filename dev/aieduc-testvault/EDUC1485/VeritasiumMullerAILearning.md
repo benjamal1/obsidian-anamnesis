@@ -73,7 +73,7 @@ fileClass:
 > [!important] Core claim
 > ==People have predicted that each new medium would revolutionize education for at least 100 years, and none did.== Muller treats AI hype as the latest case of this pattern.
 
-### 3. System 1 and System 2
+### 3. System 1 and System 2 %% What is chunking? %%
 #### 3.1 Bat and ball
 - Street clip: a bat and ball cost \$1.10 together, and the bat costs \$1 more than the ball. Several people say "10 cents" at once; the answer is 5 cents. (Captions render \$1.10 as "\$110"; corrected, inferred.)
 - Muller: they "are not stupid." The number "came to their head... it sounded right, so they blurted it out."
