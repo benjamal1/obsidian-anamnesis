@@ -7,8 +7,8 @@ note-author:
 type: note
 subtype: seminar
 source:
-  - '[[072226-sibmiseminar-andrewbeam.m4a]]'
-  - '[[072226-sibmiseminar-andrewbeam.json]]'
+  - "[[072226-sibmiseminar-andrewbeam.m4a]]"
+  - "[[072226-sibmiseminar-andrewbeam.json]]"
 status:
   - needs-review
 tags:
@@ -16,7 +16,12 @@ tags:
 fileClass:
   - global
   - note
+  - seminar
   - autonotes
+speakers: []
+context: ""
+autonotes-state: []
+action-required: []
 ---
 
 # Andrew Beam: Lila and the bitter lesson applied to science (AI science factories for scientific superintelligence)

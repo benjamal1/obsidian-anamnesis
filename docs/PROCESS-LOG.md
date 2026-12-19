@@ -422,9 +422,120 @@ flowchart LR
 - Feedback: "doesn't matter"
 - Feedback: "Wait for my go ahead i want to map out my work first"
 
+#### 17:25 [co-reader-spec] Review the Fileclass flow together
+
+- Me: I asked to work through the Fileclass flow now.
+- AI: put a revised flow beside the earlier draft on the EDUC Proj board. It separated the agent's judgment from class precedence and validation. It asked me to check how extra classes fit in the order and when to rebind an existing note. No plugin logic changed.
+- Feedback: "lets do this now"
+
+#### 17:25 [co-reader-spec] Map the work before wiring it up
+
+- Me: My plan is to map the workflows first, then connect the UI and backend to the behavior we want. I asked if that would give agents more room to work.
+- AI: suggested walking through a new reading and an existing note with properties I set myself. Once the map says what to preserve and when to ask, build agents can choose how to wire it up and verify it in the test vault.
+- Prompt: "overally i think my plan is to building all the maps, then we can connect ui and back end to the desired behavior. and the agents can more freely work? what do you think?"
+
+### 2026-12-19
+
+#### 13:55 [plugin] [co-reader-spec] Match the template video, and plugin or app?
+
+- Me: asked how to make the plugin look like the Dec 2 walkthrough video, and whether it should stay a plugin or become its own app.
+- AI: compared stills from `dev/prototypes/live-coreader/walkthrough.mp4` with the Dec 15 demo stills. Most of the gap is styling the panel already allows: one orange color for agent things, a header with a status pill, styled action cards and a dark theme in the test vault. The one large piece is the agent cursor in the editor, which the plugin has never had. The only thing in the video a plugin cannot do is the Dock icon and badge. It recommended staying a plugin, because the reading, the links and the editor all live in Obsidian, and a separate app would have to rebuild them.
+- Prompt: "I want to make the plugin look like the template video. how can we do that? and do you still think it should be a plugin or a separate app?"
+
+#### 14:09 [co-reader-spec] Redraw the Fileclass maps outside CoInk
+
+- Me: edited the setup flow on CoInk. The agent picks the type first. That Fileclass supplies the subtype choices. The agent picks a subtype by its definition.
+- AI: installed Diagram Design and used it to draw the setup flow and the class stack on [one HTML page](diagrams/fileclass-maps.html). It kept the board unchanged and left the legacy migration and shared binding questions open. No plugin code changed.
+- Prompt: "/tan i just made some edits in coink to the map for setting fileclasses. I want you to make that cleaner based on what i have and then I want to create a submap for the actual fileclasses. can you install this skill and use it instead of coink?: https://github.com/cathrynlavery/diagram-design."
+
+#### 14:20 [co-reader-spec] Open the Fileclass maps for markup
+
+- Me: asked to open the maps so I could annotate them and we could make edits together.
+- AI: put the existing HTML maps on the EDUC Proj board as a review card with ink, pins, and text edits enabled. It left the maps and plugin source unchanged.
+- Prompt: "open it using so i can annotate and we can make edits"
+
+#### 14:23 [co-reader-spec] Switch to the standalone review page
+
+- Me: corrected the AI. I wanted the old `show-me` workspace because CoInk file review was not ready.
+- AI: removed its CoInk review card and opened a separate copy of the maps with comments and drawing. The checked-in maps stayed unchanged.
+- Prompt: "close that shit i said use the old show-me skill. this part of coink is not debugged"
+
+#### 14:24 [co-reader-spec] Open the submap from its parent node
+
+- Me: clarified that links between sections did not make this one diagram. I wanted to click a node and open the diagram inside it.
+- AI: made the binding node open the Fileclass stack and added a way back to that node. It updated the standalone review copy without replacing the ink or comment files.
+- Prompt: "these diagrams also arent linked. linked as in you click the part of the diagram and it opens or zooms in to the sub daigram so that overall it is all in one diagram. this is currently a report of 2 diagrams"
+
+#### 14:26 [co-reader-spec] Fileclass paths and corrections
+
+- Me: "there are no issues that need to be flagged inline. filesclasses already enforces data structure and if the agent infers wrong the user corrects it"
+- Me: "I need a full user flow diagram here of the file classes"
+- AI: removed inline flags from the setup map. It replaced the linked class stack with a workflow for all five types, from subtype choices to binding and correction in Properties. No plugin code changed.
+
+#### 14:40 [co-reader-spec] Rebuild the Fileclass map as the main spec
+
+- Me: said the map was "quite literally terrible to read". I pointed to the type → subtype tree I had started on CoInk and wrote "Rest are irrelevant for now" beside log and action.
+- Prompt: "I WANT THE FULL USER FLOW. . dont have intersecting lines. you need to show all the fucking options so that I can audit it properly. this will be the main spec"
+- AI: rebuilt `fileclass-maps.html` with the diagram-design skill. The page has three parts. A setup flow shows every branch, including log or action notes and rebinding after you change the type or subtype in Properties. A tree lists every subtype of note, transcript, and reading, with the class it binds and its required fields. A table lists every field by class. Shared subtypes repeat under each type, so no lines cross. It used the larger type sizes and broke the skill's 9-node limit, because I asked for every option. It also surfaced three schema findings: youtube and podcast have no class of their own, `class` makes subtype free text, and the `meeting` summary names fields that don't exist.
+
+#### 14:52 [co-reader-spec] New, empty notes only
+
+- Me: "this diagram should assume only new, epmty notes. there is no need to plan for extra complexity of  a legacy type."
+- AI: removed the legacy and existing-note branches from the spec. It also removed the log or action exit and the extras. The flow is now one straight path from creating the note to the correction loop. The agent infers the type from the title, since a new note has nothing else. That choice is open question 1.
+
+#### 14:57 [co-reader-spec] Fill properties, one field one meaning
+
+- Me: left six comments on the spec. The agent infers the type "from the title + content. if a note is empty the agent can still infer". "fill properties command must be run". The correction loop "is irrevlant for now. if the user changes anything that is on them". youtube and podcast bind media: "Yes obviously".
+- Me: "STOP LOOKING AT THE SCHEMA SUMMARY. Matter of fact delete it. it is not updated. look only at the file classes themeselves. then fix this diagram"
+- Me: "we need to sort this out so that two classes never define the same field in a conflicting manner. that is bad database management right?"
+- AI: deleted the schema summary from the 21 test-vault Fileclass files. It rebuilt the flow as one path, starting when I run a new Fill properties command and ending when the agent stops after filling. It bound youtube and podcast to media, as the plugin already does. It replaced the field table with the four conflicting fields (type, subtype, source, status) and a fix for each. Two decisions stay with me: drop source from note, and rename status per type.
+
+#### 15:10 [co-reader-spec] Two parts: user flow and data model
+
+- Me: "1 no, the majority of notes have a source. 2 I dont think this is neccesary bc having differernt options already accomplishes this. this conflict is if 2 classes that can appear together in a note have the same properties. 3 maybe? what is the best way to model this data? The 2 main things we have to get sorted out are user flow and data modeling."
+- Me: corrected the AI's idea of a conflict. Only classes that can stack in one note can conflict, so `status` on each type is fine.
+- AI: split the spec into Part 1 (user flow) and Part 2 (data model). It proposed three rules. The Fileclass files are the only source of truth. No two classes that stack in one note define the same field. A field lives at the highest layer that needs it. It drew the model as a layer stack (global, type class, subtype class) that shows who owns each field. Under the corrected rule, three fields conflict: `type`, `subtype`, and `source`. It kept `source` on note. It changed no Fileclass fields and is waiting for my go-ahead.
+
+#### 15:25 [co-reader-spec] Check the spec against the Fileclass docs
+
+- Me: "I want you to refer to fileclass documentation https://mdelobelle.github.io/fileclass/ for all these sugggestions. add that to the AGENTS.md. Also add guidance for when to use diagram design. and if you have other edits you think are needed let me know too."
+- AI: read the Schema layer, Modeling, Fields, CLI & API, and Settings pages. The docs corrected one claim. When two bound classes declare one key, the last class wins with its own options. So the subtype pins do narrow the dropdown. The AI had said they did nothing. The docs also added suggestions: bind without `global`, since the test vault already sets it as the Global fileClass; write values through the Fileclass API; stop keeping field lists in plugin code, which had already drifted. It added a Fileclass section and a diagrams section to `AGENTS.md`. It recorded five settled terms in `GLOSSARY.md`: Fill properties, Class stack, Type class, Subtype class, Field conflict.
+
+#### 15:32 [co-reader-spec] Apply the Fileclass fixes to the test vault
+
+- Me: answered the open questions. "1 yes 2 no 3 yes 4 not yet"
+- AI: removed `type` from the note, transcript, and reading classes, and `subtype` from the 9 subtype classes. It turned reading's `source` into a list. I said no to losing the requirement on paper, book, and atomic, so those classes keep `source`, but only to require it. That is the one exception to the field conflict rule. The subtype class always binds last, so the required version wins. Fill properties and new atomic notes no longer write `global` into the class list. `entry.js` in the real vault is unchanged.
+- Correction: a recall test still set the course with a folder. The AI's Dec 15 change to the course rule broke it, and the AI had said no test depended on folders. The test now sets `course`.
+
+#### 15:42 [co-reader-spec] A subtype class means the same under every type
+
+- Me (Plannotator, 3 notes): remove the log and action box. Move authors up to the reading class, with webpage having it but not required. Then the main point: "class has the same new properties whether it's a it's a note, a transcript, or a reading. So I think that should be a separate file class and maybe we shouldn't do type and subtype ... maybe this diagram just doesn't show it well ... But I don't know the proper way to model the state, and that's why I've been struggling with my organization"
+- AI: the Fileclass docs confirm that one note can carry several classes. The data already works that way: `class` is one file and adds course and term to any type. The tree hid that by drawing `class` once under each type. The AI replaced the tree with a table that lists each subtype class once, with the types it joins. That also dropped the log and action box. It added rule 4 to the data model: the type class says what the note is to you, and the subtype class says what the material is. It kept the `type` and `subtype` properties.
+- Conflict: moving authors to reading would strip it from notes about a paper or book. That cuts against my note that a subtype class applies the same everywhere. The AI sent the choice to my Inbox and recommended a shared parent class that paper, book, article, and webpage extend.
+
+#### 15:50 [co-reader-spec] Propose a new model, not just a new picture
+
+- Me: "' but it would mean migrating your real vault.' that is not an issue. I want the best organization possible. that is why i have a test vault. you didn't suggest what to do differently"
+- AI: had kept `type` and `subtype` to avoid migrating the real vault, and had only redrawn the diagram. Now it proposed a new model based on the Fileclass modeling guide ("a row is a note"). `subtype` holds two different things today: what the material is and what kind of writing the note is. The AI proposed three properties instead: `type` (source or note), `form` (on source notes), and `genre` (on your notes). It also proposed links instead of copied fields, with `source` pointing at the source note and `course` pointing at a course note. No files changed yet.
+
+#### 15:58 [co-reader-spec] The object is a Base, not a note
+
+- Me: rejected the words form and genre and asked to keep `source` on every note. "stop giving me suggestions based on individual properties. the sugestion should be based on how we organize fileclasses." Also: "if i have a class note but no transcript i should not need a note that connects the two ... we have the class and we can easily make a base, which would be this quote unquote note. For that source."
+- AI: dropped the source-note hub. It reorganized the proposal around two families of fileclasses. Exactly one class says what the note is. Zero or more classes say what it belongs to. A Base view grouped by a shared value is the object, so no hub note is needed. The Fileclass docs back this: a note can carry several classes, and Bases can group by a property. No files changed yet.
+
+#### 16:10 [co-reader-spec] Map the two class families
+
+- Me: "give me a map for this so i can see the new flow and if i agree"
+- AI: built `docs/diagrams/fileclass-model-proposal.html` with the diagram-design skill. It shows the Fill properties flow with every branch, a map of the classes in two families with the parents `work` and `talk`, and a table of five notes seen from two Bases. It opened the page in the show-me workspace for markup. The main spec is unchanged until I approve.
+
 ## Open threads
 
-- Decide where the agent uses judgment and preserve Fileclass order after the user flow is final. SDK work waits for my go-ahead.
+- Approve the two class families, name them, and decide whether the fileClass list replaces `type` and `subtype`. Then redraw the main spec and write the migration.
+- Where synthesis, working, and the other note kinds go: a choice inside `note`, or classes that extend `note`.
+- Where `authors` lives (Inbox question). The proposal puts it on a shared parent class.
+- When test-vault Fileclass changes go back to the real vault. Removing "Refresh schema" from `entry.js` waits until then.
+- Which parts of the template video's look to build, and whether the panel goes back to the video's rule toggles or keeps the Dec 15 layout.
+- Walk through the Fileclass map together. Agree on what the agent can decide and what to preserve before scripting the order. SDK work waits for my go-ahead.
 - Document how to change the vault layout and Fileclass setting later.
 - Report (800 to 1,200 words plus the AI Methods Note), artifact and final reflection, all due Dec 15.
 - `[YOU]` gaps in `docs/report/design-spec-draft.md`.

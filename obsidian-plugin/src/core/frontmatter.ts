@@ -13,32 +13,29 @@ export function fileClassesOf(fm: Fm): string[] {
   return toList(fm.fileClass).map((c) => String(c).replace(/^\[\[|\]\]$/g, "").trim());
 }
 
-/** Course from a `.../Class/<X>/...` or `.../Courses/<X>/...` folder: `educ1485` and deck part `EDUC1485`. */
-export function courseOf(path: string): { course: string; deckSub: string } | null {
-  const parts = path.split("/");
-  const i = parts.findIndex((p, j) => /^(class|courses)$/i.test(p) && j < parts.length - 2);
-  if (i < 0) return null;
-  const deckSub = parts[i + 1];
-  return { course: deckSub.toLowerCase().replace(/\s+/g, ""), deckSub };
+/** Course from the note's `course` property (first value, wiki link brackets dropped). Folders never count. */
+export function courseOf(fm: Fm): string | null {
+  const first = toList(fm.course)[0];
+  const course = first == null ? "" : String(first).replace(/^\[\[|\]\]$/g, "").trim();
+  return course || null;
 }
 
 /** Anki deck for a source: course, else first topic tag, else General. */
-export function deckFor(path: string, tags: string[]): string {
-  const course = courseOf(path);
-  if (course) return `Co-reader::${course.deckSub}`;
+export function deckFor(fm: Fm, tags: string[]): string {
+  const course = courseOf(fm);
+  if (course) return `Co-reader::${course}`;
   const topic = tags.map((t) => t.replace(/^#/, "")).find((t) => t && !t.startsWith("coreader"));
   return `Co-reader::${topic ? kebabTitle(topic.split("/").pop()!) : "General"}`;
 }
 
 /** Guess first for course readings, Explain for everything else. */
-export function defaultDepth(path: string, fm: Fm): Depth {
+export function defaultDepth(fm: Fm): Depth {
   const isReading = fm.type === "reading" || fileClassesOf(fm).includes("reading");
-  return isReading && courseOf(path) ? "guess" : "explain";
+  return isReading && courseOf(fm) ? "guess" : "explain";
 }
 
 /** Fields of a source note the plugin can compute. Returns only the fields to add or change. */
 export function sourceExactFill(input: {
-  path: string;
   basename: string;
   h1: string | null;
   fm: Fm;
@@ -47,17 +44,11 @@ export function sourceExactFill(input: {
   hasLabel: boolean;
 }): Fm {
   const { fm } = input;
-  const classes = fileClassesOf(fm);
   const out: Fm = {};
   if (isEmpty(fm.title)) out.title = kebabTitle(input.h1 ?? input.basename.replace(/^\d{6}-/, ""));
   if (isEmpty(fm.date)) out.date = input.today;
   if (isEmpty(fm["note-author"])) out["note-author"] = ["me"];
-  // Fileclass merge: the last class defining `source` wins; only `reading` makes it a single value.
-  const sourceClass = classes.filter((c) => ["note", "reading", "paper", "book"].includes(c)).pop();
-  if (isEmpty(fm.source) && input.firstUrl)
-    out.source = sourceClass === "reading" ? input.firstUrl : [input.firstUrl];
-  const course = courseOf(input.path);
-  if (classes.includes("class") && isEmpty(fm.course) && course) out.course = course.course;
+  if (isEmpty(fm.source) && input.firstUrl) out.source = [input.firstUrl];
   const status = toList(fm["anki-status"]);
   if (input.hasLabel && !status.includes("annotations-inprogress") && !status.includes("annotations-done"))
     out["anki-status"] = [...status, "annotations-inprogress"];
@@ -75,7 +66,7 @@ export function atomicFrontmatter(input: {
 }): Fm {
   const anchor = input.heading ? `#${input.heading}` : "";
   return {
-    fileClass: ["global", "note", "atomic", "Anki"],
+    fileClass: ["note", "atomic", "Anki"],
     title: kebabTitle(input.h1),
     date: input.today,
     type: "note",
@@ -110,7 +101,8 @@ export function guessFieldsFor(fileClasses: string[], fm: Fm): string[] {
 const SUBTYPE_CLASS: Record<string, string> = { youtube: "media", podcast: "media", tiktok: "media" };
 
 /**
- * The vault binding `[global, <type>, <subtype class>]`, keeping extra classes already listed.
+ * The vault binding `[<type>, <subtype class>]`, keeping extra classes already listed.
+ * `global` stays out of the list: Fileclass applies it to every note as the Global fileClass.
  * Returns null when the note already lists them all, or has no type.
  */
 export function bindingFor(fm: Fm, classExists: (name: string) => boolean): string[] | null {
@@ -118,8 +110,8 @@ export function bindingFor(fm: Fm, classExists: (name: string) => boolean): stri
   if (!type) return null;
   const sub = typeof fm.subtype === "string" ? fm.subtype : "";
   const subClass = SUBTYPE_CLASS[sub] ?? sub;
-  const want = ["global", type, ...(subClass && classExists(subClass) ? [subClass] : [])];
+  const want = [type, ...(subClass && classExists(subClass) ? [subClass] : [])];
   const have = fileClassesOf(fm);
   if (want.every((c) => have.includes(c))) return null;
-  return [...want, ...have.filter((c) => !want.includes(c))];
+  return [...want, ...have.filter((c) => !want.includes(c) && c !== "global")];
 }
