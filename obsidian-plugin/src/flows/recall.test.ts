@@ -1,6 +1,9 @@
 import { describe, expect, test } from "bun:test";
 import { FakeAnki, makeCtx, pressUndo, settle } from "./testkit";
 import type { Idea } from "../types";
+import type { TFile } from "obsidian";
+import type { PanelStore } from "../ui/store";
+import type { Ctx } from "./ctx";
 // Loaded after the test kit's obsidian stub.
 const { checkStats, finishSource, recallId } = await import("./recall");
 const { findConnections } = await import("./connections");
@@ -11,6 +14,14 @@ const idea = (term: string): Idea => ({ term, idea: `Claim about ${term}`, kind:
 const ideasReply = (...terms: string[]) => ({ ideas: terms.map(idea) });
 const SRC = "Class/EDUC1485/Reading.md";
 const fm = (extra = "") => `---\ntype: "reading"\n${extra}---\n`;
+
+/** Press Finish reading and push the wrap-up list as shown: every card is kept by default (spec 1f). */
+async function finishAndKeepAll(t: { ctx: Ctx; store: PanelStore; tf: (path: string) => TFile }, path: string) {
+  await finishSource(t.ctx, t.tf(path));
+  const review = t.store.items.find((i) => i.type === "wrapup-cards");
+  if (review?.type === "wrapup-cards") review.onPush(review.cards);
+  await settle();
+}
 
 /** The reader grades the recall card in Anki. */
 function grade(anki: FakeAnki, path: string, ease: number, at: number) {
@@ -25,8 +36,8 @@ describe("Finish reading", () => {
     const a = "Class/EDUC1485/Week 3.md";
     const b = "Class/CS50/Week 3.md";
     const t = makeCtx({ files: { [a]: `${fm("course: EDUC1485\n")}Bridges.`, [b]: `${fm("course: CS50\n")}Loops.` }, reply: () => ideasReply("x") });
-    await finishSource(t.ctx, t.tf(a));
-    await finishSource(t.ctx, t.tf(b));
+    await finishAndKeepAll(t, a);
+    await finishAndKeepAll(t, b);
     expect(t.anki.byTag("anamnesis::recall").map((n) => n.deckName).sort()).toEqual(["Anamnesis::CS50::Revisit", "Anamnesis::EDUC1485::Revisit"]);
     expect(Object.keys(t.ctx.data.recall).sort()).toEqual([b, a]);
   });
@@ -84,8 +95,9 @@ describe("Finish reading", () => {
     await finishSource(t.ctx, t.tf(src));
     const review = t.store.items.find((i) => i.type === "wrapup-cards");
     if (!review || review.type !== "wrapup-cards") throw new Error("expected wrapup-cards item");
-    // Empty note skipped; 2 Aperture cards (after rewrite) + 1 Thoughts Revisit card = 3 cards
-    expect(review.cards).toHaveLength(3);
+    // Empty note skipped; 2 Aperture cards (after rewrite) + 1 Thoughts Revisit card + the reading's Revisit card = 4 cards
+    expect(review.cards).toHaveLength(4);
+    expect(review.cards[review.cards.length - 1]?.deck).toBe("Anamnesis::ImageProcessingCV::Revisit");
     // Keep 2 (skip aperture.weak) and push
     review.onPush(review.cards.filter((c) => c.id !== "aperture.weak"));
     await settle();
@@ -101,14 +113,14 @@ describe("Finish reading", () => {
 
   test("pressing Finish again keeps the card's ideas and the handled weak recall (A8, B30)", async () => {
     const t = makeCtx({ files: { [SRC]: `${fm()}Text about low bridges.` }, reply: () => ideasReply("low bridges") });
-    await finishSource(t.ctx, t.tf(SRC));
+    await finishAndKeepAll(t, SRC);
     grade(t.anki, SRC, 2, 1000);
     await checkStats(t.ctx, true);
     const offer = t.store.items.find((i) => i.type === "misses");
     if (offer?.type !== "misses") throw new Error("no misses offer");
     offer.onSkip(offer.ideas[0]);
     const calls = t.agentCalls.length;
-    await finishSource(t.ctx, t.tf(SRC));
+    await finishAndKeepAll(t, SRC);
     await checkStats(t.ctx, true);
     expect(t.agentCalls.length).toBe(calls);
     expect(t.ctx.data.recall[SRC].ideas.map((i) => i.term)).toEqual(["low bridges"]);
@@ -119,7 +131,7 @@ describe("Finish reading", () => {
     const anki = new FakeAnki();
     anki.closed = true;
     const t = makeCtx({ files: { [SRC]: `${fm()}Text.` }, reply: () => ideasReply("A"), anki });
-    await finishSource(t.ctx, t.tf(SRC));
+    await finishAndKeepAll(t, SRC);
     expect(t.ctx.data.pendingRecall.length).toBe(1);
     anki.closed = false;
     await checkStats(t.ctx, true);
@@ -130,7 +142,7 @@ describe("Finish reading", () => {
 
   test("Finish sets status read; Undo restores the source's properties (B31)", async () => {
     const t = makeCtx({ files: { [SRC]: `${fm('status: "reading"\nanki-status: ["annotations-inprogress"]\n')}Text.` }, reply: () => ideasReply("A") });
-    await finishSource(t.ctx, t.tf(SRC));
+    await finishAndKeepAll(t, SRC);
     expect(t.files.get(SRC)).toContain('status: "read"');
     expect(t.files.get(SRC)).toContain('anki-status: ["annotations-done"]');
     await pressUndo();
@@ -142,7 +154,7 @@ describe("Finish reading", () => {
   test("finishing one source does not mark the source now in the panel as finished (B32)", async () => {
     const t = makeCtx({ files: { [SRC]: `${fm()}Text.`, "Class/EDUC1485/Second.md": `${fm()}More.` }, reply: () => ideasReply("A") });
     t.store.setHeader({ sourcePath: "Class/EDUC1485/Second.md", finished: false });
-    await finishSource(t.ctx, t.tf(SRC));
+    await finishAndKeepAll(t, SRC);
     expect(t.store.header.finished).toBe(false);
   });
 });
@@ -150,7 +162,7 @@ describe("Finish reading", () => {
 describe("after a weak recall", () => {
   async function weakRecall(source: string, terms: string[]) {
     const t = makeCtx({ files: { [SRC]: `${fm()}${source}` }, reply: (k) => (k === "ideas" ? ideasReply(...terms) : new Error("no draft")) });
-    await finishSource(t.ctx, t.tf(SRC));
+    await finishAndKeepAll(t, SRC);
     grade(t.anki, SRC, 1, 1000);
     await checkStats(t.ctx, true);
     return t;
