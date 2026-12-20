@@ -1,12 +1,9 @@
 ---
 fileClass:
-  - "note"
-  - "atomic"
-  - "Anki"
+  - atomic
+  - Anki
 title: "lenses-focus-only-one-scene-plane"
 date: "2026-12-19"
-type: "note"
-subtype: "atomic"
 kind: "claim"
 source:
   - "[[FPCV03-ImageFormationLenses#Image Formation Using Lenses]]"

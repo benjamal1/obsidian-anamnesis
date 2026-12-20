@@ -1,20 +1,17 @@
 ---
+fileClass:
+  - reading
+  - article
+  - Anki
 title: health-is-membership-berry
 date: 2026-12-15
 note-author:
   - me
-type: reading
 source:
   - https://www.villanova.edu/dam/villanova/mission/faith/Readings/fall-2020/Health%20is%20Membership%20by%20Wendell%20Berry.pdf
 status: read
-subtype: article
 authors:
   - wendell-berry
-fileClass:
-  - global
-  - reading
-  - article
-  - Anki
 anki-status:
   - needs-anki
   - annotations-inprogress

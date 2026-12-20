@@ -72,18 +72,26 @@ describe("gateCards: blocked cards", () => {
     expect(blocked.map((b) => b.reason)).toEqual(["Same text as another card.", "Same id as another card."]);
   });
 
-  test("cards past the kind's maximum are blocked, counting only good cards", () => {
+  test("unlimited cards pass when maxCards is omitted; explicit maxCards caps when set", () => {
     const bad = card("No deletion here.", "", "n.bad");
-    const good = [1, 2, 3, 4].map((i) => card(`Term ${i} is {{c1::thing${i}}}.`, "", `n.c${i}`));
-    const { ok, blocked } = gateCards([bad, ...good], { ...opts, maxCards: 2 });
-    expect(ok.map((c) => c.id)).toEqual(["n.c1", "n.c2"]);
-    expect(blocked.map((b) => b.card.id)).toEqual(["n.bad", "n.c3", "n.c4"]);
-    expect(blocked[1].reason).toBe("More cards than a definition allows (max 2).");
+    const good = [1, 2, 3, 4, 5].map((i) => card(`Term ${i} is {{c1::thing${i}}}.`, "", `n.c${i}`));
+    const unlimited = gateCards([bad, ...good], { sourceSlug: "winner", kind: "definition" });
+    expect(unlimited.ok).toHaveLength(5);
+    expect(unlimited.blocked.map((b) => b.card.id)).toEqual(["n.bad"]);
+
+    const capped = gateCards([bad, ...good], { ...opts, maxCards: 2 });
+    expect(capped.ok.map((c) => c.id)).toEqual(["n.c1", "n.c2"]);
+    expect(capped.blocked[1].reason).toBe("More cards than allowed (max 2).");
   });
 
-  test("a diagram allows no cards", () => {
-    const { ok, blocked } = gateCards([card("Label {{c1::A}}.")], { ...opts, kind: "diagram", maxCards: 0 });
-    expect(ok).toEqual([]);
-    expect(blocked[0].reason).toBe("More cards than a diagram allows (max 0).");
+  test("Revisit gate skips single-answer Memorize rules (Why/Must mention, length) while keeping Cloze check", () => {
+    const revisitWhy = card(
+      "Why should I watch for hidden architectural constraints when reviewing a system design? {{c1::Because physical and software architecture can quietly lock in power dynamics for decades after launch}}",
+      "",
+      "n.revisit",
+    );
+    const res = gateCards([revisitWhy], { purpose: "revisit", notePath: "Atomic/Bridges.md", sourceSlug: "winner", kind: "thoughts" });
+    expect(res.ok).toHaveLength(1);
+    expect(res.blocked).toEqual([]);
   });
 });

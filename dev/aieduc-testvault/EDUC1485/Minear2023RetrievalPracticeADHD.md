@@ -1,10 +1,12 @@
 ---
+fileClass:
+  - note
+  - paper
+  - class
 title: educ1485-retrieval-practice-encoding-strategies-and-medication-in-adhd
 date: 2026-11-28
-type: note
 note-author:
   - agent
-subtype: paper
 source:
   - "[[Minear2023RetrievalPracticeADHD.pdf]]"
   - https://pmc.ncbi.nlm.nih.gov/articles/PMC10397724/
@@ -22,10 +24,8 @@ authors:
   - Sarah C. Boland
   - Judah W. Serrano
 published-on: 2023-07-20
-fileClass:
-  - global
-  - note
-  - paper
+course: EDUC1485
+term: Fall 2026
 ---
 # EDUC1485: Retrieval Practice, Encoding Strategies, and Medication in ADHD
 

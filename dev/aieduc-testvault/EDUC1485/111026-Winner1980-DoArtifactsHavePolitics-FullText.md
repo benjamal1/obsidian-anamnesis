@@ -1,10 +1,9 @@
 ---
 fileClass:
-  - global
   - reading
   - article
-type: reading
-subtype: article
+  - class
+  - Anki
 title: do-artifacts-have-politics
 date: 2026-12-15
 note-author:
@@ -15,6 +14,8 @@ authors:
   - Langdon Winner
 anki-status:
   - annotations-done
+course: EDUC1485
+term: Fall 2026
 ---
 # Do Artifacts Have Politics?
 
@@ -46,7 +47,7 @@ In what follows I shall offer outlines and illustrations of two ways in which ar
 
 Anyone who has traveled the highways of America and has become used to the normal height of overpasses may well find something a little odd about some of the bridges over the parkways on Long Island, New York. Many of the overpasses are extraordinarily low, having as little as nine feet of clearance at the curb. Even those who happened to notice this structural peculiarity would not be inclined to attach any special meaning to it. ==In our accustomed way of looking at things like roads and bridges we see the details of form as innocuous, and seldom give them a second thought.== %% Why would low overpasses keep buses off the parkways? %%
 
-It turns out, however, that the two hundred or so low-hanging overpasses on Long Island were deliberately designed to achieve a particular social effect. [[RobertMoses|Robert Moses]]%%person%%, the master builder of roads, parks, bridges, and other public works from the 1920s to the 1970s in New York, had these overpasses built to specifications that would discourage the presence of buses on his parkways. ==According to evidence provided by Robert A. Caro in his biography of Moses, the reasons reflect Moses’s social-class bias and racial prejudice. Automobile-owning whites of “upper” and “comfortable middle” classes, as he called them, would be free to use the parkways for recreation and commuting. Poor people and blacks, who normally used public transit, were kept off the roads because the twelve-foot tall buses could not get through the overpasses==. One consequence was to limit access of racial minorities and low-income groups to Jones Beach, Moses’s widely acclaimed public park. Moses made doubly sure of this result by vetoing a proposed extension of the Long Island Railroad to Jones Beach.
+It turns out, however, that the two hundred or so [[low-hanging overpasses]]^{thoughts} on Long Island were deliberately designed to achieve a particular social effect. [[RobertMoses|Robert Moses]]%%person%%, the master builder of roads, parks, bridges, and other public works from the 1920s to the 1970s in New York, had these overpasses built to specifications that would discourage the presence of buses on his parkways. ==According to evidence provided by Robert A. Caro in his biography of Moses, the reasons reflect Moses’s social-class bias and racial prejudice. Automobile-owning whites of “upper” and “comfortable middle” classes, as he called them, would be free to use the parkways for recreation and commuting. Poor people and blacks, who normally used public transit, were kept off the roads because the twelve-foot tall buses could not get through the overpasses==. One consequence was to limit access of racial minorities and low-income groups to Jones Beach, Moses’s widely acclaimed public park. Moses made doubly sure of this result by vetoing a proposed extension of the Long Island Railroad to Jones Beach.
 
 As a story in recent American political history, Robert Moses’s life is fascinating. His dealings with mayors, governors, and presidents, and his careful manipulation of legislatures, banks, labor unions, the press, and public opinion are all matters that political scientists could study for years. But the most important and enduring results of his work are his technologies, the vast engineering projects that give New York much of its present form. For generations after Moses has gone and the alliances he forged have fallen apart, his public works, especially the highways and bridges he built to favor the use of the automobile over the development of mass transit, will continue to shape that city. ==Many of his monumental structures of concrete and steel embody a systematic social inequality, a way of engineering relationships among people that, after a time, becomes just another part of the landscape.== As planner Lee Koppleman told Caro about the low bridges on Wantagh Parkway, is The old son-of-a-gun had made sure that buses would never be able to use his goddamned parkways.”
 

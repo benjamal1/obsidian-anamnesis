@@ -25,7 +25,7 @@ A wikilink in a **Source note** whose target note does not exist yet; it marks a
 _Avoid_: hyperlink, unresolved link, stub
 
 **Kind label**:
-The kind of idea an **Empty link**'s note will hold, such as definition or claim. The reader picks it for the link. Every link to an **Atomic note** shows its kind as a small label; a link the reader has not picked a kind for shows none.
+The kind of idea an **Empty link**'s note will hold, such as definition, claim, question, or thoughts. The reader picks it for the link. Every link to an **Atomic note** shows its kind as a small superscript; a link the reader has deferred shows none.
 _Avoid_: tag, category, type
 
 **Question highlight**:
@@ -89,7 +89,7 @@ One behavior the agent carries out in response to one kind of reader action in a
 _Avoid_: trigger, automation, feature
 
 **Subagent**:
-One of the agent's roles, each with its own instructions: the **Tutor** explains passages and formulas, the **Librarian** classifies, titles and fills properties, the **Card writer** writes Anki cards, and the **Connection finder** links a passage to the vault.
+One of the agent's roles, each with its own instructions: the **Tutor** explains passages, formulas, and diagrams, the **Librarian** classifies, titles, and fills properties, and the **Card writer** writes Anki cards and reading recall lists. (**Connection finder** is deferred for now.)
 _Avoid_: skill, anamnesis-* skill
 
 **Memorize card**:

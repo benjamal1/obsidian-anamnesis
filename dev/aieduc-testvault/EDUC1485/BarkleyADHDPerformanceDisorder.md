@@ -1,10 +1,12 @@
 ---
+fileClass:
+  - note
+  - youtube
+  - class
 title: educ1485-adhd-as-a-performance-disorder-and-the-executive-system
 date: 2025-02-13
-type: note
 note-author:
   - agent
-subtype: youtube
 source:
   - "[[BarkleyADHDPerformanceDisorder-transcript.txt]]"
   - https://www.youtube.com/watch?v=J4umJwx_xLI
@@ -19,10 +21,8 @@ channel: Myndlift Neurofeedback
 release-date: 2025-02-13
 date-watched:
 media-status: to-watch
-fileClass:
-  - global
-  - note
-  - media
+course: EDUC1485
+term: Fall 2026
 ---
 # EDUC1485: ADHD as a Performance Disorder and the Executive System
 

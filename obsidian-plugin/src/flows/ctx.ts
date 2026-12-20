@@ -1,15 +1,21 @@
 import type { App, TFile } from "obsidian";
-import type { AnkiCall } from "../anki/connect";
+import { ANKI_URL, type AnkiCall } from "../anki/connect";
 import type { AgentOpts } from "../agent/run";
 import type { Bm25Index } from "../connect/bm25";
 import type { PanelStore } from "../ui/store";
 import type { RecallInput } from "../anki/push";
-import type { CardDraft, Depth, Idea, StatsSnapshot, Versions } from "../types";
+import type { CardDraft, CardPurpose, Depth, Idea, StatsSnapshot, Versions } from "../types";
 
 export interface Settings {
   ompPath: string;
   fastModel: string;
   strongModel: string;
+  decisionModel: string;
+  deckRoot: string;
+  /** AnkiConnect's address; AnkiConnect lets the reader move it off 8765. */
+  ankiUrl: string;
+  maxParallelChats: number;
+  apiKey: string;
   atomicFolder: string;
   versions: Versions;
 }
@@ -18,7 +24,12 @@ export const DEFAULT_SETTINGS: Settings = {
   ompPath: "",
   fastModel: "anthropic/claude-haiku-5-5",
   strongModel: "anthropic/claude-sonnet-5",
-  atomicFolder: "03 RESOURCES/Atomic Notes",
+  decisionModel: "anthropic/claude-sonnet-5",
+  deckRoot: "Anamnesis",
+  ankiUrl: ANKI_URL,
+  maxParallelChats: 3,
+  apiKey: "",
+  atomicFolder: "Atomic Notes",
   versions: { statusLine: "statusbar", kindConfirm: "panel", guessLayout: "stacked", misses: "one-at-a-time" },
 };
 
@@ -28,6 +39,7 @@ export interface PendingPush {
   deck: string;
   sourceSlug: string;
   kind: string;
+  purpose?: CardPurpose;
   cards: CardDraft[];
 }
 
@@ -54,6 +66,7 @@ export interface PluginData {
   settings: Settings;
   depth: Record<string, Depth>;
   askedProps: Record<string, true>;
+  briefs: Record<string, string>; // source path -> reading context brief
   picks: Record<string, string[]>; // source path -> missed MCQ picks, fed to notes and cards
   pending: PendingPush[];
   pendingRecall: PendingRecall[];
@@ -66,6 +79,7 @@ export const EMPTY_DATA: PluginData = {
   settings: DEFAULT_SETTINGS,
   depth: {},
   askedProps: {},
+  briefs: {},
   picks: {},
   pending: [],
   pendingRecall: [],
@@ -83,7 +97,7 @@ export interface Ctx {
   anki: AnkiCall;
   index: Bm25Index;
   stats: StatsSnapshot | null;
-  agent(model: "fast" | "strong", signal?: AbortSignal): AgentOpts;
+  agent(model: "fast" | "strong" | "decision", signal?: AbortSignal): AgentOpts;
   vaultName: string;
   /** Show work in the panel header with a Cancel button; returns the signal and a done() to clear it. */
   busy(text: string): { signal: AbortSignal; done(): void };

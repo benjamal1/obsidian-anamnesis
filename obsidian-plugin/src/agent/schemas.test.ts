@@ -65,7 +65,7 @@ describe("validators accept good replies", () => {
 describe("validators reject bad replies", () => {
   test("unknown kinds", () => {
     expect(() => validateKindGuess({ kind: "fact", reason: "r" })).toThrow('unknown kind "fact"');
-    expect(() => validateIdeas({ ideas: [{ idea: "i", term: "t", kind: "question", sentence: "s", linked: false }] })).toThrow();
+    expect(() => validateIdeas({ ideas: [{ idea: "i", term: "t", kind: "bogus", sentence: "s", linked: false }] })).toThrow();
   });
 
   test("MCQ needs exactly one correct option and 3 or 4 options", () => {

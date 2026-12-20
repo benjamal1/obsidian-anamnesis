@@ -34,7 +34,7 @@ describe("parseMarks", () => {
 
   test("a label right after ]] belongs to the link and extends `to`", () => {
     const line = note.split("\n")[4];
-    expect(marks[0]).toEqual({
+    expect(marks[0]).toMatchObject({
       type: "link",
       line: 4,
       from: line.indexOf("[["),
@@ -43,7 +43,27 @@ describe("parseMarks", () => {
       target: "low bridges",
       alias: null,
       label: "claim",
+      syntax: "comment",
     });
+  });
+
+  test("spec 1c caret syntax: [[term]]^{kind}, [[term]]^{null}, half-typed, and LaTeX safety", () => {
+    const line = "See [[low bridges]]^{example} and [[wait]]^{null} and [[open q]]^{question} with $0.78^{\\circ}$ and [[typing]]^{def";
+    const m = parseMarks(line);
+    expect(m).toHaveLength(3);
+    expect(m[0]).toMatchObject({ type: "link", target: "low bridges", label: "example", deferred: false, syntax: "caret" });
+    expect(m[1]).toMatchObject({ type: "link", target: "wait", label: null, deferred: true, syntax: "caret" });
+    expect(m[2]).toMatchObject({ type: "link", target: "open q", label: "question", deferred: false, syntax: "caret" });
+  });
+
+  test("spec 1d question markers: ==passage==^{question} and bare ^{question} without colliding with [[term]]^{question}", () => {
+    const m1 = parseMarks("Look at ==this mechanism==^{question} here.");
+    expect(m1).toHaveLength(1);
+    expect(m1[0]).toMatchObject({ type: "question", text: "this mechanism", forceExplain: true });
+
+    const m2 = parseMarks("Lenses bend rays to a focal point. ^{question} Next sentence.");
+    expect(m2).toHaveLength(1);
+    expect(m2[0]).toMatchObject({ type: "question", text: "Lenses bend rays to a focal point.", forceExplain: true });
   });
 
   test("link with heading target and alias has no label", () => {

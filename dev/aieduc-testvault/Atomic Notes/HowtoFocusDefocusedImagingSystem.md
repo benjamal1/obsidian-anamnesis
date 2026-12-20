@@ -1,12 +1,9 @@
 ---
 fileClass:
-  - "note"
-  - "atomic"
-  - "Anki"
+  - atomic
+  - Anki
 title: "how-to-focus-a-defocused-imaging-system"
 date: "2026-12-19"
-type: "note"
-subtype: "atomic"
 kind: "procedure"
 source:
   - "[[FPCV03-ImageFormationLenses#Image Formation Using Lenses]]"

@@ -1,12 +1,9 @@
 ---
 fileClass:
-  - "note"
-  - "atomic"
-  - "Anki"
+  - atomic
+  - Anki
 title: "modern-industry-requires-strong-authority-engels"
 date: "2026-12-19"
-type: "note"
-subtype: "atomic"
 kind: "argument"
 source:
   - "[[111026-Winner1980-DoArtifactsHavePolitics-FullText#Inherently Political Technologies]]"

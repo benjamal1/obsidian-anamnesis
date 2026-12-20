@@ -1,10 +1,11 @@
 ---
+fileClass:
+  - reading
+  - paper
 title: epistemic-laundering
 date: 2026-11-18
-type: reading
 note-author:
   - agent
-subtype: paper
 status: to-read
 source:
   - "[[111926-Kalaitzidis-EpistemicLaundering.md]]"
@@ -12,10 +13,6 @@ source:
 authors:
   - T.J. Kalaitzidis
 published-on: 2026-11-19
-fileClass:
-  - global
-  - reading
-  - paper
 tags:
   - designed-experience/politics
   - designed-experience/ai-tools

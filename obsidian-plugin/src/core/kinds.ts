@@ -1,79 +1,100 @@
-import { KIND_NAMES, type Kind } from "../types";
+import { KIND_NAMES, type CardPurpose, type Kind } from "../types";
 
 export interface KindSpec {
-  minCards: number;
-  maxCards: number;
+  purpose: CardPurpose | "none";
   shapes: string[];
+  hint: string;
 }
 
-/** Card plan per kind (card plan, "Cards per kind"). Counts are maximums; start at the low end. */
+/**
+ * Purpose and angle hints per kind (spec 1f, 2026-12-19-anki-notes-and-suggestions.md §5.4).
+ * No per-kind card count limits: the agent writes as many cards as the note supports, with no filler.
+ */
 export const KINDS: Record<Kind, KindSpec> = {
   definition: {
-    minCards: 1,
-    maxCards: 3,
+    purpose: "memorize",
+    hint: "term or concept",
     shapes: [
-      "Term Cloze inside a context sentence",
-      "Contrast with the nearest neighbour",
-      "Optional boundary case",
+      "Mechanism before the name (avoid name-only trivia)",
+      "Restate the idea without the new word",
+      "An example and where the picture breaks",
+      "Why the concept exists or contrasts with its nearest neighbour",
     ],
   },
   claim: {
-    minCards: 2,
-    maxCards: 4,
+    purpose: "memorize",
+    hint: "assertion",
     shapes: [
-      "What does <author> claim about X? Cloze",
-      "One Why ...? card per reason given",
-      "One new-case prediction or the claim's limit",
+      "What does <author> claim about X?",
+      "Why the author claims it (reasons given)",
+      "Where it breaks or what objects to it",
+      "Historical or scientific context when the note or context brief gives it",
     ],
   },
   argument: {
-    minCards: 2,
-    maxCards: 3,
+    purpose: "memorize",
+    hint: "conclusion + reasons",
     shapes: [
       "What does <author> conclude from A and B?",
-      "One card per load-bearing premise: Why does the conclusion need B?",
-      "One weak point or objection card",
+      "Load-bearing premises: Why does the conclusion need B?",
+      "Where it breaks or what objects to it",
+      "Historical or scientific context when the note or context brief gives it",
     ],
   },
   procedure: {
-    minCards: 1,
-    maxCards: 4,
-    shapes: ["Next step or trigger condition per decision point", "One why this step exists card"],
+    purpose: "memorize",
+    hint: "how-to steps",
+    shapes: [
+      "Next step or trigger condition per decision point",
+      "Why a key step exists",
+    ],
   },
   comparison: {
-    minCards: 2,
-    maxCards: 2,
+    purpose: "memorize",
+    hint: "A vs B",
     shapes: ["One card per contrasting attribute"],
   },
   example: {
-    minCards: 0,
-    maxCards: 1,
-    shapes: ["X is an example of {{c1::Y}}, only when the example carries the idea"],
+    purpose: "revisit",
+    hint: "case of concept",
+    shapes: [
+      "Revisit prompt: Give another instance you haven't given, with the source example and current thinking inside {{c1::...}}",
+    ],
   },
   formula: {
-    minCards: 1,
-    maxCards: 3,
+    purpose: "memorize",
+    hint: "equation or law",
     shapes: [
-      "Meaning of a symbol",
+      "Mechanism before the name; meaning of each symbol",
       "Direction: if A rises, B {{c1::falls}}",
-      "One assumption. Calculations never become cards",
+      "Where the picture breaks or one assumption (never calculations)",
     ],
   },
   person: {
-    minCards: 1,
-    maxCards: 2,
-    shapes: ["Contribution with role in the prompt: <field> idea <person> is known for: {{c1::...}}. Never name only"],
+    purpose: "memorize",
+    hint: "person + contribution",
+    shapes: [
+      "Contribution with role in the prompt: <field> idea <person> is known for: {{c1::...}} (never name only)",
+    ],
   },
   diagram: {
-    minCards: 0,
-    maxCards: 0,
+    purpose: "none",
+    hint: "figure (occlusion hint)",
     shapes: ["No card. Image Occlusion recommended: occlude <labels>"],
   },
-  thoughts: {
-    minCards: 1,
-    maxCards: 1,
+  question: {
+    purpose: "revisit",
+    hint: "open question",
     shapes: [
-      "One Cloze card that brings back the reader's own reaction in his words, naming the passage it reacts to and the source. Never a fact quiz",
+      "For /save open questions (Revisit): keep the open question alive with current thinking inside {{c1::...}}",
+      "For answered questions (Memorize): direct question<br>{{c1::answer}}",
+    ],
+  },
+  thoughts: {
+    purpose: "revisit",
+    hint: "personal reaction",
+    shapes: [
+      "One Revisit card with the reader's reaction in their own words inside {{c1::...}}, naming the passage and source",
     ],
   },
 };
@@ -95,12 +116,26 @@ const ALIASES: Record<string, Kind> = {
   equation: "formula",
   fig: "diagram",
   figure: "diagram",
+  q: "question",
+  qs: "question",
+  open: "question",
   thought: "thoughts",
   reflection: "thoughts",
   reaction: "thoughts",
 };
 
-/** Card plan for a kind: a kind the reader added to atomic.md that Anamnesis has no rules for gets the definition plan. */
+/** Resolve a card's purpose (memorize, revisit, or none) from its kind and note tags. */
+export function purposeFor(kind: string, noteTags: string[] = []): CardPurpose | "none" {
+  const k = normalizeKind(kind) ?? "definition";
+  if (k === "diagram") return "none";
+  if (k === "question") {
+    const clean = noteTags.map((t) => t.replace(/^#/, "").toLowerCase());
+    return clean.includes("anamnesis-revisit") ? "revisit" : "memorize";
+  }
+  return KINDS[k].purpose;
+}
+
+/** Card plan for a kind: an unknown kind added to atomic.md defaults to definition angles. */
 export const specFor = (kind: string): KindSpec => KINDS[normalizeKind(kind) ?? "definition"];
 
 /** The kind a label names, or null for an unknown label. */

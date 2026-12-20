@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { figureNoteBody, formulaBlocksAfter, plainText } from "./figure";
+import { figureNoteBody, formulaBlocksAfter, imageEmbedForDiagram, plainText } from "./figure";
 
 const NOTE = [
   "The Gaussian lens law states that 1/i plus 1/o is 1/f.",
@@ -32,8 +32,19 @@ describe("formulaBlocksAfter", () => {
 });
 
 describe("plainText", () => {
-  test("keeps link aliases and drops marks, comments and kind markers", () => {
+  test("keeps link aliases and drops marks, comments and kind markers while preserving LaTeX superscripts", () => {
     expect(plainText("the [[GaussianLensLaw|Gaussian lens law]]^{formula} ==states== %%kind%%[[Lens]]")).toBe("the Gaussian lens law states Lens");
+    expect(plainText("RRE is $0.78^{\\circ}$ versus $1.50^{\\circ}$ for VGGT.")).toBe("RRE is $0.78^{\\circ}$ versus $1.50^{\\circ}$ for VGGT.");
+  });
+});
+
+describe("imageEmbedForDiagram", () => {
+  test("finds wikilink or markdown image embed immediately above a diagram mark", () => {
+    expect(imageEmbedForDiagram(["![[FPCV-1-1-slide023.png]]", "[[Pinhole Camera]]^{diagram}"], 1)).toEqual({
+      embed: "![[FPCV-1-1-slide023.png]]",
+      target: "FPCV-1-1-slide023.png",
+    });
+    expect(imageEmbedForDiagram(["Some prose", "[[Pinhole Camera]]^{diagram}"], 1)).toBeNull();
   });
 });
 

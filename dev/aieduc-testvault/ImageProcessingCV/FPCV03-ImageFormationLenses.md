@@ -1,10 +1,12 @@
 ---
+fileClass:
+  - note
+  - youtube
+  - class
 title: image-formation-using-lenses
 date: 2026-11-28
-type: note
 note-author:
   - agent
-subtype: youtube
 source:
   - https://www.youtube.com/watch?v=7LX-19v_9ns
 status:
@@ -16,10 +18,8 @@ channel: First Principles of Computer Vision
 release-date:
 date-watched:
 media-status: to-watch
-fileClass:
-  - global
-  - note
-  - media
+course: ImageProcessingCV
+term: Fall 2026
 ---
 # Image Formation Using Lenses
 

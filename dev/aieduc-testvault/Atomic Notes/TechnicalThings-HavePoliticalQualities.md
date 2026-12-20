@@ -1,13 +1,9 @@
 ---
 fileClass:
-  - global
-  - note
   - atomic
   - Anki
 title: technical-things-have-political-qualities
 date: 2026-12-15
-type: note
-subtype: atomic
 kind: claim
 source:
   - "[[111026-Winner1980-DoArtifactsHavePolitics-FullText#Do Artifacts Have Politics?]]"

@@ -1,10 +1,12 @@
 ---
+fileClass:
+  - note
+  - podcast
+  - class
 title: educ1485-executive-function-skills-ai-as-adhd-thinking-partner-and-effortful-use
 date: 2026-08-06
-type: note
 note-author:
   - agent
-subtype: podcast
 source:
   - "[[KaridiDelmanExecutiveFunctionsAgeAI-transcript.txt]]"
   - https://www.youtube.com/watch?v=WztDH5QC5QE
@@ -20,10 +22,8 @@ channel: ADHDtime On Air
 release-date: 2026-08-06
 date-watched:
 media-status: to-watch
-fileClass:
-  - global
-  - note
-  - media
+course: EDUC1485
+term: Fall 2026
 ---
 # EDUC1485: Executive Function Skills, AI as ADHD Thinking Partner, and Effortful Use
 

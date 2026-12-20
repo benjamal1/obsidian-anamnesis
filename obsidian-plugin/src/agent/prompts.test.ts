@@ -52,8 +52,7 @@ describe("reply checks that depend on the request", () => {
     const call = cardsPrompt({
       noteName: "SocialDeterminationTechnology",
       kind: "definition",
-      minCards: 1,
-      maxCards: 3,
+      purpose: "memorize",
       shapes: ["term cloze"],
       h1: "Social Determination of Technology",
       body: "b",
