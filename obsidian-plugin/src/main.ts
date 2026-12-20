@@ -18,7 +18,7 @@ import { findConnections } from "./flows/connections";
 import { handleLink, noteChanged, openNote, takeNewMarks } from "./flows/marks";
 import { QuestionQueue } from "./flows/questions";
 import { checkStats, finishSource, flushWaiting, statusFor } from "./flows/recall";
-import { fillSourceProperties, isSourceNote, sourceInfo, depthOf } from "./flows/source";
+import { fillSourceProperties, generateReadingBrief, isSourceNote, sourceInfo, depthOf } from "./flows/source";
 import { KIND_NAMES, type Depth, type Kind, type StatsSnapshot } from "./types";
 import { KindSuggest } from "./ui/kindsuggest";
 import { AnamnesisView, VIEW_TYPE_ANAMNESIS } from "./ui/panel";
@@ -118,13 +118,17 @@ export default class AnamnesisPlugin extends Plugin {
       stats: null as StatsSnapshot | null,
       agent: (model, signal): AgentOpts => ({
         ompPath: this.data.settings.ompPath,
-        model: model === "fast" ? this.data.settings.fastModel : this.data.settings.strongModel,
-        // The spec's model fallback: a missing strong model falls back to the fast one.
-        fallbackModel: model === "strong" ? this.data.settings.fastModel : undefined,
+        model:
+          model === "fast"
+            ? this.data.settings.fastModel
+            : model === "decision"
+              ? this.data.settings.decisionModel
+              : this.data.settings.strongModel,
+        // The spec's model fallback: a missing strong or decision model falls back to the fast one.
+        fallbackModel: model !== "fast" ? this.data.settings.fastModel : undefined,
         system: SKILLS["librarian"],
         cwd,
         signal,
-        // Card and answer calls on the strong model sometimes take over a minute.
         timeoutMs: model === "strong" ? 120_000 : 60_000,
       }),
       vaultName: this.app.vault.getName(),
@@ -151,6 +155,30 @@ export default class AnamnesisPlugin extends Plugin {
   }
 
   private addCommands() {
+    this.addCommand({
+      id: "fill-properties",
+      name: "Fill properties",
+      icon: "list-checks",
+      checkCallback: (checking) => {
+        const f = this.app.workspace.getActiveFile();
+        if (!f || f.extension !== "md") return false;
+        if (!checking) void this.app.vault.read(f).then((c) => fillSourceProperties(this.ctx, f, c, { explicit: true }));
+        return true;
+      },
+    });
+    this.addCommand({
+      id: "reading-context-brief",
+      name: "Reading context brief",
+      icon: "book-open",
+      checkCallback: (checking) => {
+        const f = this.app.workspace.getActiveFile();
+        if (!isSourceNote(this.ctx, f)) return false;
+        if (!checking) {
+          void this.openPanel().then(() => this.app.vault.read(f).then((c) => generateReadingBrief(this.ctx, f, c)));
+        }
+        return true;
+      },
+    });
     this.addCommand({ id: "open-panel", name: "Open panel", icon: "book-open-check", callback: () => void this.openPanel() });
     this.addCommand({
       id: "link-as-atomic-note",

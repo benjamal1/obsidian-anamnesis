@@ -1,4 +1,5 @@
 ---
+extends: group
 fields:
   - name: course
     id: class_course

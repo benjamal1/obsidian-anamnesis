@@ -1,10 +1,12 @@
 ---
+fileClass:
+  - note
+  - youtube
+  - class
 title: educ1485-cognitive-friction-illusion-of-competence-and-ai-as-questioner
 date: 2026-02-18
-type: note
 note-author:
   - agent
-subtype: youtube
 source:
   - "[[BalmerAIKillingBrainFightBack-transcript.txt]]"
   - https://www.youtube.com/watch?v=lv7OhkIofBM
@@ -20,10 +22,8 @@ channel: AI with Kyle
 release-date: 2026-02-18
 date-watched:
 media-status: to-watch
-fileClass:
-  - global
-  - note
-  - media
+course: EDUC1485
+term: Fall 2026
 ---
 # EDUC1485: Cognitive Friction, Illusion of Competence, and AI as Questioner
 

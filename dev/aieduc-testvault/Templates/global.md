@@ -12,19 +12,6 @@ fields:
     options:
       required: true
     path: ""
-  - name: type
-    id: entry_type
-    type: Select
-    options:
-      sourceType: ValuesList
-      valuesList:
-        "1": note
-        "2": reading
-        "3": transcript
-        "4": log
-        "5": action
-      required: true
-    path: ""
   - name: note-author
     id: eMSV1d
     type: Multi
@@ -37,5 +24,10 @@ fields:
         "4": pdf-extract-agent
         "5": autonotes
       required: true
+    path: ""
+  - name: source
+    id: global_source
+    type: MultiInput
+    options: {}
     path: ""
 ---

@@ -1,10 +1,12 @@
 ---
+fileClass:
+  - note
+  - youtube
+  - class
 title: educ1485-friction-as-learning-atrophy-and-agents-as-socratic-partners
 date: 2026-06-12
-type: note
 note-author:
   - agent
-subtype: youtube
 source:
   - "[[ZechnerCodeIsntFree-transcript.txt]]"
   - https://www.youtube.com/watch?v=GhjU-KvXtT0
@@ -19,10 +21,8 @@ channel: Jan-Niklas Wortmann
 release-date: 2026-06-12
 date-watched:
 media-status: to-watch
-fileClass:
-  - global
-  - note
-  - media
+course: EDUC1485
+term: Fall 2026
 ---
 # EDUC1485: Friction as Learning, Atrophy, and Agents as Socratic Partners
 

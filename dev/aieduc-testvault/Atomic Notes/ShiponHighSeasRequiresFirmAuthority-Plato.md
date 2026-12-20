@@ -1,12 +1,9 @@
 ---
 fileClass:
-  - "note"
-  - "atomic"
-  - "Anki"
+  - atomic
+  - Anki
 title: "ship-on-the-high-seas-requires-firm-authority-plato"
 date: "2026-12-19"
-type: "note"
-subtype: "atomic"
 kind: "example"
 source:
   - "[[111026-Winner1980-DoArtifactsHavePolitics-FullText#Inherently Political Technologies]]"

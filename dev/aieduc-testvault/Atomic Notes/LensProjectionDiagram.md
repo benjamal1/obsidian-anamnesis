@@ -1,12 +1,9 @@
 ---
 fileClass:
-  - "note"
-  - "atomic"
-  - "Anki"
+  - atomic
+  - Anki
 title: "lens-projection-diagram"
 date: "2026-12-19"
-type: "note"
-subtype: "atomic"
 kind: "diagram"
 source:
   - "[[FPCV03-ImageFormationLenses#Image Formation Using Lenses]]"

@@ -1,11 +1,13 @@
 ---
+fileClass:
+  - note
+  - seminar
+  - autonotes
 memo-id: b043e1af-8ca2-42e8-98c9-6b050382af23
 title: 072226-sibmiseminar-andrewbeam
 date: 2026-07-22
 note-author:
   - autonotes
-type: note
-subtype: seminar
 source:
   - "[[072226-sibmiseminar-andrewbeam.m4a]]"
   - "[[072226-sibmiseminar-andrewbeam.json]]"
@@ -13,11 +15,6 @@ status:
   - needs-review
 tags:
   - sibmi
-fileClass:
-  - global
-  - note
-  - seminar
-  - autonotes
 speakers: []
 context: ""
 autonotes-state: []

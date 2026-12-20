@@ -1,13 +1,9 @@
 ---
 fileClass:
-  - global
-  - note
   - atomic
   - Anki
 title: lewis-mumford
 date: 2026-12-15
-type: note
-subtype: atomic
 kind: person
 source:
   - "[[111026-Winner1980-DoArtifactsHavePolitics-FullText#Do Artifacts Have Politics?]]"

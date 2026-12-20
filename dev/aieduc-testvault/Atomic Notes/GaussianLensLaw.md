@@ -1,12 +1,9 @@
 ---
 fileClass:
-  - "note"
-  - "atomic"
-  - "Anki"
+  - atomic
+  - Anki
 title: "gaussian-lens-law"
 date: "2026-12-19"
-type: "note"
-subtype: "atomic"
 kind: "formula"
 source:
   - "[[FPCV03-ImageFormationLenses#Image Formation Using Lenses]]"

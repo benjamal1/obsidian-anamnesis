@@ -1,11 +1,13 @@
 ---
+fileClass:
+  - note
+  - meeting
+  - autonotes
 memo-id: 7eeec6ce-585b-40b3-9d80-09f87b31ba65
 title: 111826-coulombelab-meeting
 date: 2026-11-18
 note-author:
   - autonotes
-type: note
-subtype: meeting
 source:
   - "[[111826-coulombelab-meeting.m4a]]"
   - "[[111826-coulombelab-meeting.json]]"
@@ -14,11 +16,6 @@ status:
 tags:
   - coulombe-lab
   - tissue-engineering
-fileClass:
-  - global
-  - note
-  - meeting
-  - autonotes
 autonotes-state:
   - ingested
   - transcribed

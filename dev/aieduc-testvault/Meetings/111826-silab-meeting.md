@@ -1,11 +1,13 @@
 ---
+fileClass:
+  - note
+  - meeting
+  - autonotes
 memo-id: 6529b993-324c-4ee8-ab23-27b77a4ef8c8
 title: 111826-silab-meeting
 date: 2026-11-18
 note-author:
   - autonotes
-type: note
-subtype: meeting
 source:
   - "[[111826-silab-meeting.m4a]]"
   - "[[111826-silab-meeting.json]]"
@@ -13,11 +15,6 @@ status:
   - needs-review
 tags:
   - si-lab
-fileClass:
-  - global
-  - note
-  - meeting
-  - autonotes
 autonotes-state:
   - ingested
   - transcribed
