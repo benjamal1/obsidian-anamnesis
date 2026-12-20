@@ -1,4 +1,4 @@
-# Fileclass property filling in Co-reader (2026-12-15)
+# Fileclass property filling in Anamnesis (2026-12-15)
 
 Read-only survey of `~/BJsObsidianVault` (definitions, plugin settings, frontmatter) and `dev/aieduc-testvault/`.
 
@@ -16,7 +16,7 @@ Read-only survey of `~/BJsObsidianVault` (definitions, plugin settings, frontmat
 
 ### Classes that matter here
 
-| Note | `fileClass` | Fields Co-reader touches |
+| Note | `fileClass` | Fields Anamnesis touches |
 |---|---|---|
 | Lecture | global, note, class (+ autonotes) | `course`, `term` (required), `source` |
 | Paper | global, **note or reading**, paper | `source`, `authors` (required), `published-on` |
@@ -43,7 +43,7 @@ Read-only survey of `~/BJsObsidianVault` (definitions, plugin settings, frontmat
 
 Split: **plugin code** fills what it can compute. The **agent** fills what needs reading the text. The **reader** confirms guesses. Each note gets one `processFrontMatter` write with `fileClass` and every field, so Fileclass's insert-on-bind finds nothing missing, then `api.validate({path})`; errors show in the panel. Value lists come live from the API. The plugin ports `entry.js` `bind` logic (no Templater needed).
 
-### Source notes (first open in Co-reader, or import)
+### Source notes (first open in Anamnesis, or import)
 
 | Field | Who | From | Required |
 |---|---|---|---|
@@ -68,7 +68,7 @@ Split: **plugin code** fills what it can compute. The **agent** fills what needs
 | `tags` (required) | Plugin copies the source's topic tags | source note |
 | `anki-status: needs-anki` | Plugin | creation |
 
-Card tags are not properties. At push the plugin builds `coreader::src::<source>` and `coreader::kind::<kind>` from `source` and `kind`. Push is blocked until both validate.
+Card tags are not properties. At push the plugin builds `anamnesis::src::<source>` and `anamnesis::kind::<kind>` from `source` and `kind`. Push is blocked until both validate.
 
 ### Later updates (AnkiConnect, at most once per Anki day)
 
@@ -92,7 +92,7 @@ Card tags are not properties. At push the plugin builds `coreader::src::<source>
 
 ## 3. Questions only Benjamin can answer
 
-1. **Which source fields do you use?** `date-watched`, `release-date` and `rating` are often empty. Should Co-reader fill them or leave them alone?
+1. **Which source fields do you use?** `date-watched`, `release-date` and `rating` are often empty. Should Anamnesis fill them or leave them alone?
 2. **Is depth a property?** A property is visible per note and filterable in Bases. A folder-based plugin setting keeps frontmatter shorter.
 3. **Do fileClass definitions ship with the plugin, like the skills?** If yes, the plugin installs them only when missing. Separately: may the plugin add values to your `atomic.md` and `Anki.md` after you confirm in the panel?
 4. **Is a paper `type: note` or `type: reading`?** Both exist (`SternHalamish2023FreeRecallADHD` is note, `EpistemicLaundering` is reading). Their `status` lists differ.

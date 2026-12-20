@@ -1,13 +1,14 @@
 import { normalizePath, stringifyYaml, TFile, type Editor } from "obsidian";
-import { cardsPrompt, kindGuessPrompt, noteDraftPrompt } from "../agent/prompts";
+import { cardsPrompt, figureContextPrompt, kindGuessPrompt, noteDraftPrompt } from "../agent/prompts";
 import { runCall } from "../agent/run";
 import { AnkiClosedError } from "../anki/connect";
 import { gateCards } from "../anki/gate";
 import { pushCards, undoPush } from "../anki/push";
+import { figureNoteBody, formulaBlocksAfter } from "../core/figure";
 import { atomicFrontmatter } from "../core/frontmatter";
 import { normalizeKind, specFor } from "../core/kinds";
 import { headingAbove, knownMarks, lineStarts, markKey, markOffset, markupRanges, parseMarks, sentenceAround, takeNew, visibleLines, type KnownMark } from "../core/marks";
-import { isConceptName } from "../core/slug";
+import { filenameFromTitle } from "../core/slug";
 import type { Kind, LinkMark, Mark, NoteDraft } from "../types";
 import { undoNotice } from "../ui/undo";
 import { showKindMenu } from "../ui/kindmenu";
@@ -86,21 +87,6 @@ function track(path: string, content: string, pos: number): Anchor {
 }
 
 const release = (path: string, a: Anchor) => notes.get(path)?.anchors.delete(a);
-
-const pascal = (s: string) =>
-  s
-    .replace(/[^A-Za-z0-9 ]+/g, " ")
-    .split(/\s+/)
-    .filter((w) => w && !/^(a|an|the|of|and|or|to|in|on|for|by|with)$/i.test(w))
-    .map((w) => w[0].toUpperCase() + w.slice(1))
-    .join("")
-    .slice(0, 60);
-
-/** Vault titles drop small words inside condensed PascalCase: TheoryOfMind -> TheoryMind. */
-export const dropSmallWords = (name: string) => name.replace(/(?<=[a-z0-9])(?:Of|And|The|An|A|To|In|On|For|By|With)(?=[A-Z])/g, "");
-
-/** Characters a file name cannot hold. */
-const BAD_NAME = /[\\/:*?"<>|#^[\]]/g;
 
 /** The editor showing this note now, or null when it is not open. */
 export function liveEditor(ctx: Ctx, path: string): Editor | null {
@@ -206,10 +192,17 @@ export async function processLabelled(ctx: Ctx, file: TFile, mark: LinkMark, s: 
   const sentence = sentenceAround(lines[start.line], start.from);
   const heading = headingAbove(lines, start.line);
   const paragraph = lines[start.line];
-  const fmt = specFor(label);
+  // A formula note is written at once around the $$ blocks after the mark: the tutor explains, code lays out.
+  const formula = kind === "formula" ? formulaBlocksAfter(lines, start.line) : "";
   const work = ctx.busy(`Writing a note for “${mark.target}”…`);
   let draft: NoteDraft;
   try {
+    const context = formula
+      ? runCall(
+          ctx.agent("fast", work.signal),
+          figureContextPrompt({ kind: "formula", term: mark.target, paragraph, artifact: formula, sourceTitle: s.title, sourceAuthor: s.author }),
+        )
+      : null;
     const p = noteDraftPrompt({
       term: mark.target,
       kind: kind ?? (label as Kind),
@@ -220,10 +213,11 @@ export async function processLabelled(ctx: Ctx, file: TFile, mark: LinkMark, s: 
       sourceAuthor: s.author,
       heading,
       missedPicks: [...missed, ...(ctx.data.picks[file.path] ?? [])].slice(-5),
-      titleFormat: fmt.titleFormat,
-      titleExample: fmt.titleExample,
     });
-    draft = await runCall(ctx.agent("fast", work.signal), p);
+    const [title, figure] = await Promise.all([runCall(ctx.agent("fast", work.signal), p), context]);
+    draft = figure
+      ? { ...title, body: figureNoteBody({ kind: "formula", context: figure, artifact: formula, paragraph, sourceLink: `[[${s.file.basename}${heading ? `#${heading}` : ""}]]` }) }
+      : title;
   } catch (e) {
     work.done();
     if (!work.signal.aborted) ctx.store.upsert({ id: `note-err:${mark.target}`, type: "info", text: `No note written for “${mark.target}”: ${(e as Error).message}` });
@@ -233,7 +227,7 @@ export async function processLabelled(ctx: Ctx, file: TFile, mark: LinkMark, s: 
   }
   work.done();
   const key = markKey(mark);
-  const name = dropSmallWords(isConceptName(draft.name) ? draft.name : pascal(mark.target)) || mark.target.replace(BAD_NAME, "").trim();
+  const name = filenameFromTitle(draft.h1) || filenameFromTitle(mark.target);
   if (!name) {
     ctx.store.upsert({ id: `note-err:${mark.target}`, type: "info", text: `No usable note name for “${mark.target}”; nothing written.` });
     return;
@@ -424,7 +418,7 @@ async function addKindAndPush(ctx: Ctx, note: TFile, kind: string, s: SourceInfo
   await ctx.app.fileManager.processFrontMatter(note, (f) => {
     f.kind = kind;
   });
-  // A kind Co-reader has no card rules for gets the definition card plan.
+  // A kind Anamnesis has no card rules for gets the definition card plan.
   const ids = await makeAndPushCards(ctx, note, kind, s, sentence, []);
   if (ids) undoNotice(`Added ${kind} and pushed ${ids.length} card(s).`, () => undoPush(ctx.anki, ids).then(() => undefined));
 }

@@ -3,9 +3,9 @@ node_modules/
 __pycache__/
 *.sqlite*
 obsidian-plugin/main.js
-dev/prototypes/live-coreader/stills/
+dev/prototypes/live-anamnesis/stills/
 # record.ts output; the presentation copy lives in docs/presentation/assets/
-dev/prototypes/live-coreader/walkthrough.mp4
+dev/prototypes/live-anamnesis/walkthrough.mp4
 # local-only copies of skills under evaluation
 dev/potential/
 dev/aieduc-testvault/.obsidian/workspace*.json

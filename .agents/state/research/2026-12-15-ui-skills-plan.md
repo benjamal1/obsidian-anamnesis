@@ -1,4 +1,4 @@
-# UI skills plan for Co-reader (2026-12-15)
+# UI skills plan for Anamnesis (2026-12-15)
 
 His ink: "Need UI skills planned too + use ~/adhd-design".
 

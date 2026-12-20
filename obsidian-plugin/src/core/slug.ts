@@ -1,5 +1,3 @@
-const CONCEPT_RE = /^[A-Z0-9][A-Za-z0-9]*(-([A-Z0-9][A-Za-z0-9]*|vs))*$/;
-
 /** Words of a title: splits camelCase and PascalCase, drops apostrophes and accents. */
 function words(s: string): string[] {
   return (
@@ -19,7 +17,7 @@ export function kebabTitle(s: string): string {
   return words(s).join("-");
 }
 
-/** Lowercase a-z, 0-9 and hyphens, for tags such as `coreader::src::<slug>`. */
+/** Lowercase a-z, 0-9 and hyphens, for tags such as `anamnesis::src::<slug>`. */
 export function tagSlug(s: string): string {
   return (
     words(s)
@@ -29,9 +27,39 @@ export function tagSlug(s: string): string {
   );
 }
 
-/** A Concept name: condensed PascalCase parts joined by hyphens, at most 80 characters. */
-export function isConceptName(name: string): boolean {
-  return name.length <= 80 && CONCEPT_RE.test(name);
+/** Words a filename keeps lowercase, in the vault's style: `LimitationofPinholeCameras`. */
+const SMALL_WORDS: Record<string, true> = { of: true, for: true, in: true, on: true, to: true, and: true, as: true, vs: true, over: true, by: true, with: true };
+const ARTICLES: Record<string, true> = { a: true, an: true, the: true };
+
+/**
+ * An Atomic note's filename, built from its title: `Pinhole Purpose - Image Formation` -> `PinholePurpose-ImageFormation`.
+ * Spaces go; small words stay lowercase; articles after the first word, apostrophes, periods and characters a filename
+ * cannot hold drop out; a hyphen inside a word joins its pieces (`F-number` -> `FNumber`); ` - ` becomes the context hyphen.
+ */
+export function filenameFromTitle(title: string): string {
+  return title
+    .normalize("NFKD")
+    .replace(/\p{M}/gu, "")
+    .split(/\s+-\s+/)
+    .map((part) =>
+      part
+        .replace(/['’.?!:;,/\\*"<>|#^[\](){}]/g, "")
+        .split(/\s+/)
+        .filter((w, i) => w && (i === 0 || !ARTICLES[w.toLowerCase()]))
+        .map((w, i) =>
+          i > 0 && SMALL_WORDS[w.toLowerCase()]
+            ? w.toLowerCase()
+            : w
+                .split("-")
+                .filter(Boolean)
+                .map((p) => p[0].toUpperCase() + p.slice(1))
+                .join(""),
+        )
+        .join(""),
+    )
+    .filter(Boolean)
+    .join("-")
+    .slice(0, 120);
 }
 
 /** Stable card id `<note-slug>.<prompt-slug>`. */

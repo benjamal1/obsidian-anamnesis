@@ -32,9 +32,9 @@ export class KindSuggest extends EditorSuggest<Kind> {
   }
 
   renderSuggestion(kind: Kind, el: HTMLElement): void {
-    el.addClass("coreader-suggest");
+    el.addClass("anamnesis-suggest");
     el.createSpan({ text: kind });
-    el.createSpan({ cls: "coreader-muted coreader-small", text: this.hints[kind] });
+    el.createSpan({ cls: "anamnesis-muted anamnesis-small", text: this.hints[kind] });
   }
 
   /** Replaces the partial label, and any label text already right of the cursor, with `<kind>%%`. */

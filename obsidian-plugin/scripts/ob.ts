@@ -8,7 +8,7 @@ import { chromium, type Browser, type CDPSession, type Page } from "playwright-c
 export { chromium, type CDPSession };
 
 export const PORT = Number(process.env.OB_PORT ?? 9333);
-export const DATA_DIR = process.env.OB_DATA ?? "/tmp/ob-coreader";
+export const DATA_DIR = process.env.OB_DATA ?? "/tmp/ob-anamnesis";
 export const REPO = new URL("../../", import.meta.url).pathname.replace(/\/$/, "");
 export const VAULT = `${REPO}/dev/aieduc-testvault`;
 const APP = "/Applications/Obsidian.app/Contents/MacOS/Obsidian";
@@ -64,7 +64,7 @@ export async function connect(): Promise<Ob> {
   return { browser, page, ev, close: async () => void (await browser.close().catch(() => {})) };
 }
 
-/** Reload the Co-reader plugin after a build was copied into the vault. */
+/** Reload the Anamnesis plugin after a build was copied into the vault. */
 export async function reloadPlugin(ob: Ob, id = "aieduc-annotate") {
   await ob.ev(`await app.plugins.disablePlugin(${JSON.stringify(id)}); await app.plugins.enablePlugin(${JSON.stringify(id)}); return 1;`);
   await sleep(800);

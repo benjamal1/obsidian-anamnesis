@@ -1,4 +1,4 @@
-// Runs against the real AnkiConnect only when ANKI_LIVE=1. Writes only to deck Co-reader::_test and removes what it adds.
+// Runs against the real AnkiConnect only when ANKI_LIVE=1. Writes only to deck Anamnesis::_test and removes what it adds.
 import { describe, expect, test } from "bun:test";
 import type { AnkiCall } from "./connect";
 import { fetchPost, makeAnki } from "./connect";
@@ -7,12 +7,12 @@ import { GuardError, guarded } from "./guard";
 import { pushCards, pushRecallCard, undoPush } from "./push";
 import { readStats } from "./stats";
 
-const DECK = "Co-reader::_test";
-const TEST_TAG = "coreader::test";
+const DECK = "Anamnesis::_test";
+const TEST_TAG = "anamnesis::test";
 const SOURCE = "live-test";
 
 async function foreignFingerprint(call: AnkiCall) {
-  const ids = (await call<number[]>("findNotes", { query: "-tag:coreader" })).sort((a, b) => a - b);
+  const ids = (await call<number[]>("findNotes", { query: "-tag:anamnesis" })).sort((a, b) => a - b);
   const sample = await call<{ mod: number }[]>("notesInfo", { notes: ids.slice(0, 200) });
   return { count: ids.length, modSum: sample.reduce((s, n) => s + n.mod, 0), firstId: ids[0] };
 }
@@ -56,7 +56,7 @@ describe.skipIf(process.env.ANKI_LIVE !== "1")("live AnkiConnect", () => {
         await call("addTags", { notes: created, tags: TEST_TAG });
 
         const notes = await call<{ tags: string[]; cards: number[] }[]>("notesInfo", { notes: created });
-        for (const n of notes) expect(n.tags).toEqual(expect.arrayContaining(["coreader", TEST_TAG, `coreader::src::${SOURCE}`]));
+        for (const n of notes) expect(n.tags).toEqual(expect.arrayContaining(["anamnesis", TEST_TAG, `anamnesis::src::${SOURCE}`]));
         const cards = await call<{ cardId: number; deckName: string; queue: number; reps: number }[]>("cardsInfo", {
           cards: notes.flatMap((n) => n.cards),
         });

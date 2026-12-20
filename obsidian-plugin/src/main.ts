@@ -5,7 +5,7 @@ import { MapMode } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import type { AgentOpts } from "./agent/run";
 import { killAll, runJson } from "./agent/run";
-import { SKILL_FILES, SKILLS } from "./agent/skills";
+import { SKILLS } from "./agent/skills";
 import { makeAnki, AnkiClosedError, type AnkiCall } from "./anki/connect";
 import { guarded } from "./anki/guard";
 import { resolveLinkTarget, validateSelection } from "./annotate";
@@ -21,7 +21,7 @@ import { checkStats, finishSource, flushWaiting, statusFor } from "./flows/recal
 import { fillSourceProperties, isSourceNote, sourceInfo, depthOf } from "./flows/source";
 import { KIND_NAMES, type Depth, type Kind, type StatsSnapshot } from "./types";
 import { KindSuggest } from "./ui/kindsuggest";
-import { CoreaderView, VIEW_TYPE_COREADER } from "./ui/panel";
+import { AnamnesisView, VIEW_TYPE_ANAMNESIS } from "./ui/panel";
 import { StatsView, VIEW_TYPE_STATS } from "./ui/statsview";
 import { StatusLine } from "./ui/statusline";
 import { PanelStore } from "./ui/store";
@@ -29,7 +29,7 @@ import { PanelStore } from "./ui/store";
 /** Wait this long after the last edit before acting on a finished mark. */
 const SETTLE_MS = 1200;
 
-export default class CoreaderPlugin extends Plugin {
+export default class AnamnesisPlugin extends Plugin {
   data: PluginData = structuredClone(EMPTY_DATA);
   store = new PanelStore();
   index = new Bm25Index();
@@ -49,14 +49,14 @@ export default class CoreaderPlugin extends Plugin {
     this.questions = new QuestionQueue(this.ctx);
     this.statusLine = new StatusLine(this);
 
-    this.registerView(VIEW_TYPE_COREADER, (leaf) => new CoreaderView(leaf, this.store, () => this.data.settings.versions, {
+    this.registerView(VIEW_TYPE_ANAMNESIS, (leaf) => new AnamnesisView(leaf, this.store, () => this.data.settings.versions, {
       setDepth: (d) => void this.setDepth(d),
       finish: () => void this.finishActive(),
       cancel: () => this.cancelAll(),
     }));
     this.registerView(VIEW_TYPE_STATS, (leaf) => new StatsView(leaf));
     this.registerEditorSuggest(new KindSuggest(this.app, Object.fromEntries(KIND_NAMES.map((k) => [k, KINDS[k].maxCards ? `${KINDS[k].minCards}-${KINDS[k].maxCards} cards` : "no cards"])) as Record<Kind, string>));
-    this.addSettingTab(new CoreaderSettingTab(this.app, this));
+    this.addSettingTab(new AnamnesisSettingTab(this.app, this));
     this.addCommands();
 
     // Scan after edits and after cursor moves: a mark is ready once the cursor leaves it, even with no further typing.
@@ -121,7 +121,7 @@ export default class CoreaderPlugin extends Plugin {
         model: model === "fast" ? this.data.settings.fastModel : this.data.settings.strongModel,
         // The spec's model fallback: a missing strong model falls back to the fast one.
         fallbackModel: model === "strong" ? this.data.settings.fastModel : undefined,
-        system: SKILLS["coreader-vault-standards"],
+        system: SKILLS["librarian"],
         cwd,
         signal,
         // Card and answer calls on the strong model sometimes take over a minute.
@@ -208,7 +208,6 @@ export default class CoreaderPlugin extends Plugin {
         return true;
       },
     });
-    this.addCommand({ id: "install-skills", name: "Install packaged skills into this vault", icon: "package", callback: () => void this.installSkills() });
   }
 
   private editorMenu(menu: Menu, editor: Editor, view: unknown) {
@@ -217,8 +216,8 @@ export default class CoreaderPlugin extends Plugin {
     const hasLink = !!this.linkTarget(editor, true);
     if (!hasLink && !(sel && file)) return;
     menu.addSeparator();
-    if (hasLink) menu.addItem((i) => i.setSection("coreader").setTitle("Link selection as atomic note").setIcon("link").onClick(() => this.makeLink(editor, true)));
-    if (sel && file) menu.addItem((i) => i.setSection("coreader").setTitle("Find connections for selection").setIcon("git-fork").onClick(() => void findConnections(this.ctx, file, editor, sel, sel)));
+    if (hasLink) menu.addItem((i) => i.setSection("anamnesis").setTitle("Link selection as atomic note").setIcon("link").onClick(() => this.makeLink(editor, true)));
+    if (sel && file) menu.addItem((i) => i.setSection("anamnesis").setTitle("Find connections for selection").setIcon("git-fork").onClick(() => void findConnections(this.ctx, file, editor, sel, sel)));
   }
 
   private linkTarget(editor: Editor, fromMenu = false) {
@@ -241,9 +240,9 @@ export default class CoreaderPlugin extends Plugin {
   }
 
   private async openPanel() {
-    const leaves = this.app.workspace.getLeavesOfType(VIEW_TYPE_COREADER);
+    const leaves = this.app.workspace.getLeavesOfType(VIEW_TYPE_ANAMNESIS);
     const leaf: WorkspaceLeaf = leaves[0] ?? this.app.workspace.getRightLeaf(false)!;
-    if (!leaves.length) await leaf.setViewState({ type: VIEW_TYPE_COREADER, active: false });
+    if (!leaves.length) await leaf.setViewState({ type: VIEW_TYPE_ANAMNESIS, active: false });
     this.app.workspace.revealLeaf(leaf);
   }
 
@@ -272,14 +271,14 @@ export default class CoreaderPlugin extends Plugin {
     const fresh = takeNewMarks(file.path, content, marks, closed ? null : at);
     if (fresh.some((m) => m.type === "link") && (this.data.pending.length || this.data.pendingRecall.length)) {
       // A new mark is a moment Anki may be open again: push what waited first.
-      this.markQueue = this.markQueue.then(() => flushWaiting(this.ctx)).catch((e) => console.error("co-reader", e));
+      this.markQueue = this.markQueue.then(() => flushWaiting(this.ctx)).catch((e) => console.error("anamnesis", e));
     }
     const lines = content.split("\n");
     for (const m of fresh) {
       if (m.type === "question") this.questions.ask({ file, q: m, paragraph: passageAround(lines, m.line) });
       // An unlabelled link waits on the reader's kind choice; it runs on its own so later marks are not held up.
-      else if (m.type === "link" && m.label === null) void handleLink(this.ctx, file, editor, m).catch((e) => console.error("co-reader", e));
-      else if (m.type === "link") this.markQueue = this.markQueue.then(() => handleLink(this.ctx, file, editor, m)).catch((e) => console.error("co-reader", e));
+      else if (m.type === "link" && m.label === null) void handleLink(this.ctx, file, editor, m).catch((e) => console.error("anamnesis", e));
+      else if (m.type === "link") this.markQueue = this.markQueue.then(() => handleLink(this.ctx, file, editor, m)).catch((e) => console.error("anamnesis", e));
     }
   }
 
@@ -322,18 +321,6 @@ export default class CoreaderPlugin extends Plugin {
     if (isSourceNote(this.ctx, f)) await finishSource(this.ctx, f);
   }
 
-  private async installSkills() {
-    let added = 0;
-    for (const s of SKILL_FILES) {
-      const path = `.agents/skills/${s.name}/SKILL.md`;
-      if (await this.app.vault.adapter.exists(path)) continue;
-      await this.app.vault.adapter.mkdir(`.agents/skills/${s.name}`);
-      await this.app.vault.adapter.write(path, s.text);
-      added++;
-    }
-    new Notice(added ? `Installed ${added} skill(s) into .agents/skills.` : "All packaged skills are already installed.");
-  }
-
   async saveSettings() {
     await this.saveData(this.data);
     this.refreshStatus(this.app.workspace.getActiveFile());
@@ -351,10 +338,10 @@ class AskModal extends Modal {
   }
   onOpen() {
     this.setTitle("Ask for a connection");
-    const label = this.contentEl.createEl("label", { text: "What connection are you looking for? Name one you have in mind, or ask in general.", attr: { for: "coreader-ask" } });
-    label.addClass("coreader-ask-label");
-    const input = this.contentEl.createEl("input", { type: "text", attr: { id: "coreader-ask" } });
-    input.addClass("coreader-ask-input");
+    const label = this.contentEl.createEl("label", { text: "What connection are you looking for? Name one you have in mind, or ask in general.", attr: { for: "anamnesis-ask" } });
+    label.addClass("anamnesis-ask-label");
+    const input = this.contentEl.createEl("input", { type: "text", attr: { id: "anamnesis-ask" } });
+    input.addClass("anamnesis-ask-input");
     new Setting(this.contentEl).addButton((b) => b.setButtonText("Ask").setCta().onClick(() => this.submit(input.value)));
     input.addEventListener("keydown", (e) => e.key === "Enter" && this.submit(input.value));
     input.focus();
@@ -366,8 +353,8 @@ class AskModal extends Modal {
   }
 }
 
-class CoreaderSettingTab extends PluginSettingTab {
-  constructor(app: App, private plugin: CoreaderPlugin) {
+class AnamnesisSettingTab extends PluginSettingTab {
+  constructor(app: App, private plugin: AnamnesisPlugin) {
     super(app, plugin);
   }
   display() {
@@ -378,7 +365,7 @@ class CoreaderSettingTab extends PluginSettingTab {
     new Setting(el).setName("omp path").setDesc("Absolute path to the omp binary that runs the agent.").addText((t) => t.setValue(s.ompPath).onChange((v) => ((s.ompPath = v.trim()), save())))
       .addButton((b) => b.setButtonText("Test").onClick(async () => {
         try {
-          await runJson({ ompPath: s.ompPath, model: s.fastModel, system: SKILLS["coreader-vault-standards"], cwd: "/tmp" }, "Reply ok=true.", { type: "object", properties: { ok: { type: "boolean" } }, required: ["ok"] }, (x) => x);
+          await runJson({ ompPath: s.ompPath, model: s.fastModel, system: SKILLS["librarian"], cwd: "/tmp" }, "Reply ok=true.", { type: "object", properties: { ok: { type: "boolean" } }, required: ["ok"] }, (x) => x);
           new Notice("omp works.");
         } catch (e) {
           new Notice(`omp test failed: ${(e as Error).message}`, 8000);
@@ -387,7 +374,7 @@ class CoreaderSettingTab extends PluginSettingTab {
     new Setting(el).setName("Fast model").setDesc("Kind guesses, names, notes, connections, property guesses.").addText((t) => t.setValue(s.fastModel).onChange((v) => ((s.fastModel = v.trim()), save())));
     new Setting(el).setName("Strong model").setDesc("Cards, answers, idea lists.").addText((t) => t.setValue(s.strongModel).onChange((v) => ((s.strongModel = v.trim()), save())));
     new Setting(el).setName("Atomic note folder").setDesc("Where new Atomic notes are saved.").addText((t) => t.setValue(s.atomicFolder).onChange((v) => ((s.atomicFolder = v.trim().replace(/\/$/, "")), save())));
-    new Setting(el).setName("Anki").setDesc("Cards go to the Co-reader deck, one subdeck per course or topic, through AnkiConnect.").addButton((b) => b.setButtonText("Test").onClick(async () => {
+    new Setting(el).setName("Anki").setDesc("Cards go to the Anamnesis deck, one subdeck per course or topic, through AnkiConnect.").addButton((b) => b.setButtonText("Test").onClick(async () => {
       try {
         const v = await this.plugin.ctx.anki<number>("version");
         new Notice(`AnkiConnect works (version ${v}).`);

@@ -24,7 +24,7 @@ From `.agents/state/specs/2026-12-15-project-goal.md`:
 |---|---|---|
 | Carries | Span, category by color (`GLOSSARY.md`) | Phrase, note name after rename |
 | Lacks | Note target | Category; agent classifies kind (spec Rule 1) |
-| Feeds now | Rule 4: Fact highlight to one Cloze (`2026-12-02-spec-live-coreader.md`) | Rule 2: atomic note from the sentence |
+| Feeds now | Rule 4: Fact highlight to one Cloze (`2026-12-02-spec-live-anamnesis.md`) | Rule 2: atomic note from the sentence |
 | FPCV03 | 12 highlights, no notes; kept apart from links | 13 links, 13 notes, 24 cards planned by kind (`dev/examples/exemplar-1/BREAKDOWN.md`) |
 
 The atomic step needs one idea, a kind, the source sentence, the heading and optionally a gist (`2026-12-01-rename-and-atomic-patterns.md` §5, §6). The card step needs one target, an angle, a kind to pick a shape, a stable ID and a source (`card-design.md`).

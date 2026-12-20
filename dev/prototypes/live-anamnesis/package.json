@@ -1,0 +1,7 @@
+{
+  "name": "live-anamnesis-prototype",
+  "private": true,
+  "type": "module",
+  "scripts": { "record": "bun record.ts", "stills": "bun record.ts --stills" },
+  "devDependencies": { "playwright": "^1.50.0" }
+}

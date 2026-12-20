@@ -26,7 +26,7 @@ An AI agent does the setup work. It works beside you in the note while you read.
 |---|---|---|
 | `obsidian-plugin/` | The `aieduc-annotate` plugin. `scripts/` holds its test harness. | Prod |
 | `dev/aieduc-testvault/` | Committed test vault with only the project's plugins | Dev |
-| `dev/prototypes/` | Feature prototypes, for example `live-coreader/` | Dev |
+| `dev/prototypes/` | Feature prototypes, for example `live-anamnesis/` | Dev |
 | `dev/examples/` | Worked examples of the expected output | Dev |
 | `docs/` | Class work: `assignment/`, `presentation/`, `report/`, `research/`, and `PROCESS-LOG.md` | Docs |
 | `.agents/skills/` | Project-only skills the coding agent loads here. `adhd-design` was built by Benjamin Jamal and is installed as is. | Agent |

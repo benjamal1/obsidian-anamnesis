@@ -1,6 +1,6 @@
 import type { Ease, KindStats, RecallStats, SourceStats, StatsSnapshot, WeakCard } from "../types";
 import type { AnkiCall } from "./connect";
-import { hasCoreaderTag } from "./guard";
+import { hasAnamnesisTag } from "./guard";
 import { ID_TAG_PREFIX, RECALL_TAG } from "./push";
 
 export interface CardInfoLite {
@@ -13,7 +13,7 @@ export interface CardInfoLite {
   queue?: number;
   type?: number;
   deckName?: string;
-  /** Caller found it with `tag:coreader::recall is:due`. */
+  /** Caller found it with `tag:anamnesis::recall is:due`. */
   isOverdue?: boolean;
 }
 
@@ -30,8 +30,8 @@ const WINDOW_MS = 30 * DAY_MS;
 const MIN_RETENTION_ANSWERS = 10;
 const REVIEW_TYPE = 1;
 const MANUAL_TYPE = 4;
-const SRC_PREFIX = "coreader::src::";
-const KIND_PREFIX = "coreader::kind::";
+const SRC_PREFIX = "anamnesis::src::";
+const KIND_PREFIX = "anamnesis::kind::";
 const EASE_NAMES = ["", "Again", "Hard", "Good", "Easy"];
 
 const tagValue = (tags: string[], prefix: string) =>
@@ -60,7 +60,7 @@ function groupBy(cards: CardInfoLite[], prefix: string): Map<string, CardInfoLit
   return new Map([...groups].sort(([a], [b]) => a.localeCompare(b)));
 }
 
-/** Per-source and per-kind retention, recall grades, and weak cards from Co-reader cards. Pure. */
+/** Per-source and per-kind retention, recall grades, and weak cards from Anamnesis cards. Pure. */
 export function computeStats(cards: CardInfoLite[], reviews: Record<number, ReviewLite[]>, now: number): StatsSnapshot {
   const sources: SourceStats[] = [...groupBy(cards, SRC_PREFIX)].map(([sourceSlug, group]) => {
     const recall = group.find(isRecall);
@@ -84,7 +84,7 @@ export function computeStats(cards: CardInfoLite[], reviews: Record<number, Revi
   }));
   const weak: WeakCard[] = studyCards.flatMap((card) => {
     const lastEase = (latest(answers(reviews[card.cardId]))?.ease ?? null) as Ease | null;
-    if (card.lapses < 2 && lastEase !== 1) return [];
+    if (card.lapses < 2) return [];
     return [
       {
         cardId: card.cardId,
@@ -121,16 +121,16 @@ interface AnkiCard {
 }
 
 /**
- * Reads every Co-reader card and its reviews from Anki, then computes the snapshot. Anki's `tag:coreader`
- * also matches child tags such as `coreader::src::x`; only notes with the exact `coreader` tag count.
+ * Reads every Anamnesis card and its reviews from Anki, then computes the snapshot. Anki's `tag:anamnesis`
+ * also matches child tags such as `anamnesis::src::x`; only notes with the exact `anamnesis` tag count.
  */
 export async function readStats(call: AnkiCall, now = Date.now()): Promise<StatsSnapshot> {
-  const found = await call<number[]>("findCards", { query: "tag:coreader" });
+  const found = await call<number[]>("findCards", { query: "tag:anamnesis" });
   if (!found.length) return computeStats([], {}, now);
   const allInfos = await chunked(found, (cards) => call<AnkiCard[]>("cardsInfo", { cards }));
   const noteIds = [...new Set(allInfos.map((c) => c.note))];
   const notes = await chunked(noteIds, (part) => call<{ noteId: number; tags: string[] }[]>("notesInfo", { notes: part }));
-  const tagsByNote = new Map(notes.filter((n) => hasCoreaderTag(n.tags)).map((n) => [n.noteId, n.tags]));
+  const tagsByNote = new Map(notes.filter((n) => hasAnamnesisTag(n.tags)).map((n) => [n.noteId, n.tags]));
   const infos = allInfos.filter((c) => tagsByNote.has(c.note));
   const ids = infos.map((c) => c.cardId);
   if (!ids.length) return computeStats([], {}, now);
