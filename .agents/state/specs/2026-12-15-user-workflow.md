@@ -1,4 +1,6 @@
-# Co-reader user workflow
+# Anamnesis user workflow
+
+> **Superseded.** The settled journey map (`2026-12-15-journey-map.md`) replaced this workflow: no `%%kind%%` typing, `/` commands with the explanation first, and cards only after the wrap-up. The current flow is Part 1 of `docs/diagrams/fileclass-maps.html`.
 
 **Date**: 2026-12-15
 **Status**: Confirmed and corrected by live testing on 2026-12-15 (`.agents/state/build/live-test.log`, demo run `dev/demo/`).
@@ -31,7 +33,7 @@ flowchart TD
     R3 --> R3a{Kind in atomic.md?}
     R3a -- no --> R3b[Note saved, kind blank, needs-review; panel offers Add kind]
     R3a -- yes --> R4[Atomic note created with properties 4.2 + 4.4a]
-    R4 --> R5[Cards pushed to Co-reader::class 4.4]
+    R4 --> R5[Cards pushed to Anamnesis::class 4.4]
     R5 --> R6{Blocked cards listed in panel with reason}
     R5 --> R7[8 s Undo]
     Q1[Reader writes a question comment] --> Q0[One at a time: a newer question waits as Next]
@@ -82,7 +84,7 @@ flowchart TD
 | 2 | Opens or adds a Source note | Binds `[global, type, subtype class]`, fills title, date, note-author, course, source; Fileclass inserts the remaining empty fields once; agent guesses empty authors, channel, dates | 4.4a | Steps 2, 2b |
 | 3 | Confirms or edits property guesses | Save writes them (lists for Multi fields); Skip drops them | 4.4a | Step 3 |
 | 4 | Sets depth in the panel | Stored in plugin data per source. Default: Guess first for a reading in a Class folder, else Explain | 4.3 | Steps 4, 2b |
-| 5 | Types `[[term]]%%kind%%` (kind list opens after `]]%%`) | When the cursor leaves the mark, or right after its closing `%%`: names the link `[[Name|term]]`, writes the Atomic note, gates and pushes cards to `Co-reader::<course>` | 4.0, 4.2, 4.4 | Step 5, demo scene 2 |
+| 5 | Types `[[term]]%%kind%%` (kind list opens after `]]%%`) | When the cursor leaves the mark, or right after its closing `%%`: names the link `[[Name|term]]`, writes the Atomic note, gates and pushes cards to `Anamnesis::<course>` | 4.0, 4.2, 4.4 | Step 5, demo scene 2 |
 | 6 | Types `[[term]]` with no label | Agent guesses; reader picks in the panel or in a menu at the link (V2); Later parks it | 4.0 | Step 6, demo scene 4, clips V2 |
 | 7 | Undoes within 8 s | Reverts the link, trashes the note, deletes its unstudied cards and any cards still waiting for Anki | UI rules | Step 7 |
 | 8 | Reads blocked cards in the panel | Each with the rule it broke; diagrams get an Image Occlusion hint and no cards | 4.4 | Step 8 |

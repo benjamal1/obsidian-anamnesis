@@ -2,7 +2,7 @@ import { ItemView } from "obsidian";
 import type { StatsSnapshot } from "../types";
 import { gradeWord, percent } from "./store";
 
-export const VIEW_TYPE_STATS = "coreader-stats";
+export const VIEW_TYPE_STATS = "anamnesis-stats";
 const MIN_REVIEWS = 10;
 
 export class StatsView extends ItemView {
@@ -13,7 +13,7 @@ export class StatsView extends ItemView {
   }
 
   getDisplayText(): string {
-    return "Co-reader stats";
+    return "Anamnesis stats";
   }
 
   getIcon(): string {
@@ -21,7 +21,7 @@ export class StatsView extends ItemView {
   }
 
   async onOpen(): Promise<void> {
-    this.contentEl.addClass("coreader-stats");
+    this.contentEl.addClass("anamnesis-stats");
     this.render();
   }
 
@@ -34,12 +34,12 @@ export class StatsView extends ItemView {
     const el = this.contentEl;
     el.empty();
     if (!this.data) {
-      el.createDiv({ cls: "coreader-muted", text: "No stats read from Anki yet." });
+      el.createDiv({ cls: "anamnesis-muted", text: "No stats read from Anki yet." });
       return;
     }
     const { s, titles } = this.data;
     if (s.totalReviews30d < MIN_REVIEWS) {
-      el.createDiv({ cls: "coreader-muted", text: `Stats appear after ${MIN_REVIEWS} reviews (now ${s.totalReviews30d}).` });
+      el.createDiv({ cls: "anamnesis-muted", text: `Stats appear after ${MIN_REVIEWS} reviews (now ${s.totalReviews30d}).` });
       return;
     }
     table(
@@ -59,12 +59,12 @@ export class StatsView extends ItemView {
       ["Kind", "Retention", "Reviews"],
       s.kinds.map((x) => [x.kind, percent(x.retention30d), String(x.reviews30d)]),
     );
-    el.createDiv({ cls: "coreader-muted coreader-small", text: "Last 30 days." });
+    el.createDiv({ cls: "anamnesis-muted anamnesis-small", text: "Last 30 days." });
   }
 }
 
 function table(parent: HTMLElement, caption: string, head: string[], rows: string[][]): void {
-  const t = parent.createEl("table", { cls: "coreader-table" });
+  const t = parent.createEl("table", { cls: "anamnesis-table" });
   t.createEl("caption", { text: caption });
   const tr = t.createEl("thead").createEl("tr");
   for (const h of head) tr.createEl("th", { text: h, attr: { scope: "col" } });

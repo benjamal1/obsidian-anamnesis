@@ -10,8 +10,8 @@ export class GuardError extends Error {
   }
 }
 
-export const COREADER_TAG = "coreader";
-export const COREADER_DECK = "Co-reader";
+export const ANAMNESIS_TAG = "anamnesis";
+export const ANAMNESIS_DECK = "Anamnesis";
 
 const READS = new Set([
   "apiReflect",
@@ -97,28 +97,28 @@ interface CardLite {
   deckName?: string;
 }
 
-export const isCoreaderDeck = (deck: unknown) =>
-  deck === COREADER_DECK || (typeof deck === "string" && deck.startsWith(`${COREADER_DECK}::`));
+export const isAnamnesisDeck = (deck: unknown) =>
+  deck === ANAMNESIS_DECK || (typeof deck === "string" && deck.startsWith(`${ANAMNESIS_DECK}::`));
 
-export const hasCoreaderTag = (tags: readonly string[] | undefined) =>
-  (tags ?? []).some((t) => t.toLowerCase() === COREADER_TAG);
+export const hasAnamnesisTag = (tags: readonly string[] | undefined) =>
+  (tags ?? []).some((t) => t.toLowerCase() === ANAMNESIS_TAG);
 
 const tagList = (tags: unknown): string[] => (Array.isArray(tags) ? tags : String(tags ?? "").split(/\s+/)).filter(Boolean);
 
 function addReason(note: unknown): string | null {
   if (!note || typeof note !== "object") return "a note is missing.";
   const deck = "deckName" in note ? note.deckName : undefined;
-  if (!isCoreaderDeck(deck)) return `deck "${String(deck)}" is outside ${COREADER_DECK}.`;
-  if (!hasCoreaderTag(tagList("tags" in note ? note.tags : undefined))) return `a note is missing the ${COREADER_TAG} tag.`;
+  if (!isAnamnesisDeck(deck)) return `deck "${String(deck)}" is outside ${ANAMNESIS_DECK}.`;
+  if (!hasAnamnesisTag(tagList("tags" in note ? note.tags : undefined))) return `a note is missing the ${ANAMNESIS_TAG} tag.`;
   return null;
 }
 
 function paramReason(action: string, p: Record<string, unknown>): string | null {
-  if (action === "changeDeck" && !isCoreaderDeck(p.deck)) return `deck "${String(p.deck)}" is outside ${COREADER_DECK}.`;
-  if (action === "removeTags" && hasCoreaderTag(tagList(p.tags))) return `the ${COREADER_TAG} tag cannot be removed.`;
+  if (action === "changeDeck" && !isAnamnesisDeck(p.deck)) return `deck "${String(p.deck)}" is outside ${ANAMNESIS_DECK}.`;
+  if (action === "removeTags" && hasAnamnesisTag(tagList(p.tags))) return `the ${ANAMNESIS_TAG} tag cannot be removed.`;
   const note = p.note;
-  if (action === "updateNote" && note && typeof note === "object" && "tags" in note && !hasCoreaderTag(tagList(note.tags)))
-    return `the new tags drop the ${COREADER_TAG} tag.`;
+  if (action === "updateNote" && note && typeof note === "object" && "tags" in note && !hasAnamnesisTag(tagList(note.tags)))
+    return `the new tags drop the ${ANAMNESIS_TAG} tag.`;
   return null;
 }
 
@@ -141,14 +141,14 @@ async function writeReason(call: AnkiCall, target: Target, p: Record<string, unk
   if (!ids.length) return null;
   const found = await touched(call, target, ids);
   if (typeof found === "string") return found;
-  if (found.notes.some((n) => !hasCoreaderTag(n.tags))) return `a touched note is not a ${COREADER_TAG} note.`;
+  if (found.notes.some((n) => !hasAnamnesisTag(n.tags))) return `a touched note is not a ${ANAMNESIS_TAG} note.`;
   // The reader may move a card to another deck in Anki; from then on it is theirs.
-  if (found.cards.some((c) => c.deckName !== undefined && !isCoreaderDeck(c.deckName))) return `a touched card is outside the ${COREADER_DECK} deck.`;
+  if (found.cards.some((c) => c.deckName !== undefined && !isAnamnesisDeck(c.deckName))) return `a touched card is outside the ${ANAMNESIS_DECK} deck.`;
   if (target.unstudied && found.cards.some((c) => (c.reps ?? 0) > 0)) return "a card of the note has already been studied.";
   return null;
 }
 
-/** Wraps an AnkiCall so it can only change Co-reader notes, and never a studied card's text. */
+/** Wraps an AnkiCall so it can only change Anamnesis notes, and never a studied card's text. */
 export function guarded(call: AnkiCall): AnkiCall {
   return async <T>(action: string, params: Record<string, unknown> = {}) => {
     if (READS.has(action)) return call<T>(action, params);
@@ -158,11 +158,11 @@ export function guarded(call: AnkiCall): AnkiCall {
       const notes: unknown = params.notes ?? [params.note];
       reason = Array.isArray(notes) ? (notes.map(addReason).find((r) => r !== null) ?? null) : "notes must be a list.";
     } else if (action === "createDeck") {
-      reason = isCoreaderDeck(params.deck) ? null : `deck "${String(params.deck)}" is outside ${COREADER_DECK}.`;
+      reason = isAnamnesisDeck(params.deck) ? null : `deck "${String(params.deck)}" is outside ${ANAMNESIS_DECK}.`;
     } else if (target) {
       reason = paramReason(action, params) ?? (await writeReason(call, target, params));
     } else {
-      reason = "this action is not allowed for Co-reader.";
+      reason = "this action is not allowed for Anamnesis.";
     }
     if (reason) throw new GuardError(action, reason);
     return call<T>(action, params);

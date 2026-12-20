@@ -2,13 +2,13 @@ import { describe, expect, test } from "bun:test";
 import type { AnkiCall } from "./connect";
 import { GuardError, guarded } from "./guard";
 
-/** Note 1: coreader, unstudied. Note 2: coreader, studied. Note 3: someone else's. */
+/** Note 1: anamnesis, unstudied. Note 2: anamnesis, studied. Note 3: someone else's. */
 function collection() {
   const notes: Record<number, { noteId: number; tags: string[]; cards: number[] }> = {
-    1: { noteId: 1, tags: ["coreader", "coreader::src::winner"], cards: [11] },
-    2: { noteId: 2, tags: ["Coreader"], cards: [21] },
+    1: { noteId: 1, tags: ["anamnesis", "anamnesis::src::winner"], cards: [11] },
+    2: { noteId: 2, tags: ["Anamnesis"], cards: [21] },
     3: { noteId: 3, tags: ["biology"], cards: [31] },
-    4: { noteId: 4, tags: ["coreader"], cards: [41] },
+    4: { noteId: 4, tags: ["anamnesis"], cards: [41] },
   };
   const cards: Record<number, { cardId: number; note: number; reps: number; deckName?: string }> = {
     11: { cardId: 11, note: 1, reps: 0 },
@@ -26,7 +26,7 @@ function collection() {
   return { call: guarded(raw), reached };
 }
 
-const good = { deckName: "Co-reader::EDUC1485", modelName: "Cloze", fields: {}, tags: ["coreader", "anki-id::a.b"] };
+const good = { deckName: "Anamnesis::EDUC1485", modelName: "Cloze", fields: {}, tags: ["anamnesis", "anki-id::a.b"] };
 
 async function refused(run: (call: AnkiCall) => Promise<unknown>, write: string) {
   const { call, reached } = collection();
@@ -46,46 +46,46 @@ describe("guarded: reads and reviews", () => {
 });
 
 describe("guarded: adding notes", () => {
-  test("a Co-reader note passes", () => allowed((c) => c("addNotes", { notes: [good] }), "addNotes"));
-  test("deck Co-reader itself passes", () =>
-    allowed((c) => c("addNote", { note: { ...good, deckName: "Co-reader" } }), "addNote"));
-  test("a deck outside Co-reader is refused", () =>
-    refused((c) => c("addNotes", { notes: [good, { ...good, deckName: "Co-readers" }] }), "addNotes"));
-  test("a note without the coreader tag is refused", () =>
-    refused((c) => c("addNote", { note: { ...good, tags: ["coreader::src::x"] } }), "addNote"));
+  test("an Anamnesis note passes", () => allowed((c) => c("addNotes", { notes: [good] }), "addNotes"));
+  test("deck Anamnesis itself passes", () =>
+    allowed((c) => c("addNote", { note: { ...good, deckName: "Anamnesis" } }), "addNote"));
+  test("a deck outside Anamnesis is refused", () =>
+    refused((c) => c("addNotes", { notes: [good, { ...good, deckName: "Anamnesiss" }] }), "addNotes"));
+  test("a note without the anamnesis tag is refused", () =>
+    refused((c) => c("addNote", { note: { ...good, tags: ["anamnesis::src::x"] } }), "addNote"));
   test("the canAdd checks are held to the same rule", () =>
     refused((c) => c("canAddNotesWithErrorDetail", { notes: [{ ...good, deckName: "Default" }] }), "canAddNotesWithErrorDetail"));
-  test("createDeck outside Co-reader is refused", () => refused((c) => c("createDeck", { deck: "Default::x" }), "createDeck"));
-  test("createDeck inside Co-reader passes", () => allowed((c) => c("createDeck", { deck: "Co-reader::_test" }), "createDeck"));
+  test("createDeck outside Anamnesis is refused", () => refused((c) => c("createDeck", { deck: "Default::x" }), "createDeck"));
+  test("createDeck inside Anamnesis passes", () => allowed((c) => c("createDeck", { deck: "Anamnesis::_test" }), "createDeck"));
 });
 
 describe("guarded: changing existing notes", () => {
   const fields = (id: number) => ({ note: { id, fields: { Text: "x" } } });
-  test("updating an unstudied coreader note passes", () => allowed((c) => c("updateNoteFields", fields(1)), "updateNoteFields"));
-  test("updating a studied coreader note is refused", () => refused((c) => c("updateNoteFields", fields(2)), "updateNoteFields"));
+  test("updating an unstudied anamnesis note passes", () => allowed((c) => c("updateNoteFields", fields(1)), "updateNoteFields"));
+  test("updating a studied anamnesis note is refused", () => refused((c) => c("updateNoteFields", fields(2)), "updateNoteFields"));
   test("updating someone else's note is refused", () => refused((c) => c("updateNoteFields", fields(3)), "updateNoteFields"));
   test("updating a missing note is refused", () => refused((c) => c("updateNote", fields(99)), "updateNote"));
-  test("updateNote that drops the coreader tag is refused", () =>
+  test("updateNote that drops the anamnesis tag is refused", () =>
     refused((c) => c("updateNote", { note: { id: 1, tags: ["other"] } }), "updateNote"));
-  test("deleting an unstudied coreader note passes", () => allowed((c) => c("deleteNotes", { notes: [1] }), "deleteNotes"));
+  test("deleting an unstudied anamnesis note passes", () => allowed((c) => c("deleteNotes", { notes: [1] }), "deleteNotes"));
   test("deleting when any note is studied is refused", () => refused((c) => c("deleteNotes", { notes: [1, 2] }), "deleteNotes"));
   test("deleting someone else's note is refused", () => refused((c) => c("deleteNotes", { notes: [3] }), "deleteNotes"));
-  test("deleting a coreader note whose card the reader moved to another deck is refused (B3)", () => refused((c) => c("deleteNotes", { notes: [4] }), "deleteNotes"));
+  test("deleting an anamnesis note whose card the reader moved to another deck is refused (B3)", () => refused((c) => c("deleteNotes", { notes: [4] }), "deleteNotes"));
   test("ids that are not numbers are refused", () => refused((c) => c("deleteNotes", { notes: "1" }), "deleteNotes"));
-  test("tagging a studied coreader note passes", () =>
-    allowed((c) => c("addTags", { notes: [2], tags: "coreader::test" }), "addTags"));
+  test("tagging a studied anamnesis note passes", () =>
+    allowed((c) => c("addTags", { notes: [2], tags: "anamnesis::test" }), "addTags"));
   test("tagging someone else's note is refused", () => refused((c) => c("addTags", { notes: [3], tags: "x" }), "addTags"));
-  test("removing the coreader tag is refused", () =>
-    refused((c) => c("removeTags", { notes: [1], tags: "coreader other" }), "removeTags"));
+  test("removing the anamnesis tag is refused", () =>
+    refused((c) => c("removeTags", { notes: [1], tags: "anamnesis other" }), "removeTags"));
 });
 
 describe("guarded: card writes", () => {
-  test("setDueDate on a studied coreader card is refused", () => refused((c) => c("setDueDate", { cards: [21], days: "1!" }), "setDueDate"));
+  test("setDueDate on a studied anamnesis card is refused", () => refused((c) => c("setDueDate", { cards: [21], days: "1!" }), "setDueDate"));
   test("setDueDate on someone else's card is refused", () =>
     refused((c) => c("setDueDate", { cards: [11, 31], days: "1!" }), "setDueDate"));
   test("setDueDate on a missing card is refused", () => refused((c) => c("setDueDate", { cards: [999], days: "1" }), "setDueDate"));
   test("suspending someone else's card is refused", () => refused((c) => c("suspend", { cards: [31] }), "suspend"));
-  test("moving a card out of Co-reader is refused", () =>
+  test("moving a card out of Anamnesis is refused", () =>
     refused((c) => c("changeDeck", { cards: [11], deck: "Default" }), "changeDeck"));
 });
 

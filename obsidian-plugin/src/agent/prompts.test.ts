@@ -89,10 +89,8 @@ describe("reply checks that depend on the request", () => {
       sourceAuthor: "Langdon Winner",
       heading: "Technical Arrangements as Forms of Order",
       missedPicks: [],
-      titleFormat: "<Subject>-<Predicate>",
-      titleExample: "Moses-LowBridges",
     });
     expect(call.prompt).toContain("[[111026-Winner1980#Technical Arrangements as Forms of Order]]");
-    expect(call.system).toBe(SKILLS["coreader-vault-standards"]);
+    expect(call.system).toBe(SKILLS["librarian"]);
   });
 });

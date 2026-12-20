@@ -25,10 +25,10 @@ Ground every Fileclass claim or suggestion in the [Fileclass docs](https://mdelo
 
 Use the `diagram-design` skill for any diagram Benjamin reviews or uses as a spec: user flows, data models, trees of choices.
 
-Also reach for it when Benjamin has the context and requirements but not the structure: he knows what should happen and what the data holds, but not how to organize it into a spec or plan. Turn what he gives you into the structure that fits, such as a user flow for behavior or a data model for what each class owns. Then iterate on it with him in `show-me` until he approves it.
+Also reach for it when Benjamin has the context and requirements but not the structure: he knows what should happen and what the data holds, but not how to organize it into a spec or plan. Turn what he gives you into the structure that fits, such as a user flow for behavior or a data model for what each class owns. Then iterate on it with him on CoInk until he approves it.
 
-- Write one self-contained HTML file in `docs/diagrams/` and open it for annotation in the `show-me` workspace. CoInk file cards are not ready for review yet.
-- Show every option and branch, so he can audit it. Lay it out so no lines cross. A shared choice repeats under each parent.
+- Write one self-contained HTML file in `docs/diagrams/` and show it on the **EDUC Proj** CoInk board as a file card with ink, pins, and edits on. Read his marks back from the card.
+- Show every option and branch, so he can audit it. Lay it out so no lines cross. Show a shared class once; when that would cross lines, use a table of where it applies.
 - Use the skill's presentation type sizes, so labels read at 100%.
 - Before showing it, `self_check.py` and `verify_geometry.py` from the skill report nothing, and you have rendered it and looked.
 
@@ -54,6 +54,6 @@ The task board is the CoInk board **EDUC Proj** (`boardId: yqGBDae7Ivj1`, https:
 
 - Start each session with `list_comments` for this board and handle every pin that needs a response; reply with what you did.
 - Read the board with `get_board_overview`. Benjamin writes with a pencil, so read his ink with `read_handwriting` or `read_region`.
-- Tasks are stickies in columns: Current state, Plan to finish, Waiting on you, Doing, Todo, Later, Stale?. Move a sticky between columns to change its state; never delete his ink.
+- Tasks are stickies in columns: Current state, Plan to finish, Waiting on you, Doing, Todo, Later, Stale?. Move a sticky between columns to change its state. Delete his ink once you have responded to it; leave ink you have not handled.
 - Keep card IDs (`AE-T7`) stable and put the ID at the start of the sticky text.
 - Place new stickies in empty space, 40+ units from other elements. Pass `agentName: Claude` on every write.

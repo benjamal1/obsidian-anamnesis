@@ -21,7 +21,7 @@ The open item in 4.3a ("whether AnkiConnect can set the recall card due the next
 
 ## Setup that makes stats usable
 
-Every pushed card gets tags: `coreader::src::<source-slug>` and `coreader::kind::<kind>`. The recall card also gets `coreader::recall`. Then one `findCards` query returns the cards of any source or kind. The recall card stays in Anki after use. Deleting it would erase its history.
+Every pushed card gets tags: `anamnesis::src::<source-slug>` and `anamnesis::kind::<kind>`. The recall card also gets `anamnesis::recall`. Then one `findCards` query returns the cards of any source or kind. The recall card stays in Anki after use. Deleting it would erase its history.
 
 ## Card-level rules
 
@@ -39,7 +39,7 @@ Every pushed card gets tags: `coreader::src::<source-slug>` and `coreader::kind:
 
 ## When it reads, and what he sees
 
-- **When:** on Obsidian start and when he opens a source note, at most once per Anki day. Query: `tag:coreader rated:N`, where N = days since the last check. Anki closed: silent, retry next time. No background timer; Anki is often closed.
+- **When:** on Obsidian start and when he opens a source note, at most once per Anki day. Query: `tag:anamnesis rated:N`, where N = days since the last check. Anki closed: silent, retry next time. No background timer; Anki is often closed.
 - **Panel, top:** "To do" lines from rules 1 to 3, each one tap.
 - **Source note:** one line, e.g. "Recall: Hard (Dec 16). Retention 82% (24 reviews). 3 ideas to check."
 - **Stats view:** a table of sources and kinds with retention, on demand only.

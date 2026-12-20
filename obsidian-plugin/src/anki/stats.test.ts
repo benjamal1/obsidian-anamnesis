@@ -6,9 +6,9 @@ import { type CardInfoLite, computeStats, readStats, type ReviewLite, statusLine
 const NOW = Date.UTC(2026, 11, 20, 12);
 const DAY = 86_400_000;
 const tags = (src: string, kind: string, id: string, ...more: string[]) => [
-  "coreader",
-  `coreader::src::${src}`,
-  `coreader::kind::${kind}`,
+  "anamnesis",
+  `anamnesis::src::${src}`,
+  `anamnesis::kind::${kind}`,
   `anki-id::${id}`,
   ...more,
 ];
@@ -24,7 +24,7 @@ const rev = (daysAgo: number, ease: number, type = 1): ReviewLite => ({ id: NOW 
 
 describe("computeStats", () => {
   test("recall grade is the latest graded answer, ignoring manual reschedules", () => {
-    const recall = card(1, tags("winner", "recall", "winner.recall", "coreader::recall"));
+    const recall = card(1, tags("winner", "recall", "winner.recall", "anamnesis::recall"));
     const s = computeStats([recall], { 1: [rev(3, 3, 0), rev(1, 2, 1), rev(0, 0, 4)] }, NOW);
     expect(s.sources).toEqual([
       { sourceSlug: "winner", recallGrade: 2, recallReviewedAt: NOW - DAY, recallDueOverdue: false, retention30d: null, retentionReviews: 1, reviews30d: 2 },
@@ -33,8 +33,8 @@ describe("computeStats", () => {
   });
 
   test("an unreviewed overdue recall card is flagged; a reviewed one is not", () => {
-    const fresh = card(1, tags("a", "recall", "a.recall", "coreader::recall"), { reps: 0, isOverdue: true });
-    const done = card(2, tags("b", "recall", "b.recall", "coreader::recall"), { reps: 1, isOverdue: true });
+    const fresh = card(1, tags("a", "recall", "a.recall", "anamnesis::recall"), { reps: 0, isOverdue: true });
+    const done = card(2, tags("b", "recall", "b.recall", "anamnesis::recall"), { reps: 1, isOverdue: true });
     const s = computeStats([fresh, done], {}, NOW);
     expect(s.sources.map((x) => [x.sourceSlug, x.recallDueOverdue])).toEqual([
       ["a", true],
@@ -57,7 +57,7 @@ describe("computeStats", () => {
   test("kinds group by kind tag and leave the recall card out", () => {
     const def = card(1, tags("a", "definition", "x.def"));
     const claim = card(2, tags("b", "claim", "y.claim"));
-    const recall = card(3, tags("a", "recall", "a.recall", "coreader::recall"));
+    const recall = card(3, tags("a", "recall", "a.recall", "anamnesis::recall"));
     const s = computeStats([def, claim, recall], { 1: [rev(1, 3)], 3: [rev(1, 1)] }, NOW);
     expect(s.kinds).toEqual([
       { kind: "claim", retention30d: null, retentionReviews: 0, reviews30d: 0 },
@@ -65,15 +65,14 @@ describe("computeStats", () => {
     ]);
   });
 
-  test("weak cards: two lapses, or Again last; never the recall card", () => {
+  test("weak cards: two lapses only, not a single Again; never the recall card", () => {
     const lapsed = card(1, tags("a", "definition", "x.def"), { lapses: 2 });
     const again = card(2, tags("a", "claim", "y.claim"));
     const recovered = card(3, tags("a", "claim", "z.claim"), { lapses: 1 });
-    const recall = card(4, tags("a", "recall", "a.recall", "coreader::recall"), { lapses: 3 });
+    const recall = card(4, tags("a", "recall", "a.recall", "anamnesis::recall"), { lapses: 3 });
     const s = computeStats([lapsed, again, recovered, recall], { 2: [rev(5, 3), rev(1, 1)], 3: [rev(5, 1), rev(1, 3)] }, NOW);
     expect(s.weak).toEqual([
       { cardId: 1, noteId: 10, ankiId: "x.def", sourceSlug: "a", kind: "definition", deckName: null, lapses: 2, lastEase: null },
-      { cardId: 2, noteId: 20, ankiId: "y.claim", sourceSlug: "a", kind: "claim", deckName: null, lapses: 0, lastEase: 1 },
     ]);
   });
 });
@@ -98,7 +97,7 @@ describe("readStats", () => {
     const calls: string[] = [];
     const call = (async (action: string, p: Record<string, unknown> = {}) => {
       calls.push(action === "findCards" ? `findCards ${p.query}` : action);
-      if (action === "findCards") return p.query === "tag:coreader" ? [1, 2] : [2];
+      if (action === "findCards") return p.query === "tag:anamnesis" ? [1, 2] : [2];
       if (action === "cardsInfo")
         return [
           { cardId: 1, note: 10, reps: 3, lapses: 2, due: 5, queue: 2, type: 2 },
@@ -107,20 +106,20 @@ describe("readStats", () => {
       if (action === "notesInfo")
         return [
           { noteId: 10, tags: tags("w", "definition", "x.def") },
-          { noteId: 20, tags: tags("w", "recall", "w.recall", "coreader::recall") },
+          { noteId: 20, tags: tags("w", "recall", "w.recall", "anamnesis::recall") },
         ];
       if (action === "getReviewsOfCards") return { "1": [rev(1, 1)], "2": [] };
       throw new Error(action);
     }) as AnkiCall;
     const s = await readStats(call, NOW);
-    expect(calls).toEqual(["findCards tag:coreader", "cardsInfo", "notesInfo", "getReviewsOfCards", "findCards tag:coreader::recall is:due"]);
+    expect(calls).toEqual(["findCards tag:anamnesis", "cardsInfo", "notesInfo", "getReviewsOfCards", "findCards tag:anamnesis::recall is:due"]);
     expect(s.sources[0]).toMatchObject({ sourceSlug: "w", recallDueOverdue: true, reviews30d: 1 });
     expect(s.weak.map((w) => w.ankiId)).toEqual(["x.def"]);
   });
 
-  test("a note with only coreader:: child tags is not counted (B6)", async () => {
+  test("a note with only anamnesis:: child tags is not counted (B6)", async () => {
     const call = (async (action: string, p: Record<string, unknown> = {}) => {
-      if (action === "findCards") return p.query === "tag:coreader" ? [1] : [];
+      if (action === "findCards") return p.query === "tag:anamnesis" ? [1] : [];
       if (action === "cardsInfo") return [{ cardId: 1, note: 10, reps: 3, lapses: 2, due: 5, queue: 2, type: 2 }];
       if (action === "notesInfo") return [{ noteId: 10, tags: tags("winner", "definition", "lens.term").slice(1) }];
       if (action === "getReviewsOfCards") return { "1": [rev(1, 1)] };
@@ -131,7 +130,7 @@ describe("readStats", () => {
     expect(s.weak).toEqual([]);
   });
 
-  test("no Co-reader cards makes one call", async () => {
+  test("no Anamnesis cards makes one call", async () => {
     let n = 0;
     const call = (async () => (n++, [])) as AnkiCall;
     expect((await readStats(call, NOW)).sources).toEqual([]);

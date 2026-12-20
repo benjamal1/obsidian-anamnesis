@@ -8,8 +8,8 @@ describe("makeAnki", () => {
       sent = body;
       return JSON.stringify({ result: [1, 2], error: null });
     });
-    expect(await call<number[]>("findNotes", { query: "tag:coreader" })).toEqual([1, 2]);
-    expect(JSON.parse(sent)).toEqual({ action: "findNotes", version: 6, params: { query: "tag:coreader" } });
+    expect(await call<number[]>("findNotes", { query: "tag:anamnesis" })).toEqual([1, 2]);
+    expect(JSON.parse(sent)).toEqual({ action: "findNotes", version: 6, params: { query: "tag:anamnesis" } });
   });
 
   test("an AnkiConnect error becomes AnkiError", async () => {

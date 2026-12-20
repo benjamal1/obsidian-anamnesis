@@ -2,7 +2,7 @@
 
 Benjamin's ink: "You need a plan/skill for making good anki cards. I have done a lot of research on this... Refinement may be needed."
 
-Decision: the packaged card skill is a new `coreader-cards` skill built from two of his existing pieces. The rule text starts from `~/agent-config/skills/active-teaching/references/cards.md` (it already pushes straight to Anki with no approval). The scripts come from `~/agent-config/skills/anki/scripts/` (`anki_connect.py`, `anki_push.py`, `anki_pull.py`, `anki_stats.py`, with tests). The vault `anki` skill and `cloze_store.py` are not packaged. Their CSV, SQLite and approval steps do not fit the new workflow. Their quality rules move into the new skill.
+Decision: the packaged card skill is a new `anamnesis-cards` skill built from two of his existing pieces. The rule text starts from `~/agent-config/skills/active-teaching/references/cards.md` (it already pushes straight to Anki with no approval). The scripts come from `~/agent-config/skills/anki/scripts/` (`anki_connect.py`, `anki_push.py`, `anki_pull.py`, `anki_stats.py`, with tests). The vault `anki` skill and `cloze_store.py` are not packaged. Their CSV, SQLite and approval steps do not fit the new workflow. Their quality rules move into the new skill.
 
 ## What I found
 
@@ -25,12 +25,12 @@ Decision: the packaged card skill is a new `coreader-cards` skill built from two
 - Low counts per kind; stable ID `<note-slug>.<prompt-slug>` in the note's `anki-ids`.
 - Stats point at cards to look at; they never change scheduling.
 
-## What must change for Co-reader
+## What must change for Anamnesis
 
 1. **Kinds.** Add rows for claim, argument and person. Drop fact and question rows (question is a Reader comment, not a kind).
 2. **No confirm step, so the gate is code, not judgment.** `anki_push.py validate` must block a card that has: more than one deletion; a deletion with `{}`, `::` or `$`; a yes/no answer; a prompt over 30 words or an answer over 20; a `Why` card without `Must mention`; Extra that contains the answer; a missing source or kind tag; more cards for a note than its kind allows. Blocked cards are not pushed. The panel lists them with the reason. The agent also runs the five-question self-check from `cards.md` before validation.
 3. **Push, not CSV.** AnkiConnect v6 through `anki_push.py`. No CSV, no SQLite ledger, no approve command.
-4. **Tags.** Every card gets `coreader::src::<source-slug>`, `coreader::kind::<kind>` and `anki-id::<id>`. The recall card adds `coreader::recall`.
+4. **Tags.** Every card gets `anamnesis::src::<source-slug>`, `anamnesis::kind::<kind>` and `anki-id::<id>`. The recall card adds `anamnesis::recall`.
 5. **Never change a started card.** Before any update, the push reads `cardsInfo`. If any card of the note has `reps > 0` or is not new, the update is refused and logged. Only never-reviewed cards may be reworded. The existing `mod` check (his own Anki edits win) stays.
 6. **Source recall card.** One per source, note type Basic (not Cloze, because its back is a list). Front: "What do you remember from <Source>?" Back: the agent's idea list, his links marked. After adding, `setDueDate` with `days: "1!"`. Never deleted. `anki_push.py` needs Basic support for this one card.
 7. **New angle for weak cards.** A card with 2+ lapses, or whose last review was Again, flags its atomic note. The agent offers one new card from a lens the note does not have yet (order: contrast, new case, cause, significance). He confirms it in the panel. The new card gets id `<note-slug>.<lens>-n`. The old card is never touched. No new card if the note already has its kind's maximum plus one.

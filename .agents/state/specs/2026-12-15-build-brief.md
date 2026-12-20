@@ -1,4 +1,4 @@
-# Build brief: Co-reader, first full build and demo
+# Build brief: Anamnesis, first full build and demo
 
 **Date**: 2026-12-15
 **Status**: Go given 2026-12-15. Rewrite the spec, then build straight through to the demo.
@@ -13,7 +13,7 @@ Workflow to show end to end: open a Source note, properties filled (4.4a), mark 
 
 ## Order of work
 
-1. Rewrite the spec from the project goal, the research and this brief, using the `specification-writing` skill. Save it as `.agents/state/specs/2026-12-15-spec-coreader.md`. No approval stop.
+1. Rewrite the spec from the project goal, the research and this brief, using the `specification-writing` skill. Save it as `.agents/state/specs/2026-12-15-spec-anamnesis.md`. No approval stop.
 2. Build by orchestration: split the work into slices and run subagents on them.
 3. Test: software tests (unit, integration and the rest that fit) and live testing in the test vault.
 4. Live testing refines and completes the workflow map (`.agents/state/specs/2026-12-15-user-workflow.md`). Update it and the CoInk diagram when it changes.
@@ -25,8 +25,8 @@ Workflow to show end to end: open a Source note, properties filled (4.4a), mark 
 | Decision | Why |
 |---|---|
 | Build in `dev/aieduc-testvault/` only | Benjamin's real vault is not touched until he tests it himself |
-| Push to Benjamin's real Anki, never touching cards already there | His call, 2026-12-15. New cards go into one fixed deck `Co-reader` with one subdeck per class or topic (`Co-reader::EDUC1485`). |
-| The agent may delete cards it created (tagged `coreader`) that he has not studied | His call, 2026-12-15, for cleanup after tests and the demo |
+| Push to Benjamin's real Anki, never touching cards already there | His call, 2026-12-15. New cards go into one fixed deck `Anamnesis` with one subdeck per class or topic (`Anamnesis::EDUC1485`). |
+| The agent may delete cards it created (tagged `anamnesis`) that he has not studied | His call, 2026-12-15, for cleanup after tests and the demo |
 | Remove `rating` from the fileClass definitions (test vault now, real vault when he tests). Fill `date-watched` and `release-date` when the source gives them. | His call, 2026-12-15 |
 | `adhd-design` was built by Benjamin | Credit it as his |
 | Pipeline skills ship inside the plugin (4.5): card skill, answer skill, vault-standards skill, recall skill | OQ-11 |
@@ -48,10 +48,10 @@ Workflow to show end to end: open a Source note, properties filled (4.4a), mark 
 ## Demo video
 
 - Real Obsidian with the test vault, driven by the agent acting as the reader. Obsidian is Electron, so it can be driven through its remote debugging port. The reader's marks are typed into the note at reading pace.
-- Real calls to the agent and to his real Anki (`Co-reader` deck only). No mocked output.
+- Real calls to the agent and to his real Anki (`Anamnesis` deck only). No mocked output.
 - One source note of one type for the main run (a course reading). Short clips of a second type (a lecture or video transcript) where behavior differs by source.
 - Where there are 2 or 3 versions, each version gets its own clip.
-- Output: `dev/demo/coreader-demo.mp4`, plus `dev/demo/index.html`, a review page with the video and one section per scene. The page loads `docs/presentation/comments.js` so Benjamin can pin comments to each scene.
+- Output: `dev/demo/anamnesis-demo.mp4`, plus `dev/demo/index.html`, a review page with the video and one section per scene. The page loads `docs/presentation/comments.js` so Benjamin can pin comments to each scene.
 
 ## Edge cases
 
@@ -72,16 +72,16 @@ The agent finds them with `interrogate`, adds a recommendation to each, and logs
 
 ## Success criteria
 
-- [ ] Features 4.0 to 4.5, 4.3a and 4.4a run in the test vault against the `Co-reader` deck in his Anki.
+- [ ] Features 4.0 to 4.5, 4.3a and 4.4a run in the test vault against the `Anamnesis` deck in his Anki.
 - [ ] The workflow map lists every action a reader can take, and live testing has confirmed or corrected each one.
 - [ ] The demo video shows the full workflow in one run, plus clips for each set of versions.
 - [ ] The review page loads and takes comments per scene.
 - [ ] The decision log lists every judgment call, and every set of versions with what differs.
-- [ ] Nothing was written to Benjamin's real vault, and no Anki card outside the `coreader` tag was changed.
+- [ ] Nothing was written to Benjamin's real vault, and no Anki card outside the `anamnesis` tag was changed.
 
 ## References
 
 - `.agents/state/specs/2026-12-15-project-goal.md`
 - `.agents/state/research/2026-12-15-*.md`
 - `obsidian-plugin/` (existing plugin and harness)
-- `dev/prototypes/live-coreader/` (the Dec 2 prototype and its `record.ts`)
+- `dev/prototypes/live-anamnesis/` (the Dec 2 prototype and its `record.ts`)

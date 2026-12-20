@@ -106,7 +106,7 @@ class FakeAnki {
   }) as AnkiCall;
 }
 
-const ctx: PushContext = { deck: "Co-reader::EDUC1485", sourceSlug: "winner-1980", kind: "definition", notePath: "Atomic Notes/Lens.md" };
+const ctx: PushContext = { deck: "Anamnesis::EDUC1485", sourceSlug: "winner-1980", kind: "definition", notePath: "Atomic Notes/Lens.md" };
 const cards: CardDraft[] = [
   { id: "lens.term", text: "A tool that shapes what you see is a {{c1::lens}}.\nSecond line", extra: "Common error: x < y & z" },
   { id: "lens_old.contrast", text: "Unlike a window, a lens {{c1::bends}} light.", extra: "" },
@@ -126,21 +126,21 @@ describe("ankiHtml", () => {
 });
 
 describe("pushCards", () => {
-  test("adds Cloze notes with Co-reader tags, HTML fields and the note link", async () => {
+  test("adds Cloze notes with Anamnesis tags, HTML fields and the note link", async () => {
     const anki = new FakeAnki();
     const result = await pushCards(guarded(anki.call), cards, ctx, "BJ Vault");
     expect(result.exists).toEqual([]);
     expect(result.failed).toEqual([]);
     expect(result.added.map((a) => a.id)).toEqual(["lens.term", "lens_old.contrast"]);
     const note = anki.notes.get(result.added[0].noteId) as FakeNote;
-    expect(note.deckName).toBe("Co-reader::EDUC1485");
+    expect(note.deckName).toBe("Anamnesis::EDUC1485");
     expect(note.modelName).toBe("Cloze");
-    expect(note.tags).toEqual(["coreader", "coreader::src::winner-1980", "coreader::kind::definition", "anki-id::lens.term"]);
+    expect(note.tags).toEqual(["anamnesis", "anamnesis::src::winner-1980", "anamnesis::kind::definition", "anki-id::lens.term"]);
     expect(note.fields.Text).toBe("A tool that shapes what you see is a {{c1::lens}}.<br>Second line");
     expect(note.fields["Back Extra"]).toBe(
       'Common error: x &lt; y &amp; z<br><a href="obsidian://open?vault=BJ%20Vault&amp;file=Atomic%20Notes%2FLens.md">note</a>',
     );
-    expect(anki.decks.has("Co-reader::EDUC1485")).toBe(true);
+    expect(anki.decks.has("Anamnesis::EDUC1485")).toBe(true);
   });
 
   test("skips ids already in Anki and touches nothing of theirs", async () => {
@@ -158,7 +158,7 @@ describe("pushCards", () => {
     expect(result.failed).toEqual([{ id: "lens.term-copy", reason: "cannot create note because it is a duplicate" }]);
   });
 
-  test("a deck outside Co-reader never reaches Anki", async () => {
+  test("a deck outside Anamnesis never reaches Anki", async () => {
     const anki = new FakeAnki();
     await expect(pushCards(guarded(anki.call), cards, { ...ctx, deck: "Default" })).rejects.toBeInstanceOf(GuardError);
     expect(anki.notes.size).toBe(0);
@@ -166,7 +166,7 @@ describe("pushCards", () => {
 });
 
 describe("pushRecallCard", () => {
-  const input = { deck: "Co-reader::EDUC1485", sourceSlug: "winner-1980", sourceTitle: "Do Artifacts Have Politics?", front: "", back: "Bridges\nNuclear power", id: "winner-1980.recall" };
+  const input = { deck: "Anamnesis::EDUC1485", sourceSlug: "winner-1980", sourceTitle: "Do Artifacts Have Politics?", front: "", back: "Bridges\nNuclear power", id: "winner-1980.recall" };
 
   test("adds a Basic card due tomorrow with the recall tags", async () => {
     const anki = new FakeAnki();
@@ -176,10 +176,10 @@ describe("pushRecallCard", () => {
     expect(note.modelName).toBe("Basic");
     expect(note.fields).toEqual({ Front: "What do you remember from Do Artifacts Have Politics?", Back: "Bridges<br>Nuclear power" });
     expect(note.tags).toEqual([
-      "coreader",
-      "coreader::recall",
-      "coreader::src::winner-1980",
-      "coreader::kind::recall",
+      "anamnesis",
+      "anamnesis::recall",
+      "anamnesis::src::winner-1980",
+      "anamnesis::kind::recall",
       "anki-id::winner-1980.recall",
     ]);
     expect(anki.cards.get(r.cardIds[0])).toMatchObject({ queue: 2, interval: 1 });
@@ -194,7 +194,7 @@ describe("pushRecallCard", () => {
     expect(anki.log.filter((a) => !["findNotes", "notesInfo", "cardsInfo"].includes(a))).toEqual([]);
   });
 
-  test("a foreign note with the same anki-id is not ours: a Co-reader card is still added (B4)", async () => {
+  test("a foreign note with the same anki-id is not ours: an Anamnesis card is still added (B4)", async () => {
     const anki = new FakeAnki();
     const foreign = anki.seed(["anki-id::winner-1980.recall"]);
     const r = await pushRecallCard(guarded(anki.call), input);
@@ -227,10 +227,10 @@ describe("pushRecallCard", () => {
 });
 
 describe("undoPush", () => {
-  test("deletes unstudied coreader notes and keeps studied, foreign and missing ones", async () => {
+  test("deletes unstudied anamnesis notes and keeps studied, foreign and missing ones", async () => {
     const anki = new FakeAnki();
-    const fresh = anki.seed(["coreader"]);
-    const studied = anki.seed(["coreader"], 2);
+    const fresh = anki.seed(["anamnesis"]);
+    const studied = anki.seed(["anamnesis"], 2);
     const foreign = anki.seed(["biology"]);
     const result = await undoPush(guarded(anki.call), [fresh, studied, foreign, 424242]);
     expect(result).toEqual({ deleted: [fresh], kept: [studied, foreign] });
@@ -239,23 +239,23 @@ describe("undoPush", () => {
 
   test("nothing to delete makes no write", async () => {
     const anki = new FakeAnki();
-    const studied = anki.seed(["coreader"], 1);
+    const studied = anki.seed(["anamnesis"], 1);
     expect(await undoPush(guarded(anki.call), [studied])).toEqual({ deleted: [], kept: [studied] });
     expect(anki.log).not.toContain("deleteNotes");
   });
 
   test("a review that lands after Undo's first check keeps the card: the guard re-checks right before the delete (B1)", async () => {
     const anki = new FakeAnki();
-    const id = anki.seed(["coreader"]);
+    const id = anki.seed(["anamnesis"]);
     const [cardId] = anki.notes.get(id)!.cards;
     anki.afterCardsInfo = (read) => read === 1 && (anki.cards.get(cardId)!.reps = 1);
     expect(await undoPush(guarded(anki.call), [id])).toEqual({ deleted: [], kept: [id] });
     expect(anki.notes.has(id)).toBe(true);
   });
 
-  test("a card the reader moved out of the Co-reader deck is kept (B3)", async () => {
+  test("a card the reader moved out of the Anamnesis deck is kept (B3)", async () => {
     const anki = new FakeAnki();
-    const id = anki.seed(["coreader"]);
+    const id = anki.seed(["anamnesis"]);
     anki.cards.get(anki.notes.get(id)!.cards[0])!.deckName = "Exam";
     expect(await undoPush(guarded(anki.call), [id])).toEqual({ deleted: [], kept: [id] });
     expect(anki.notes.has(id)).toBe(true);
@@ -263,10 +263,10 @@ describe("undoPush", () => {
 
   test("a delete Anki refuses (Browse holds the note) is retried, then the reader is told to close Browse", async () => {
     const anki = new FakeAnki();
-    const id = anki.seed(["coreader"]);
+    const id = anki.seed(["anamnesis"]);
     anki.refuseDeletes = 2;
     expect(await undoPush(guarded(anki.call), [id], { tries: 3, waitMs: 0 })).toEqual({ deleted: [id], kept: [] });
-    const held = anki.seed(["coreader"]);
+    const held = anki.seed(["anamnesis"]);
     anki.refuseDeletes = 5;
     await expect(undoPush(guarded(anki.call), [held], { tries: 3, waitMs: 0 })).rejects.toThrow(AnkiBusyError);
     expect(anki.notes.has(held)).toBe(true);
@@ -276,14 +276,14 @@ describe("undoPush", () => {
 describe("updateIfUnstudied", () => {
   test("rewrites an unstudied note's fields as Anki HTML", async () => {
     const anki = new FakeAnki();
-    const id = anki.seed(["coreader"]);
+    const id = anki.seed(["anamnesis"]);
     expect(await updateIfUnstudied(guarded(anki.call), id, { Text: "a < {{c1::b}}" })).toBe("updated");
     expect(anki.notes.get(id)?.fields.Text).toBe("a &lt; {{c1::b}}");
   });
 
   test("keeps a studied note as it is", async () => {
     const anki = new FakeAnki();
-    const id = anki.seed(["coreader"], 1);
+    const id = anki.seed(["anamnesis"], 1);
     expect(await updateIfUnstudied(guarded(anki.call), id, { Text: "new" })).toBe("kept-studied");
     expect(anki.log).not.toContain("updateNoteFields");
   });

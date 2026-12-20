@@ -1,4 +1,4 @@
-# Recall after reading: tested methods and how they fit Co-reader
+# Recall after reading: tested methods and how they fit Anamnesis
 
 Builds on `2026-12-15-remember-without-annotations.md` and `docs/research/memory-argument.md` ("prior note" below).
 
@@ -25,7 +25,7 @@ The limit: a failed recall strengthens nothing. Spitzer's sixth graders lost gro
 
 ## 3. How the agent checks recall without doing it
 
-- **Idea-unit checklist.** Students overrate their own recall. They even give credit to wrong answers. Checking the answer against each idea unit in the correct answer cut that overconfidence. Idea units the students wrote themselves also worked. [Dunlosky et al. 2011](https://doi.org/10.1080/17470218.2010.502239). For Co-reader, the agent can list the idea units (from the source and the reader's `[[term]]` links) before the reader recalls. It shows them only after the reader finishes.
+- **Idea-unit checklist.** Students overrate their own recall. They even give credit to wrong answers. Checking the answer against each idea unit in the correct answer cut that overconfidence. Idea units the students wrote themselves also worked. [Dunlosky et al. 2011](https://doi.org/10.1080/17470218.2010.502239). For Anamnesis, the agent can list the idea units (from the source and the reader's `[[term]]` links) before the reader recalls. It shows them only after the reader finishes.
 - **Give the right answer after a miss.** Showing the correct answer after an error raised one-week retention by 494%. Feedback after a correct answer did almost nothing. [Pashler et al. 2005](https://wixtedlab.ucsd.edu/publications/wixted/Pashler_et_al._(2005).pdf), n = 258. Exception: it helped low-confidence correct answers ([Butler, Karpicke and Roediger 2008](https://doi.org/10.1037/0278-7393.34.4.918)).
 - **Feedback at the end beats feedback item by item.** Multiple-choice practice on passages. Correct one week later: 0.56 with feedback at the end of the test, 0.45 with feedback after each item. No feedback left students overconfident. [Butler and Roediger 2008](http://psychnet.wustl.edu/memory/wp-content/uploads/2018/04/Butler-Roediger-2008_MemCog.pdf)
 - **A look-back option makes students more willing to start.** In a survey, 18% said they would test themselves after reading a chapter. When they could reread after the test, 42% said they would. [Karpicke, Butler and Roediger 2009](https://learninglab.psych.purdue.edu/downloads/2009/2009_Karpicke_Butler_Roediger.pdf)

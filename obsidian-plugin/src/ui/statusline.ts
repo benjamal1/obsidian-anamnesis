@@ -12,7 +12,7 @@ export class StatusLine {
     if (mode === "statusbar") {
       this.lineEl?.remove();
       this.barEl ??= this.plugin.addStatusBarItem();
-      this.barEl.addClass("coreader-statusbar");
+      this.barEl.addClass("anamnesis-statusbar");
       this.barEl.setText(text);
       this.barEl.toggle(text !== "");
       return;
@@ -22,7 +22,7 @@ export class StatusLine {
       this.lineEl?.remove();
       return;
     }
-    this.lineEl ??= createDiv({ cls: "coreader-statusline" });
+    this.lineEl ??= createDiv({ cls: "anamnesis-statusline" });
     this.lineEl.setText(text);
     if (this.lineEl.parentElement !== view.contentEl) view.contentEl.prepend(this.lineEl);
   }

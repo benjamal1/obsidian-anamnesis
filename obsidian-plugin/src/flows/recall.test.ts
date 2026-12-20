@@ -27,7 +27,7 @@ describe("Finish reading", () => {
     const t = makeCtx({ files: { [a]: `${fm("course: EDUC1485\n")}Bridges.`, [b]: `${fm("course: CS50\n")}Loops.` }, reply: () => ideasReply("x") });
     await finishSource(t.ctx, t.tf(a));
     await finishSource(t.ctx, t.tf(b));
-    expect(t.anki.byTag("coreader::recall").map((n) => n.deckName).sort()).toEqual(["Co-reader::CS50", "Co-reader::EDUC1485"]);
+    expect(t.anki.byTag("anamnesis::recall").map((n) => n.deckName).sort()).toEqual(["Anamnesis::CS50", "Anamnesis::EDUC1485"]);
     expect(Object.keys(t.ctx.data.recall).sort()).toEqual([b, a]);
   });
 
@@ -55,7 +55,7 @@ describe("Finish reading", () => {
     expect(t.ctx.data.pendingRecall.length).toBe(1);
     anki.closed = false;
     await checkStats(t.ctx, true);
-    expect(anki.byTag("coreader::recall").length).toBe(1);
+    expect(anki.byTag("anamnesis::recall").length).toBe(1);
     expect(t.ctx.data.pendingRecall).toEqual([]);
     expect(t.ctx.data.recall[SRC]).toBeDefined();
   });
@@ -68,7 +68,7 @@ describe("Finish reading", () => {
     await pressUndo();
     expect(t.files.get(SRC)).toContain('status: "reading"');
     expect(t.files.get(SRC)).toContain('anki-status: ["annotations-inprogress"]');
-    expect(t.anki.byTag("coreader::recall")).toEqual([]);
+    expect(t.anki.byTag("anamnesis::recall")).toEqual([]);
   });
 
   test("finishing one source does not mark the source now in the panel as finished (B32)", async () => {
@@ -122,18 +122,18 @@ describe("after a weak recall", () => {
 describe("stats reads", () => {
   test("two overlapping source opens read Anki once (B36)", async () => {
     const t = makeCtx({ files: {} });
-    t.anki.add({ deckName: "Co-reader::X", modelName: "Basic", fields: {}, tags: ["coreader"] });
+    t.anki.add({ deckName: "Anamnesis::X", modelName: "Basic", fields: {}, tags: ["anamnesis"] });
     await Promise.all([checkStats(t.ctx), checkStats(t.ctx)]);
     expect(t.anki.log.filter((a) => a === "getReviewsOfCards").length).toBe(1);
   });
 });
 
 describe("new angles for weak cards", () => {
-  const weakTags = (id: string) => ["coreader", "coreader::src::reading", "coreader::kind::definition", `anki-id::${id}`];
+  const weakTags = (id: string) => ["anamnesis", "anamnesis::src::reading", "anamnesis::kind::definition", `anki-id::${id}`];
   const angle = { lens: "contrast", card: { id: "concept.stub", text: "A typical case illustrates {{c1::classification}}.", extra: "See the source." } };
   const setup = (reply: () => object | Error, ...ids: string[]) => {
     const t = makeCtx({ files: { "Atomic/Concept.md": `---\nanki-ids: ${JSON.stringify(ids)}\n---\n# Concept` }, reply });
-    for (const id of ids) t.anki.add({ deckName: "Co-reader::EDUC1485", modelName: "Cloze", fields: { Text: id }, tags: weakTags(id) }, { lapses: 2, reps: 5, queue: 2 });
+    for (const id of ids) t.anki.add({ deckName: "Anamnesis::EDUC1485", modelName: "Cloze", fields: { Text: id }, tags: weakTags(id) }, { lapses: 2, reps: 5, queue: 2 });
     return t;
   };
 
@@ -146,7 +146,7 @@ describe("new angles for weak cards", () => {
     offers[0].onConfirm();
     await settle();
     const added = t.anki.byTag("anki-id::concept.contrast-n");
-    expect(added.map((n) => n.deckName)).toEqual(["Co-reader::EDUC1485"]);
+    expect(added.map((n) => n.deckName)).toEqual(["Anamnesis::EDUC1485"]);
     expect(t.files.get("Atomic/Concept.md")).toContain('anki-ids: ["concept.old-1","concept.old-2","concept.contrast-n"]');
   });
 

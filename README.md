@@ -6,7 +6,7 @@ Agent skills and an Obsidian plugin that take a source through Benjamin's annota
 |---|---|---|
 | `obsidian-plugin/` | The `aieduc-annotate` plugin. `scripts/` holds its test harness. | Prod |
 | `dev/aieduc-testvault/` | Committed test vault with only the project's plugins | Dev |
-| `dev/prototypes/` | Feature prototypes, for example `live-coreader/` | Dev |
+| `dev/prototypes/` | Feature prototypes, for example `live-anamnesis/` | Dev |
 | `dev/examples/` | Worked examples of the expected output | Dev |
 | `dev/potential/` | Candidate skills, inactive until promoted. Local only, not committed. | Dev |
 | `docs/` | Class work: `assignment/`, `presentation/`, `report/`, `research/`, and `PROCESS-LOG.md` | Docs |
