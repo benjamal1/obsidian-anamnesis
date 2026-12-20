@@ -18,7 +18,7 @@ export const DEFAULT_SETTINGS: Settings = {
   ompPath: "",
   fastModel: "anthropic/claude-haiku-5-5",
   strongModel: "anthropic/claude-sonnet-5",
-  atomicFolder: "03 RESOURCES/Atomic Notes",
+  atomicFolder: "Atomic Notes",
   versions: { statusLine: "statusbar", kindConfirm: "panel", guessLayout: "stacked", misses: "one-at-a-time" },
 };
 

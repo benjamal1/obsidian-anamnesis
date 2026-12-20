@@ -1,12 +1,14 @@
 import answer from "../../skills/tutor/SKILL.md" with { type: "text" };
 import cards from "../../skills/card-writer/SKILL.md" with { type: "text" };
 import connections from "../../skills/connection-finder/SKILL.md" with { type: "text" };
+import feynman from "../../skills/feynman-technique/SKILL.md" with { type: "text" };
 import vaultStandards from "../../skills/librarian/SKILL.md" with { type: "text" };
 
 const FULL = {
   "tutor": answer,
   "card-writer": cards,
   "connection-finder": connections,
+  "feynman-technique": feynman,
   "librarian": vaultStandards,
 } as const;
 
