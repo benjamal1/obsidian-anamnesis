@@ -80,6 +80,9 @@ export interface ChatRequest {
   targetAtomicFile?: TFile;
 }
 
+/** The note whose tab a chat belongs to: the empty Atomic note for "Discuss first", else the source. */
+export const chatTab = (req: ChatRequest): string => (req.targetAtomicFile ?? req.sourceFile).path;
+
 export interface ManagedChat {
   id: string;
   req: ChatRequest;
@@ -137,11 +140,11 @@ export class ChatPool {
     this.onQueueChange?.([...this.queue], this.active.size);
   }
 
-  /** Close all chats belonging to a source note (spec 1d: closing the note's tab ends the session). */
-  closeForSource(sourcePath: string): void {
-    this.queue = this.queue.filter((r) => r.sourceFile.path !== sourcePath);
+  /** Close every chat asked from the note at `path` (spec 1d: closing the note's tab ends the session). */
+  closeForTab(path: string): void {
+    this.queue = this.queue.filter((r) => chatTab(r) !== path);
     for (const chat of [...this.active.values()]) {
-      if (chat.req.sourceFile.path === sourcePath) chat.close();
+      if (chatTab(chat.req) === path) chat.close();
     }
     this.onQueueChange?.([...this.queue], this.active.size);
   }
