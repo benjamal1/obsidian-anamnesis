@@ -510,20 +510,33 @@ async function offerNewAngles(ctx: Ctx, weak: WeakCard[]) {
     try {
       const p = newAnglePrompt({ noteName: note.basename, kind, body, existingCards: existing, lensOrder: ["contrast", "new case", "cause", "significance"] });
       const reply = await runCall(ctx.agent("strong", work.signal), p);
-      const card = { ...reply.card, id: `${noteSlug}.${reply.lens.replace(/\s+/g, "-")}-n` };
-      const gate = gateCards([card], { maxCards: 1, purpose: "memorize", sourceSlug: w.sourceSlug, kind });
+      const id = `${noteSlug}.${reply.lens.replace(/\s+/g, "-")}-n`;
+      const gateOpts = { maxCards: 1, purpose: "memorize" as const, sourceSlug: w.sourceSlug, kind };
+      let gate = gateCards([{ ...reply.card, id }], gateOpts);
+      if (!gate.ok.length) {
+        // Spec 1f: a card that fails the code gate is rewritten once, then dropped and logged.
+        const rewrite = await runCall(
+          ctx.agent("strong", work.signal),
+          cardRewritePrompt({ failures: gate.blocked, noteName: note.basename, kind, purpose: "memorize", noteBody: body, sourceTitle: w.sourceSlug }),
+        );
+        gate = gateCards(rewrite.cards.slice(0, 1).map((c) => ({ ...c, id })), gateOpts);
+      }
       ctx.data.offeredWeak.push(w.ankiId);
       await ctx.save();
-      if (!gate.ok.length) continue;
-      const id = `angle:${w.ankiId}`;
+      if (!gate.ok.length) {
+        logDropped(note.path, gate.blocked);
+        continue;
+      }
+      const card = gate.ok[0];
+      const itemId = `angle:${w.ankiId}`;
       const deck = w.deckName && isAnamnesisDeck(w.deckName, root) ? w.deckName : sourceInfo(ctx, note).deck;
       ctx.store.upsert({
-        id,
+        id: itemId,
         type: "new-angle",
         noteName: note.basename,
         card,
         onConfirm: () => {
-          ctx.store.remove(id);
+          ctx.store.remove(itemId);
           void pushCards(ctx.anki, gate.ok, { deck, sourceSlug: w.sourceSlug, kind, purpose: "memorize", notePath: note.path }, ctx.vaultName, root).then(async (r) => {
             if (!r.added.length) return;
             const ids = r.added.map((a) => a.noteId);
