@@ -257,6 +257,14 @@ describe("which marks are new", () => {
     expect(takeNewMarks(S, later.text, parseMarks(later.text), null).map((m) => m.type)).toEqual(["link"]);
   });
 
+  test("a note first registered by an edit treats the marks that edit added as new", () => {
+    const S = "Class/EDUC1485/Fifteen.md";
+    const t = makeCtx({ files: { [S]: "One idea and [[old]]^{claim}." } });
+    const editor = t.open(S);
+    editor.edit(4, 8, "[[idea]]^{definition}");
+    expect(takeNewMarks(S, editor.text, parseMarks(editor.text), null).map((m) => (m.type === "link" ? m.target : m.type))).toEqual(["idea"]);
+  });
+
   test("a note changed outside the editor counts all its marks as handled on reopen", () => {
     const S = "Class/EDUC1485/Thirteen.md";
     snapshotMarks(S, "plain");
