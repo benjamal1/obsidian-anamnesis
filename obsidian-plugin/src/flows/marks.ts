@@ -8,7 +8,7 @@ import { atomicFrontmatter, fileClassesOf } from "../core/frontmatter";
 import { normalizeKind } from "../core/kinds";
 import { headingAbove, knownMarks, lineStarts, markKey, markOffset, markupRanges, parseMarks, sentenceAround, takeNew, visibleLines, type KnownMark } from "../core/marks";
 import { filenameFromTitle } from "../core/slug";
-import { assembleTitle } from "../core/titles";
+import { assembleTitle, checkTitlePattern } from "../core/titles";
 import type { Kind, LinkMark, Mark } from "../types";
 import { showAgentCursor } from "../ui/editor-ext";
 import { showKindMenu } from "../ui/kindmenu";
@@ -268,18 +268,17 @@ export async function processLabelled(
   let initialBody = "";
   try {
     // A diagram mark's words are the image's file name: the namer has to see the image to say what it shows.
-    const titleCall = runCall(
-      { ...ctx.agent("fast", work.signal), images: diagramAbs ? [diagramAbs] : undefined },
-      titlePartsPrompt({
-        term: mark.target,
-        kind: kind ?? "definition",
-        sentence,
-        paragraph: diagram ? `${diagram.embed}\n${paragraph}` : paragraph,
-        sourceTitle: s.title,
-        sourceAuthor: s.author,
-        imageAttached: !!diagramAbs,
-      }),
-    );
+    const namer = { ...ctx.agent("fast", work.signal), images: diagramAbs ? [diagramAbs] : undefined };
+    const titleAsk = {
+      term: mark.target,
+      kind: kind ?? "definition",
+      sentence,
+      paragraph: diagram ? `${diagram.embed}\n${paragraph}` : paragraph,
+      sourceTitle: s.title,
+      sourceAuthor: s.author,
+      imageAttached: !!diagramAbs,
+    };
+    const titleCall = runCall(namer, titlePartsPrompt(titleAsk));
 
     const figureCall =
       kind === "formula" && formula
@@ -295,7 +294,10 @@ export async function processLabelled(
           : null;
 
     const [parts, figure] = await Promise.all([titleCall, figureCall]);
-    h1 = assembleTitle(kind ?? "definition", parts, s.author);
+    h1 = assembleTitle(titleAsk.kind, parts, s.author);
+    // The model writes the words, code checks the pattern; a title that breaks a rule gets one more try with the reason.
+    const check = checkTitlePattern(titleAsk.kind, h1, s.author);
+    if (!check.ok) h1 = assembleTitle(titleAsk.kind, await runCall(namer, titlePartsPrompt({ ...titleAsk, rejected: { title: h1, reason: check.reason ?? "" } })), s.author);
     if (figure) {
       const artifact = kind === "formula" ? formula : diagram!.embed;
       initialBody = figureNoteBody({

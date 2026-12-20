@@ -48,6 +48,10 @@ function stripAuthorSuffix(title: string, kind: Kind, sourceAuthor: string): str
 }
 
 const FORMULA_KEYWORDS = /\b(law|formula|equation|theorem|rule|identity|principle|relation)\b/i;
+/** Librarian skill, "Check every title": 2 to 8 words, counting the context. */
+const MAX_TITLE_WORDS = 8;
+/** Lower case, possessives and punctuation dropped: "McCormick's Role" and "mccormick role" compare equal. */
+const plain = (s: string) => CLEAN(s.toLowerCase().replace(/['’]s\b/g, "").replace(/[^\p{L}\p{N}\s]/gu, " "));
 
 /**
  * Deterministically assemble an Atomic note's H1 title from model-supplied parts (decided 2026-12-20).
@@ -59,7 +63,9 @@ export function assembleTitle(kind: Kind, raw: TitleParts, sourceAuthor = ""): s
   const concept = CLEAN(raw.concept).replace(/[.!?]+$/, "");
   const person = CLEAN(raw.person).replace(/[.!?]+$/, "");
   const ctx = sanitizeContext(kind, raw.context, sourceAuthor);
-  const withCtx = (base: string) => (ctx && !base.toLowerCase().includes(ctx.toLowerCase()) ? `${base} - ${ctx}` : base);
+  // Context is optional; the 8-word cap is not, so context that would break the cap is left off.
+  const withCtx = (base: string) =>
+    ctx && !base.toLowerCase().includes(ctx.toLowerCase()) && `${base} ${ctx}`.split(/\s+/).length <= MAX_TITLE_WORDS ? `${base} - ${ctx}` : base;
 
   let title = "";
   switch (kind) {
@@ -115,7 +121,10 @@ export function assembleTitle(kind: Kind, raw: TitleParts, sourceAuthor = ""): s
     }
     case "person": {
       const who = person || subject.split(" - ")[0].trim();
-      const role = subject.includes(" - ") ? subject.split(" - ").slice(1).join(" - ").trim() : (ctx || (person ? subject : ""));
+      const said = subject.includes(" - ") ? subject.split(" - ").slice(1).join(" - ").trim() : (ctx || (person ? subject : ""));
+      // "Cyrus McCormick's Role in Reaper Manufacturing" names him twice once the name leads the title.
+      const named = new RegExp(`^${who.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?:['’]s)?\\s+`, "i");
+      const role = said.replace(named, "").replace(/^\p{Ll}/u, (c) => c.toUpperCase());
       title = role && role.toLowerCase() !== who.toLowerCase() ? `${who} - ${role}` : `${who} - Key Figure`;
       break;
     }
@@ -135,6 +144,12 @@ export function checkTitlePattern(kind: Kind, title: string, sourceAuthor = ""):
   if (!t) return { ok: false, reason: "title is empty" };
   const words = t.split(/\s+/).filter((w) => w !== "-");
   if (words.length < 2 && kind !== "definition") return { ok: false, reason: "title is too short" };
+  if (words.length > MAX_TITLE_WORDS) return { ok: false, reason: `title has ${words.length} words; the cap is ${MAX_TITLE_WORDS}, context included` };
+  const dash = t.indexOf(" - ");
+  if (dash >= 0) {
+    const [head, tail] = [plain(t.slice(0, dash)), plain(t.slice(dash + 3))];
+    if (head && tail && (tail.includes(head) || head.includes(tail))) return { ok: false, reason: `"${t.slice(0, dash)}" is repeated after " - "` };
+  }
 
   if (kind !== "argument" && kind !== "person") {
     const idx = t.lastIndexOf(" - ");
@@ -146,8 +161,12 @@ export function checkTitlePattern(kind: Kind, title: string, sourceAuthor = ""):
   switch (kind) {
     case "question":
       return t.endsWith("?") ? { ok: true } : { ok: false, reason: "question title must end with ?" };
-    case "procedure":
-      return /^How to\s+\S/.test(t) ? { ok: true } : { ok: false, reason: 'procedure title must start with "How to"' };
+    case "procedure": {
+      if (!/^How to\s+\S/.test(t)) return { ok: false, reason: 'procedure title must start with "How to"' };
+      // A gerund has a vowel before its "ing" (Bringing); a base verb such as Bring or String does not.
+      const verb = t.split(/\s+/)[2];
+      return /^\p{L}*[aeiouy]\p{L}*ing$/iu.test(verb) ? { ok: false, reason: `"How to" needs a base verb, not "${verb}"` } : { ok: true };
+    }
     case "example":
       return /\S+\s+as\s+\S+/i.test(t) ? { ok: true } : { ok: false, reason: 'example title must match "<case> as <concept>"' };
     case "comparison":

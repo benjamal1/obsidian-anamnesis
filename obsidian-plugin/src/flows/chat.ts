@@ -4,7 +4,7 @@ import { OmpChatSession, runCall } from "../agent/run";
 import { SKILLS } from "../agent/skills";
 import { atomicFrontmatter } from "../core/frontmatter";
 import { filenameFromTitle } from "../core/slug";
-import { assembleTitle } from "../core/titles";
+import { assembleTitle, checkTitlePattern } from "../core/titles";
 import { todayIso, type Ctx } from "./ctx";
 import { sourceInfo } from "./source";
 
@@ -182,19 +182,23 @@ export async function saveChatToAtomic(
   const s = sourceInfo(ctx, req.sourceFile);
   const work = ctx.busy("Saving atomic note from chat…");
   try {
-    const draft = await runCall(
-      ctx.agent("fast", work.signal),
-      saveChatPrompt({
-        focus,
-        passage: req.passage,
-        transcript,
-        sourceTitle: s.title,
-        sourceAuthor: s.author,
-        sourceBasename: s.file.basename,
-        heading: req.heading,
-      }),
-    );
-    const h1 = assembleTitle(draft.kind, draft.parts, s.author);
+    const ask = {
+      focus,
+      passage: req.passage,
+      transcript,
+      sourceTitle: s.title,
+      sourceAuthor: s.author,
+      sourceBasename: s.file.basename,
+      heading: req.heading,
+    };
+    let draft = await runCall(ctx.agent("fast", work.signal), saveChatPrompt(ask));
+    let h1 = assembleTitle(draft.kind, draft.parts, s.author);
+    // The model writes the words, code checks the pattern; a title that breaks a rule gets one more try with the reason.
+    const check = checkTitlePattern(draft.kind, h1, s.author);
+    if (!check.ok) {
+      draft = await runCall(ctx.agent("fast", work.signal), saveChatPrompt({ ...ask, rejected: { title: h1, reason: check.reason ?? "" } }));
+      h1 = assembleTitle(draft.kind, draft.parts, s.author);
+    }
     const name = filenameFromTitle(h1) || filenameFromTitle(req.passage.slice(0, 40));
     if (!name) return null;
 

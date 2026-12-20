@@ -3,7 +3,7 @@
 // then runs `checkTitlePattern` on each note's H1. Formula and diagram notes must also carry their artifact.
 import { checkTitlePattern } from "../src/core/titles";
 import type { Kind } from "../src/types";
-import { openNote, sleep, waitFor, type Ob } from "./ob";
+import { connect, openNote, reloadPlugin, sleep, waitFor, type Ob } from "./ob";
 
 interface TitleSource {
   path: string;
@@ -139,4 +139,26 @@ export async function checkTitles(ob: Ob, created: string[]): Promise<TitleResul
     }
   }
   return results;
+}
+
+export function printTitles(results: TitleResult[]) {
+  for (const r of results) console.log(`      ${r.problem ? "FAIL" : "ok  "} ${r.source.split("/").pop()!.slice(0, 18).padEnd(18)} ${r.kind.padEnd(10)} ${r.title}${r.problem ? `  <- ${r.problem}` : ""}`);
+}
+
+// Run alone: bun scripts/e2e-titles.ts (OB_PORT/OB_DATA pick the isolated Obsidian). Deletes every note it made.
+if (import.meta.main) {
+  const ob = await connect();
+  const created: string[] = [];
+  let bad = 1;
+  try {
+    await reloadPlugin(ob);
+    const results = await checkTitles(ob, created);
+    printTitles(results);
+    bad = results.filter((r) => r.problem).length;
+    console.log(`${bad ? "FAIL" : "PASS"} titles: ${results.length - bad} of ${results.length} notes pass checkTitlePattern`);
+  } finally {
+    await ob.ev(`for (const p of arg) { const f = app.vault.getAbstractFileByPath(p); if (f) await app.vault.delete(f); } return 1;`, created);
+    await ob.close();
+  }
+  process.exit(bad ? 1 : 0);
 }

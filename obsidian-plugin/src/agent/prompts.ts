@@ -66,12 +66,21 @@ ${block("sentence", p.sentence)}`,
 /** What each title part means; every call that returns `TitleParts` gets it, or the model leaves `subject` blank. */
 const TITLE_PARTS_GUIDE = `Code will assemble the final pattern (adding "How to", "vs", "as", "Diagram", "Formula", "Thoughts on", "?").
 
-Title parts (Title Case, concise 2 to 6 words):
-- subject (never empty): the main subject, claim statement, goal (for procedure, without "How to"), first item (for comparison), case (for example), question stem (for question), role/contribution (for person), or reaction target (for thoughts).
+Title parts (Title Case). The whole title, context included, has at most 8 words: keep subject 2 to 5 words, and for comparison and example keep each of the two items 2 to 3 words.
+- subject (never empty): the main subject, claim statement, goal (for procedure: a base-form verb phrase without "How to", e.g. "Bring an Object into Focus", never "Bringing ..."), first item (for comparison), case (for example), question stem (for question), what the person is known for (for person, never repeating their name), or reaction target (for thoughts).
 - secondSubject: second item ONLY for comparison ("A vs B"); else "".
 - concept: concept name ONLY for example ("<case> as <concept>"); else "".
 - person: person's name ONLY for argument (the person arguing it) or person (the named person); else "".
 - context: optional field or short work title (1 to 3 words, NEVER the author's name) only when needed for the standalone test; else "".`;
+
+/** A title the code check refused, sent back once with its reason. */
+export interface RejectedTitle {
+  title: string;
+  reason: string;
+}
+
+const rejectedLine = (r?: RejectedTitle) =>
+  r ? `\n\nYour earlier parts made the title "${r.title}", which breaks a title rule: ${r.reason}. Return parts that fix it.` : "";
 
 /** Structured title parts; code assembles the exact pattern for each of the 11 kinds (`assembleTitle`). */
 export function titlePartsPrompt(p: {
@@ -82,12 +91,13 @@ export function titlePartsPrompt(p: {
   sourceTitle: string;
   sourceAuthor: string;
   imageAttached?: boolean;
+  rejected?: RejectedTitle;
 }): JsonCall<TitleParts> {
   return {
     system: SKILLS["librarian"],
     prompt: `Fill the structured title parts for a standalone atomic note of kind "${p.kind}" for the marked words "${p.term}".
 Source: "${p.sourceTitle}" by ${p.sourceAuthor || "unknown author"}.${p.imageAttached ? `\nThe marked words are the image's file name. The image is attached: the subject names what the figure shows.` : ""}
-${TITLE_PARTS_GUIDE}
+${TITLE_PARTS_GUIDE}${rejectedLine(p.rejected)}
 
 ${block("sentence", p.sentence)}
 
@@ -106,6 +116,7 @@ export function saveChatPrompt(p: {
   sourceAuthor: string;
   sourceBasename: string;
   heading: string | null;
+  rejected?: RejectedTitle;
 }): JsonCall<SaveChatDraft> {
   const link = `[[${p.sourceBasename}${p.heading ? `#${p.heading}` : ""}]]`;
   const chatLog = p.transcript.map((t) => `${t.role === "user" ? "Reader" : "Tutor"}: ${t.text}`).join("\n\n");
@@ -118,7 +129,7 @@ Create one standalone Atomic note capturing what the reader wants to remember.
 - parts: the title parts for that kind, as described below.
 - body: concise plain Markdown starting with > [!abstract] <Kind>, followed by > [!quote] Source quoting the key passage and ${link}, plus optional ## Boundaries.
 
-${TITLE_PARTS_GUIDE}
+${TITLE_PARTS_GUIDE}${rejectedLine(p.rejected)}
 
 ${block("passage", p.passage)}
 
