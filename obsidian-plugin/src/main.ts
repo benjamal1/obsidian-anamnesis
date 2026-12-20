@@ -3,8 +3,10 @@ import {
 } from "obsidian";
 import { MapMode } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
+import { spawn } from "child_process";
 import type { AgentOpts } from "./agent/run";
 import { killAll, runJson } from "./agent/run";
+import { buildAgentEnv, DEFAULT_AGENT_DIR, ensureAgentDir, syncHostAuth } from "./agent/runtime";
 import { SKILLS } from "./agent/skills";
 import { makeAnki, AnkiClosedError, type AnkiCall } from "./anki/connect";
 import { guarded } from "./anki/guard";
@@ -106,6 +108,7 @@ export default class AnamnesisPlugin extends Plugin {
     const anki: AnkiCall = guarded(makeAnki(post));
     const adapter = this.app.vault.adapter;
     const cwd = adapter instanceof FileSystemAdapter ? adapter.getBasePath() : process.cwd();
+    const rt = ensureAgentDir({ agentDir: DEFAULT_AGENT_DIR });
     return {
       app: this.app,
       get data() {
@@ -124,10 +127,10 @@ export default class AnamnesisPlugin extends Plugin {
             : model === "decision"
               ? this.data.settings.decisionModel
               : this.data.settings.strongModel,
-        // The spec's model fallback: a missing strong or decision model falls back to the fast one.
         fallbackModel: model !== "fast" ? this.data.settings.fastModel : undefined,
         system: SKILLS["librarian"],
         cwd,
+        env: buildAgentEnv({ agentDir: rt.agentDir, apiKey: this.data.settings.apiKey }),
         signal,
         timeoutMs: model === "strong" ? 120_000 : 60_000,
       }),
@@ -390,32 +393,113 @@ class AnamnesisSettingTab extends PluginSettingTab {
     el.empty();
     const s = this.plugin.data.settings;
     const save = () => void this.plugin.saveSettings();
-    new Setting(el).setName("omp path").setDesc("Absolute path to the omp binary that runs the agent.").addText((t) => t.setValue(s.ompPath).onChange((v) => ((s.ompPath = v.trim()), save())))
+    const rt = ensureAgentDir({ agentDir: DEFAULT_AGENT_DIR });
+
+    new Setting(el)
+      .setName("omp path")
+      .setDesc(`Absolute path to the omp binary. Runs isolated in ${rt.agentDir} with Mnemopi memory.`)
+      .addText((t) => t.setValue(s.ompPath).onChange((v) => ((s.ompPath = v.trim()), save())))
       .addButton((b) => b.setButtonText("Test").onClick(async () => {
         try {
-          await runJson({ ompPath: s.ompPath, model: s.fastModel, system: SKILLS["librarian"], cwd: "/tmp" }, "Reply ok=true.", { type: "object", properties: { ok: { type: "boolean" } }, required: ["ok"] }, (x) => x);
-          new Notice("omp works.");
+          await runJson(
+            {
+              ompPath: s.ompPath,
+              model: s.fastModel,
+              system: SKILLS["librarian"],
+              cwd: "/tmp",
+              env: buildAgentEnv({ agentDir: rt.agentDir, apiKey: s.apiKey }),
+            },
+            "Reply ok=true.",
+            { type: "object", properties: { ok: { type: "boolean" } }, required: ["ok"] },
+            (x) => x,
+          );
+          new Notice("omp works (isolated runtime + auth verified).");
         } catch (e) {
           new Notice(`omp test failed: ${(e as Error).message}`, 8000);
         }
       }));
-    new Setting(el).setName("Fast model").setDesc("Kind guesses, names, notes, connections, property guesses.").addText((t) => t.setValue(s.fastModel).onChange((v) => ((s.fastModel = v.trim()), save())));
-    new Setting(el).setName("Strong model").setDesc("Cards, answers, idea lists.").addText((t) => t.setValue(s.strongModel).onChange((v) => ((s.strongModel = v.trim()), save())));
-    new Setting(el).setName("Atomic note folder").setDesc("Where new Atomic notes are saved.").addText((t) => t.setValue(s.atomicFolder).onChange((v) => ((s.atomicFolder = v.trim().replace(/\/$/, "")), save())));
-    new Setting(el).setName("Anki").setDesc("Cards go to the Anamnesis deck, one subdeck per course or topic, through AnkiConnect.").addButton((b) => b.setButtonText("Test").onClick(async () => {
-      try {
-        const v = await this.plugin.ctx.anki<number>("version");
-        new Notice(`AnkiConnect works (version ${v}).`);
-      } catch (e) {
-        new Notice(e instanceof AnkiClosedError ? "Anki is closed. Open Anki with AnkiConnect installed." : `Anki test failed: ${(e as Error).message}`, 8000);
-      }
-    }));
-    new Setting(el).setName("Versions").setHeading().setDesc("Try each version, then keep the one that feels right.");
-    const pick = <K extends keyof typeof s.versions>(key: K, name: string, desc: string, opts: Record<string, string>) =>
-      new Setting(el).setName(name).setDesc(desc).addDropdown((d) => d.addOptions(opts).setValue(s.versions[key]).onChange((v) => ((s.versions[key] = v as (typeof s.versions)[K]), save())));
-    pick("statusLine", "Recall status line", "Where the one-line recall status shows.", { statusbar: "Status bar", "above-note": "Line above the note" });
-    pick("kindConfirm", "Kind confirm", "How you confirm a guessed kind for a link with no label.", { panel: "In the panel", menu: "Menu at the link" });
-    pick("guessLayout", "Guess-first layout", "How the multiple-choice question and its answer show.", { stacked: "Stacked", cards: "One card at a time" });
-    pick("misses", "Missed ideas", "How missed ideas from a weak recall show.", { "one-at-a-time": "One at a time", checklist: "Checklist" });
+
+    new Setting(el)
+      .setName("omp authentication")
+      .setDesc(rt.hasAuthDb ? "Isolated auth db is ready. You can re-login or sync from ~/.omp/agent." : "No isolated login yet. Click Log in, Sync host login, or set an API key below.")
+      .addButton((b) => b.setButtonText("Log in").onClick(() => {
+        const cmd = `PI_CODING_AGENT_DIR=${JSON.stringify(rt.agentDir)} ${JSON.stringify(s.ompPath)} login`;
+        spawn("osascript", ["-e", `tell application "Terminal" to do script ${JSON.stringify(cmd)}`], { detached: true, stdio: "ignore" }).unref();
+        new Notice("Opened Terminal for isolated omp login.");
+      }))
+      .addButton((b) => b.setButtonText("Sync host login").onClick(() => {
+        const ok = syncHostAuth(rt.agentDir);
+        new Notice(ok ? "Copied host omp credentials into Anamnesis's isolated folder." : "No host ~/.omp/agent/agent.db found.", 5000);
+        this.display();
+      }));
+
+    new Setting(el)
+      .setName("Anthropic API key (optional override)")
+      .setDesc("Leave blank to use omp login. When set, passed as ANTHROPIC_API_KEY to Anamnesis's omp.")
+      .addText((t) => {
+        t.inputEl.type = "password";
+        t.setPlaceholder("sk-ant-...")
+          .setValue(s.apiKey)
+          .onChange((v) => ((s.apiKey = v.trim()), save()));
+      });
+
+    new Setting(el)
+      .setName("Fast model")
+      .setDesc("Kind guesses, titles, property fills.")
+      .addText((t) => t.setValue(s.fastModel).onChange((v) => ((s.fastModel = v.trim()), save())));
+
+    new Setting(el)
+      .setName("Strong model")
+      .setDesc("Understand chats, reading briefs, cards, card judge, idea lists.")
+      .addText((t) => t.setValue(s.strongModel).onChange((v) => ((s.strongModel = v.trim()), save())));
+
+    new Setting(el)
+      .setName("Decision model")
+      .setDesc("Picks role and family classes on the first 500 characters. Use any model slug or omp-judge.")
+      .addText((t) => t.setValue(s.decisionModel).onChange((v) => ((s.decisionModel = v.trim()), save())));
+
+    new Setting(el)
+      .setName("Deck root")
+      .setDesc("Top-level Anki deck for Memorize and Revisit subdecks.")
+      .addText((t) => t.setValue(s.deckRoot).onChange((v) => ((s.deckRoot = v.trim() || "Anamnesis"), save())));
+
+    new Setting(el)
+      .setName("Max parallel chats")
+      .setDesc("App-wide limit on concurrent Understand popup chats before new requests queue.")
+      .addText((t) => t.setValue(String(s.maxParallelChats)).onChange((v) => {
+        const n = Math.max(1, Math.min(8, Number.parseInt(v, 10) || 3));
+        s.maxParallelChats = n;
+        save();
+      }));
+
+    new Setting(el)
+      .setName("Atomic note folder")
+      .setDesc("Where new Atomic notes are saved.")
+      .addText((t) => t.setValue(s.atomicFolder).onChange((v) => ((s.atomicFolder = v.trim().replace(/\/$/, "")), save())));
+
+    new Setting(el)
+      .setName("Anki")
+      .setDesc("Memorize and Revisit cards sync through AnkiConnect.")
+      .addButton((b) => b.setButtonText("Test").onClick(async () => {
+        try {
+          const v = await this.plugin.ctx.anki<number>("version");
+          new Notice(`AnkiConnect works (version ${v}).`);
+        } catch (e) {
+          new Notice(e instanceof AnkiClosedError ? "Anki is closed. Open Anki with AnkiConnect installed." : `Anki test failed: ${(e as Error).message}`, 8000);
+        }
+      }));
+
+    new Setting(el)
+      .setName("Fileclass")
+      .setDesc("Checks that Fileclass is active and role/family classes are loaded.")
+      .addButton((b) => b.setButtonText("Test").onClick(() => {
+        const fc = (this.app as unknown as { plugins?: { plugins?: Record<string, { api?: { listFileClasses?: () => unknown[] } }> } }).plugins?.plugins?.fileclass?.api;
+        if (!fc?.listFileClasses) {
+          new Notice("Fileclass plugin API is unavailable. Enable Fileclass in Community plugins.", 8000);
+          return;
+        }
+        const n = fc.listFileClasses().length;
+        new Notice(`Fileclass works (${n} classes loaded).`);
+      }));
   }
 }
