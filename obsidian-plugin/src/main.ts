@@ -17,7 +17,7 @@ import { tagSlug } from "./core/slug";
 import { headingAbove, markAt, parseMarks, passageAround } from "./core/marks";
 import { ChatPool, type ChatRequest, type ManagedChat } from "./flows/chat";
 import { DEFAULT_SETTINGS, EMPTY_DATA, type Ctx, type PluginData, type RecallRecord } from "./flows/ctx";
-import { fillAtomicNote, handleLink, insertDiagramMark, isAtomicNote, noteChanged, openNote, promptKindForLink, takeNewMarks } from "./flows/marks";
+import { fillAtomicNote, handleLink, insertDiagramMark, isAtomicNote, noteChanged, openNote, promptKindForLink, takeNewMarks, trackMark } from "./flows/marks";
 import { checkStats, finishSource, flushWaiting, statusFor } from "./flows/recall";
 import { fillSourceProperties, generateReadingBrief, isSourceNote, sourceInfo, depthOf } from "./flows/source";
 import { KIND_NAMES, type Depth, type Kind, type LinkMark, type StatsSnapshot } from "./types";
@@ -364,7 +364,8 @@ export default class AnamnesisPlugin extends Plugin {
       if (m.type === "question") {
         this.openUnderstandChat(file, m.text, passageAround(lines, m.line), headingAbove(lines, m.line));
       } else if (m.type === "link" && m.label !== null && !m.deferred) {
-        this.markQueue = this.markQueue.then(() => handleLink(this.ctx, file, editor, m)).catch((e) => console.error("anamnesis", e));
+        const anchor = trackMark(file.path, content, m);
+        this.markQueue = this.markQueue.then(() => handleLink(this.ctx, file, editor, m, anchor)).catch((e) => console.error("anamnesis", e));
       }
     }
   }

@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { FakeAnki, lastNotice, makeCtx, pressUndo, settle } from "./testkit";
 import type { LinkMark, TitleParts } from "../types";
 // Loaded after the test kit's obsidian stub.
-const { fillAtomicNote, findTerm, flushPending, handleLink, insertAndProcess, openNote, snapshotMarks, takeNewMarks } = await import("./marks");
+const { fillAtomicNote, findTerm, flushPending, handleLink, insertAndProcess, openNote, snapshotMarks, takeNewMarks, trackMark } = await import("./marks");
 const { parseMarks } = await import("../core/marks");
 
 const parts = (subject = "Optical Lens", extra: Partial<TitleParts> = {}): TitleParts => ({
@@ -60,6 +60,23 @@ describe("handleLink: spec 1c caret markers, empty Atomic notes, and race safety
     const ok = await fillAtomicNote(t.ctx, t.tf(A));
     expect(ok).toBe(true);
     expect(t.files.get(A)).toContain("> [!abstract] Definition");
+  });
+
+  test("two new marks on one line both get notes when the first is named before the second runs", async () => {
+    const S = "Class/EDUC1485/SameLine.md";
+    const text = "At [[Cyrus McCormick]]^{person}'s plant, [[pneumatic molding machines]]^{example} were added.";
+    const t = makeCtx({
+      files: { [S]: text },
+      reply: (_k, prompt) => (prompt.includes('"Cyrus McCormick"') ? parts("Reaper Maker", { person: "Cyrus McCormick" }) : parts("Molding Machines", { concept: "Deskilling" })),
+    });
+    const editor = t.open(S);
+    // Both marks are seen in one scan; the second waits in the queue while the first renames its link.
+    const [first, second] = parseMarks(text).filter((m): m is LinkMark => m.type === "link");
+    const anchors = [trackMark(S, text, first), trackMark(S, text, second)];
+    await handleLink(t.ctx, t.tf(S), editor as never, first, anchors[0]);
+    await handleLink(t.ctx, t.tf(S), editor as never, second, anchors[1]);
+    expect(atomic(t.files).sort()).toEqual(["Atomic/CyrusMcCormick-ReaperMaker.md", "Atomic/MoldingMachinesasDeskilling.md"]);
+    expect(editor.text).toContain("[[MoldingMachinesasDeskilling|pneumatic molding machines]]^{example}");
   });
 
   test("a deleted annotation writes nothing, even when an older identical one remains (B15, B16)", async () => {

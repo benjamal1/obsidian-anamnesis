@@ -126,19 +126,25 @@ async function writeLink(
  * A labelled `[[term]]^{kind}` (or legacy `[[term]]%%kind%%`) names the note and creates it (empty by default;
  * formula and diagram notes populate immediately). Cards wait until Finish reading (1f).
  */
-export async function handleLink(ctx: Ctx, file: TFile, editor: Editor, mark: LinkMark): Promise<void> {
-  if (mark.deferred) return;
-  if (mark.label === null) return; // Plain [[term]] stays a plain link (spec 1c).
-  if (existingTarget(ctx, file, mark)) return;
-  if (mark.alias) return; // Already named.
-  const content = editor.getValue();
-  const anchor = track(file.path, content, markOffset(lineStarts(content), mark));
+export async function handleLink(ctx: Ctx, file: TFile, editor: Editor, mark: LinkMark, anchor?: Anchor): Promise<void> {
+  const at = anchor ?? trackMark(file.path, editor.getValue(), mark);
   try {
-    const s = sourceInfo(ctx, file);
-    await processLabelled(ctx, file, mark, s, [], anchor);
+    if (mark.deferred) return;
+    if (mark.label === null) return; // Plain [[term]] stays a plain link (spec 1c).
+    if (existingTarget(ctx, file, mark)) return;
+    if (mark.alias) return; // Already named.
+    await processLabelled(ctx, file, mark, sourceInfo(ctx, file), [], at);
   } finally {
-    release(file.path, anchor);
+    release(file.path, at);
   }
+}
+
+/**
+ * Follow a mark's position from the moment it is seen. Marks wait in a queue; naming an earlier mark on the
+ * same line moves the later ones, so the line and column read at scan time are stale by the time they run.
+ */
+export function trackMark(path: string, content: string, mark: Mark): Anchor {
+  return track(path, content, markOffset(lineStarts(content), mark));
 }
 
 /**
