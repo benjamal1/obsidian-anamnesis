@@ -347,7 +347,7 @@ export async function processLabelled(
   const folder = normalizePath(ctx.data.settings.atomicFolder);
   if (!ctx.app.vault.getAbstractFileByPath(folder)) await ctx.app.vault.createFolder(folder);
   const notePath = `${folder}/${name}.md`;
-  const allowed = await allowedKinds(ctx, notePath);
+  const allowed = await allowedKinds(ctx);
   const classKind = kind && (!allowed || allowed.includes(kind)) ? kind : null;
   const fm = atomicFrontmatter({
     h1,
@@ -474,9 +474,12 @@ export async function fillAtomicNote(ctx: Ctx, note: TFile): Promise<boolean> {
   }
 }
 
-async function allowedKinds(ctx: Ctx, notePath: string): Promise<string[] | null> {
-  const values = await fileclassApi(ctx)?.allowedValues?.(notePath, "kind");
-  return Array.isArray(values) && values.length ? values.map(String) : null;
+/** The `kind` values the atomic Fileclass lists. Read from its schema: the note does not exist yet, and Fileclass's per-file API needs a file. */
+async function allowedKinds(ctx: Ctx): Promise<string[] | null> {
+  const schema = await fileclassApi(ctx)?.getSchema?.("atomic");
+  const list = schema?.fields.find((f) => f.name === "kind")?.options?.valuesList;
+  const values = list ? Object.values(list) : [];
+  return values.length ? values : null;
 }
 
 async function validateNote(ctx: Ctx, note: TFile) {
