@@ -1,10 +1,12 @@
 ---
+fileClass:
+  - note
+  - youtube
+  - class
 title: educ1485-ai-harms-learning-desirable-difficulty-and-tutor-mode-ai
 date: 2026-03-19
-type: note
 note-author:
   - agent
-subtype: youtube
 source:
   - "[[SciencePetrAITerribleEducationFix-transcript.txt]]"
   - https://www.youtube.com/watch?v=Wn-17_6m_w4
@@ -22,10 +24,8 @@ channel: SciencePetr
 release-date: 2026-03-19
 date-watched:
 media-status: to-watch
-fileClass:
-  - global
-  - note
-  - media
+course: EDUC1485
+term: Fall 2026
 ---
 # EDUC1485: AI Harms Learning, Desirable Difficulty, and Tutor-Mode AI
 

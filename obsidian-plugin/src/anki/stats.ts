@@ -1,7 +1,7 @@
 import type { Ease, KindStats, RecallStats, SourceStats, StatsSnapshot, WeakCard } from "../types";
 import type { AnkiCall } from "./connect";
 import { hasAnamnesisTag } from "./guard";
-import { ID_TAG_PREFIX, RECALL_TAG } from "./push";
+import { ID_TAG_PREFIX, RECALL_TAG, REVISIT_TAG } from "./push";
 
 export interface CardInfoLite {
   cardId: number;
@@ -37,6 +37,10 @@ const EASE_NAMES = ["", "Again", "Hard", "Good", "Easy"];
 const tagValue = (tags: string[], prefix: string) =>
   tags.find((t) => t.toLowerCase().startsWith(prefix))?.slice(prefix.length) ?? null;
 const isRecall = (card: CardInfoLite) => card.tags.some((t) => t.toLowerCase() === RECALL_TAG);
+const isRevisit = (card: CardInfoLite) =>
+  card.tags.some((t) => t.toLowerCase() === REVISIT_TAG) ||
+  (card.deckName ?? "").endsWith("::Revisit") ||
+  ["example", "thoughts"].includes((tagValue(card.tags, KIND_PREFIX) ?? "").toLowerCase());
 /** Graded answers only: manual reschedules (type 4, ease 0) are not the reader's. */
 const answers = (reviews: ReviewLite[] | undefined) => (reviews ?? []).filter((r) => r.ease > 0 && r.type !== MANUAL_TYPE);
 
@@ -83,6 +87,8 @@ export function computeStats(cards: CardInfoLite[], reviews: Record<number, Revi
     ...windowStats(group, reviews, now),
   }));
   const weak: WeakCard[] = studyCards.flatMap((card) => {
+    // Revisit cards are reminders to think with, not recall tests (spec 1f, settled decision #11).
+    if (isRevisit(card)) return [];
     const lastEase = (latest(answers(reviews[card.cardId]))?.ease ?? null) as Ease | null;
     if (card.lapses < 2) return [];
     return [

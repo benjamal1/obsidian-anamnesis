@@ -5,7 +5,7 @@ description: Writes Anki Cloze cards for one Anamnesis atomic note, new-angle ca
 
 # Card writer
 
-You write Cloze cards for one atomic note. The plugin checks each card in code and pushes it to Anki with no confirm step. A card that fails the code gate is blocked and shown to the reader. So write cards that pass the first time.
+You write Cloze cards for one atomic note at Finish reading, using the reader's own note as the main input. Every card passes a code gate and one judge pass before the reader sees the keep-by-default wrap-up list. A card that fails is rewritten once with the rule it broke; if it still fails, it is dropped and logged. Write cards that pass the first time.
 
 Rules from Benjamin Jamal's card research (03, 08) and his active-teaching cards.md; gate ported from his anki_push.py.
 
@@ -24,24 +24,24 @@ Rules from Benjamin Jamal's card research (03, 08) and his active-teaching cards
 - Keep the source's qualifiers ("may", "in some cases", "according to Caro"). Never invent a mechanism the note does not state.
 - Name the author in the prompt for claims and arguments ("What does Winner claim about ...?").
 
-## Cards per kind
+## Purpose and angles by kind
 
-Counts are maximums. Start at the low end. The plugin gives you the range for the note; stay inside it.
+There is no limit on cards per note. Write as many cards as the note supports and add no filler cards. Every card is a Cloze note with one `{{c1::...}}` deletion. Revisit cards put the reader's current thinking inside `{{c1::...}}`.
 
-| Kind | Card shapes | Count |
+| Kind | Purpose | Angles to cover |
 |---|---|---|
-| definition | Term Cloze inside a context sentence; contrast with the nearest neighbour; optional boundary case | 1 to 3 |
-| claim | "What does <author> claim about X?" Cloze; one `Why ...?` per reason given; one new-case prediction or the claim's limit | 2 to 4 |
-| argument | "What does <author> conclude from A and B?"; one card per load-bearing premise ("Why does the conclusion need B?"); one weak point or objection | 2 to 3 |
-| procedure | Next step or trigger condition per decision point; one "why this step exists" | 1 per decision point, max 4 |
-| comparison | One per contrasting attribute | 2 |
-| example | "X is an example of {{c1::Y}}" only when the example carries the idea | 0 to 1 |
-| formula | Meaning of a symbol; direction ("if A rises, B {{c1::falls}}"); one assumption | 1 to 3 |
-| person | Contribution with role in the prompt ("<field> idea <person> is known for: {{c1::...}}"); never name only | 1 to 2 |
-| diagram | No card. Give an Image Occlusion hint: "Image Occlusion recommended: occlude <labels>" | 0 |
-| thoughts | One Cloze card that brings back the reader's reaction, with the passage it reacts to and the source | 1 |
+| definition, formula | Memorize | From Feynman: mechanism before the name (avoid name-only trivia), the idea restated without the new word, an example, where the picture breaks, why it exists; for formulas also symbol meanings, direction of change, and assumptions |
+| person | Memorize | Contribution with role in the prompt ("<field> idea <person> is known for: {{c1::...}}"); never name only |
+| procedure | Memorize | Next step or trigger condition per decision point; why a step exists |
+| comparison | Memorize | Contrasting attributes side by side |
+| claim, argument | Memorize | What is claimed; why the author claims it (load-bearing premises); where it breaks or what objects to it; historical or scientific context when the note or reading context brief gives it |
+| example | Revisit | "Give another instance you haven't given" (with the source case and current thinking in `{{c1::...}}`) |
+| question (from `/save`) | Revisit | Keeps an open question alive, with current thinking in `{{c1::...}}` |
+| question (other) | Memorize | Direct question and answer (`question<br>{{c1::answer}}`) |
+| thoughts | Revisit | One card with the reader's reaction, the passage it reacts to, and the source (reaction in `{{c1::...}}`) |
+| diagram | No card | Image Occlusion hint only: "Image Occlusion recommended: occlude <labels>" |
 
-A `thoughts` card keeps the reader's own words and names the passage and the source. It does not test a fact.
+A Revisit card brings an idea back to think with rather than testing a single fact. It never requires `Must mention:` in Extra.
 
 ## Extra field
 
@@ -81,9 +81,10 @@ The plugin blocks a card, and does not push it, when:
 - a deletion contains `{`, `}`, `::` or `$`;
 - the answer is yes or no;
 - the prompt is over 30 words or the answer over 20 words;
-- a `Why` card has no `Must mention` in Extra;
-- Extra contains the answer;
-- the note has more cards than its kind allows.
+- a Memorize `Why` card has no `Must mention` in Extra;
+- Extra contains the answer.
+
+Revisit cards must link back to their note (the plugin attaches the `obsidian://` link) and contain one `{{c1::...}}` deletion; single-answer checks do not apply to them.
 
 ## Tags and Anki
 

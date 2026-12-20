@@ -30,7 +30,7 @@ export async function launch(): Promise<void> {
   mkdirSync(DATA_DIR, { recursive: true });
   const reg = `${DATA_DIR}/obsidian.json`;
   if (!existsSync(reg)) {
-    writeFileSync(reg, JSON.stringify({ vaults: { c0reader0testvlt: { path: VAULT, ts: Date.now(), open: true } } }));
+    writeFileSync(reg, JSON.stringify({ vaults: { anamnesis0testvlt: { path: VAULT, ts: Date.now(), open: true } } }));
   }
   const child = spawn(APP, [`--user-data-dir=${DATA_DIR}`, `--remote-debugging-port=${PORT}`], { detached: true, stdio: "ignore" });
   child.unref();
@@ -56,6 +56,9 @@ export async function connect(): Promise<Ob> {
   if (!page) throw new Error("Obsidian window not found");
   type Win = { app?: { workspace?: { layoutReady?: boolean } } };
   await page.waitForFunction(() => (window as unknown as Win).app?.workspace?.layoutReady === true, null, { timeout: 30000 });
+  // A fresh data dir asks once whether to trust the vault's plugins; the modal blocks every click until answered.
+  const trust = page.getByRole("button", { name: "Trust author and enable plugins" });
+  if (await trust.isVisible()) await trust.click();
   const ev = <T>(body: string, arg?: unknown) =>
     page!.evaluate(
       ({ body, arg }) => new Function("arg", `return (async () => { ${body} })()`)(arg),
@@ -66,12 +69,13 @@ export async function connect(): Promise<Ob> {
 
 /** Reload the Anamnesis plugin after a build was copied into the vault. */
 export async function reloadPlugin(ob: Ob, id = "aieduc-annotate") {
-  await ob.ev(`await app.plugins.disablePlugin(${JSON.stringify(id)}); await app.plugins.enablePlugin(${JSON.stringify(id)}); return 1;`);
+  await ob.ev(`if (!app.plugins.isEnabled()) await app.plugins.setEnable(true); await app.plugins.disablePlugin(${JSON.stringify(id)}); await app.plugins.enablePlugin(${JSON.stringify(id)}); return 1;`);
   await sleep(800);
 }
 
 export async function openNote(ob: Ob, path: string) {
-  await ob.ev(`await app.workspace.openLinkText(arg, "", false); return 1;`, path);
+  // The note opens in the active window; after a popup chat or settings window closes, that may not be the main one.
+  await ob.ev(`window.dispatchEvent(new FocusEvent("focus")); await app.workspace.openLinkText(arg, "", false); return 1;`, path);
   await sleep(600);
 }
 
@@ -89,6 +93,14 @@ export async function cursorAt(ob: Ob, marker: string, where: "end" | "after" = 
   if (!pos) throw new Error(`marker not found: ${marker}`);
   await sleep(250);
   return pos;
+}
+
+/**
+ * Make the main window Obsidian's active window again. CDP never moves OS focus, so after a popup chat closes
+ * `activeWindow` keeps pointing at it and suggests and menus open there, out of sight. A reader's click does this.
+ */
+export async function focusMain(ob: Ob) {
+  await ob.ev(`window.dispatchEvent(new FocusEvent("focus")); return activeWindow === window;`);
 }
 
 /** Type like a reader: real key events into CodeMirror, `cps` characters per second. */

@@ -1,10 +1,12 @@
 ---
+fileClass:
+  - note
+  - podcast
+  - class
 title: educ1485-holistic-learning-strategies-practice-questions-and-ai-study-tools-for-adhd
 date: 2026-03-16
-type: note
 note-author:
   - agent
-subtype: podcast
 source:
   - "[[ShafferRethinkingHowWeLearn-transcript.txt]]"
   - https://www.youtube.com/watch?v=BXAabjlnfvU
@@ -21,10 +23,8 @@ channel: ADHD for Smart Ass Women with Tracy Otsuka
 release-date: 2026-03-16
 date-watched:
 media-status: to-watch
-fileClass:
-  - global
-  - note
-  - media
+course: EDUC1485
+term: Fall 2026
 ---
 # EDUC1485: Holistic Learning Strategies, Practice Questions, and AI Study Tools for ADHD
 

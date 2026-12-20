@@ -13,7 +13,7 @@ const LINK_RE = /(!?)\[\[([^\[\]\n]+?)\]\]/g;
 const FOOTNOTE_RE = /\[\^([^\]\s]+)\](:?)/g;
 export const HEADING_RE = /^#{1,6}[ \t]+(.+?)(?:[ \t]+#+)?[ \t]*$/;
 
-/** Per line: true when the line is note body, false inside YAML frontmatter or a fenced code block (fences included). */
+/** Per line: true when the line is note body, false inside YAML frontmatter, fenced code blocks, or display math `$$` blocks. */
 export function bodyMask(lines: string[]): boolean[] {
   const mask = new Array<boolean>(lines.length).fill(true);
   let i = 0;
@@ -22,7 +22,18 @@ export function bodyMask(lines: string[]): boolean[] {
     for (; end > 0 && i <= end; i++) mask[i] = false;
   }
   let fence: string | null = null;
+  let inMath = false;
   for (; i < lines.length; i++) {
+    const trimmed = lines[i].trim();
+    if (!fence && trimmed === "$$") {
+      mask[i] = false;
+      inMath = !inMath;
+      continue;
+    }
+    if (inMath) {
+      mask[i] = false;
+      continue;
+    }
     const m = FENCE_RE.exec(lines[i]);
     if (fence) {
       mask[i] = false;
@@ -35,24 +46,34 @@ export function bodyMask(lines: string[]): boolean[] {
   return mask;
 }
 
-/** Inline code spans (`` `x` ``, ``` ``x`` ```) on one line: their text is literal, never a mark. */
-function codeSpans(line: string): Range[] {
-  if (!line.includes("`")) return [];
-  return [...line.matchAll(/(`+)[^`]*?\1/g)].map((m) => ({ from: m.index, to: m.index + m[0].length }));
+/** Inline code spans (`` `x` ``) and inline math (`$x$`, `$$x$$`) on one line: their text is literal, never a mark. */
+function literalSpans(line: string): Range[] {
+  const out: Range[] = [];
+  if (line.includes("`")) {
+    for (const m of line.matchAll(/(`+)[^`]*?\1/g)) out.push({ from: m.index, to: m.index + m[0].length });
+  }
+  if (line.includes("$")) {
+    for (const m of line.matchAll(/\$\$[^$\n]+?\$\$|\$(?!\s)[^$\n]+?(?<!\s)\$/g)) {
+      if (!inside(out, m.index)) out.push({ from: m.index, to: m.index + m[0].length });
+    }
+  }
+  return out;
 }
 
-/** A label still being typed right after a link: `]]%`, `]]%%cla`, `]]%%claim%`. Labels are one line, so it never opens a block. */
-const HALF_LABEL = /^%%[^%\s]*%?$/;
+/** A label still being typed right after a link: `]]%`, `]]%%cla`, `]]^`, `]]^{def`. */
+const HALF_COMMENT_LABEL = /^%%[^%\s]*%?$/;
+const CARET_LABEL_RE = /^\^\{([^{}\n]+)\}/;
+const HALF_CARET_LABEL_RE = /^\^(?:\{[^{}\s]*)?$/;
 
 /** Single-line `%%...%%` comments per line, plus the ranges hidden inside multi-line `%%` blocks. */
-function scanComments(lines: string[], mask: boolean[], code: Range[][]): { single: Comment[][]; hidden: Range[][] } {
+function scanComments(lines: string[], mask: boolean[], lit: Range[][]): { single: Comment[][]; hidden: Range[][] } {
   const single: Comment[][] = lines.map(() => []);
   const hidden: Range[][] = lines.map(() => []);
   let open = false;
   lines.forEach((line, i) => {
     if (!mask[i]) return;
     const next = (from: number) => {
-      for (let a = line.indexOf("%%", from); a >= 0; a = line.indexOf("%%", a + 1)) if (!inside(code[i], a)) return a;
+      for (let a = line.indexOf("%%", from); a >= 0; a = line.indexOf("%%", a + 1)) if (!inside(lit[i], a)) return a;
       return -1;
     };
     let pos = 0;
@@ -72,7 +93,7 @@ function scanComments(lines: string[], mask: boolean[], code: Range[][]): { sing
       const b = next(a + 2);
       if (b < 0) {
         hidden[i].push({ from: a, to: line.length });
-        open = !(line.slice(a - 2, a) === "]]" && HALF_LABEL.test(line.slice(a)));
+        open = !(line.slice(a - 2, a) === "]]" && HALF_COMMENT_LABEL.test(line.slice(a)));
         return;
       }
       single[i].push({ from: a, to: b + 2, inner: line.slice(a + 2, b) });
@@ -84,9 +105,12 @@ function scanComments(lines: string[], mask: boolean[], code: Range[][]): { sing
 
 const inside = (ranges: Range[], pos: number) => ranges.some((r) => pos >= r.from && pos < r.to);
 
-function lineMarks(line: string, n: number, comments: Comment[], hidden: Range[], code: Range[]): Mark[] {
-  const blocked = [...comments, ...hidden, ...code];
+const QUESTION_CARET_RE = /(?:==([^=\n]+?)==)?\^\{question\}/gi;
+
+function lineMarks(line: string, n: number, comments: Comment[], hidden: Range[], lit: Range[]): Mark[] {
+  const blocked = [...comments, ...hidden, ...lit];
   const labels = new Set<Comment>();
+  const linkCaretEnds = new Set<number>();
   const out: Mark[] = [];
 
   for (const m of line.matchAll(LINK_RE)) {
@@ -94,8 +118,36 @@ function lineMarks(line: string, n: number, comments: Comment[], hidden: Range[]
     if (m[1] || inside(blocked, from)) continue;
     const linkTo = from + m[0].length;
     const bar = m[2].indexOf("|");
+    const after = line.slice(linkTo);
+
+    // 1) New spec 1c caret marker: `[[term]]^{kind}` or `[[term]]^{null}`
+    const caret = CARET_LABEL_RE.exec(after);
+    if (caret) {
+      const rawLabel = caret[1].trim();
+      const isDeferred = rawLabel.toLowerCase() === "null";
+      const to = linkTo + caret[0].length;
+      linkCaretEnds.add(linkTo);
+      out.push({
+        type: "link",
+        line: n,
+        from,
+        to,
+        linkTo,
+        target: bar < 0 ? m[2] : m[2].slice(0, bar),
+        alias: bar < 0 ? null : m[2].slice(bar + 1),
+        label: isDeferred ? null : rawLabel,
+        deferred: isDeferred,
+        syntax: "caret",
+      } satisfies LinkMark);
+      continue;
+    }
+    // Still typing `]]^` or `]]^{def` without closing `}`: wait.
+    if (after.startsWith("^") && (HALF_CARET_LABEL_RE.test(after.split(/\s/)[0]) || /^(\^\{[^{}\s]*)$/.test(after))) {
+      continue;
+    }
+
+    // 2) Legacy comment label: `[[term]]%%kind%%`
     const label = comments.find((c) => c.from === linkTo);
-    // `]]%` with no finished label after it: the reader is still typing the label, so the link is not a mark yet.
     if (!label && line[linkTo] === "%") continue;
     if (label) labels.add(label);
     out.push({
@@ -107,9 +159,34 @@ function lineMarks(line: string, n: number, comments: Comment[], hidden: Range[]
       target: bar < 0 ? m[2] : m[2].slice(0, bar),
       alias: bar < 0 ? null : m[2].slice(bar + 1),
       label: label ? label.inner.trim() : null,
+      deferred: false,
+      syntax: label ? "comment" : "none",
     } satisfies LinkMark);
   }
 
+  // 3) Spec 1d question markers: `==passage==^{question}` or bare `^{question}` (never after `]]`)
+  for (const qm of line.matchAll(QUESTION_CARET_RE)) {
+    const matchStart = qm.index;
+    const caretPos = matchStart + (qm[1] ? qm[1].length + 4 : 0);
+    if (inside(blocked, matchStart) || inside(blocked, caretPos)) continue;
+    if (!qm[1] && (linkCaretEnds.has(caretPos) || line.slice(caretPos - 2, caretPos) === "]]")) continue;
+    let text = qm[1] ? qm[1].trim() : "";
+    if (!text) {
+      let prevCh = caretPos;
+      while (prevCh > 0 && /\s/.test(line[prevCh - 1])) prevCh--;
+      text = sentenceAround(line, Math.max(0, prevCh - 1));
+    }
+    out.push({
+      type: "question",
+      line: n,
+      from: matchStart,
+      to: matchStart + qm[0].length,
+      text: text || line.slice(0, caretPos).trim(),
+      forceExplain: true,
+    } satisfies QuestionMark);
+  }
+
+  // 4) Legacy `%% ...? %%` question comments
   for (const c of comments) {
     if (labels.has(c) || line.slice(c.from - 2, c.from) === "]]") continue;
     const raw = c.inner.trim();
@@ -139,24 +216,29 @@ function lineMarks(line: string, n: number, comments: Comment[], hidden: Range[]
 export function parseMarks(content: string): Mark[] {
   const lines = content.split("\n");
   const mask = bodyMask(lines);
-  const code = lines.map((l, i) => (mask[i] ? codeSpans(l) : []));
-  const { single, hidden } = scanComments(lines, mask, code);
-  return lines.flatMap((line, i) => (mask[i] ? lineMarks(line, i, single[i], hidden[i], code[i]) : []));
+  const lit = lines.map((l, i) => (mask[i] ? literalSpans(l) : []));
+  const { single, hidden } = scanComments(lines, mask, lit);
+  return lines.flatMap((line, i) => (mask[i] ? lineMarks(line, i, single[i], hidden[i], lit[i]) : []));
 }
 
-/** Per line: true when the whole line is note text a reader sees (not frontmatter, code, or inside a multi-line comment). */
+/** Per line: true when the whole line is note text a reader sees (not frontmatter, code, math, or inside a multi-line comment). */
 export function visibleLines(lines: string[]): boolean[] {
   const mask = bodyMask(lines);
-  const code = lines.map((l, i) => (mask[i] ? codeSpans(l) : []));
-  const { hidden } = scanComments(lines, mask, code);
+  const lit = lines.map((l, i) => (mask[i] ? literalSpans(l) : []));
+  const { hidden } = scanComments(lines, mask, lit);
   return mask.map((m, i) => m && !hidden[i].some((r) => r.from === 0 && r.to === lines[i].length && lines[i].length > 0));
 }
 
-/** Ranges on one line where inserted text would land inside markup: links, comments, inline code. */
+/** Ranges on one line where inserted text would land inside markup: links, comments, inline code, inline math. */
 export function markupRanges(line: string): Range[] {
-  const code = codeSpans(line);
-  const { single, hidden } = scanComments([line], [true], [code]);
-  return [...code, ...single[0], ...hidden[0], ...[...line.matchAll(LINK_RE)].map((m) => ({ from: m.index, to: m.index + m[0].length }))];
+  const lit = literalSpans(line);
+  const { single, hidden } = scanComments([line], [true], [lit]);
+  return [
+    ...lit,
+    ...single[0],
+    ...hidden[0],
+    ...[...line.matchAll(LINK_RE)].map((m) => ({ from: m.index, to: m.index + m[0].length })),
+  ];
 }
 
 /** The mark covering a position, both edges included. */
@@ -168,16 +250,15 @@ export function markAt(marks: Mark[], line: number, ch: number): Mark | null {
 export function markKey(m: Mark): string {
   switch (m.type) {
     case "link":
-      return `link:${m.target}|${m.label ?? ""}`;
+      return `link:${m.target}|${m.deferred ? "null" : (m.label ?? "")}`;
     case "question":
-      // Adding `!` makes it a new request: the reader wants Explain now.
       return `question:${m.forceExplain ? "!" : ""}${m.text}`;
     case "footnote":
       return `footnote:${m.id}`;
   }
 }
 
-const PLAIN_RE = /\[\[([^\[\]\n]+?)\]\](?:%%[^\n]*?%%)?|==([^=\n]+?)==|%%[^\n]*?%%|\[\^[^\]\s]+\]/g;
+const PLAIN_RE = /\[\[([^\[\]\n]+?)\]\](?:\^\{[^{}\n]*\}|%%[^\n]*?%%)?|==([^=\n]+?)==(?:\^\{question\})?|%%[^\n]*?%%|\[\^[^\]\s]+\]|\^\{question\}/gi;
 
 /** A line with marks reduced to the words a reader sees, and the plain position of `ch`. */
 function plainLine(line: string, ch: number): { text: string; pos: number } {
@@ -204,7 +285,7 @@ export function sentenceAround(line: string, ch: number): string {
   for (const m of text.matchAll(/[.!?]+["'”’)\]]*(?=\s|$)/g)) {
     const end = m.index + m[0].length;
     const sentence = text.slice(start, end).trim();
-    if (pos < end) return sentence;
+    if (pos <= end) return sentence;
     previous = sentence;
     start = end;
   }
@@ -213,7 +294,7 @@ export function sentenceAround(line: string, ch: number): string {
 
 /**
  * The paragraph a mark on `line` is about: the block of non-blank lines around it. A question on a line
- * of its own (its own block) asks about the paragraph above it, so that block comes along.
+ * of its own asks about the paragraph above it, so that block comes along.
  */
 export function passageAround(lines: string[], line: number): string {
   const block = (i: number) => {
@@ -266,9 +347,8 @@ export function knownMarks(content: string): KnownMark[] {
 }
 
 /**
- * New, finished marks: a mark is known only when a known entry has its key at its offset. Marks that
- * vanish for a moment (an unclosed `%%` hides the lines below it) stay known, since entries are
- * dropped only when their text is deleted. The mark under the cursor waits. Adds the new ones to `known`.
+ * New, finished marks: a mark is known only when a known entry has its key at its offset.
+ * The mark under the cursor waits. Adds the new ones to `known`.
  */
 export function takeNew(known: KnownMark[], marks: Mark[], starts: number[], under: Mark | null): Mark[] {
   const seen = new Set(known.map((k) => `${k.pos}\u0000${k.key}`));

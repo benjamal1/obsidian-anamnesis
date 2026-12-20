@@ -70,7 +70,9 @@ describe("computeStats", () => {
     const again = card(2, tags("a", "claim", "y.claim"));
     const recovered = card(3, tags("a", "claim", "z.claim"), { lapses: 1 });
     const recall = card(4, tags("a", "recall", "a.recall", "anamnesis::recall"), { lapses: 3 });
-    const s = computeStats([lapsed, again, recovered, recall], { 2: [rev(5, 3), rev(1, 1)], 3: [rev(5, 1), rev(1, 3)] }, NOW);
+    const revisitTag = card(5, tags("a", "question", "q.revisit", "anamnesis::revisit"), { lapses: 4, deckName: "Anamnesis::EDUC1485::Revisit" });
+    const revisitKind = card(6, tags("a", "example", "ex.tomato"), { lapses: 3, deckName: "Anamnesis::EDUC1485::Revisit" });
+    const s = computeStats([lapsed, again, recovered, recall, revisitTag, revisitKind], { 2: [rev(5, 3), rev(1, 1)], 3: [rev(5, 1), rev(1, 3)] }, NOW);
     expect(s.weak).toEqual([
       { cardId: 1, noteId: 10, ankiId: "x.def", sourceSlug: "a", kind: "definition", deckName: null, lapses: 2, lastEase: null },
     ]);

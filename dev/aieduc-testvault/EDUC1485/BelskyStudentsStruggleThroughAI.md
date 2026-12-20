@@ -1,10 +1,12 @@
 ---
+fileClass:
+  - note
+  - podcast
+  - class
 title: educ1485-productive-struggle-vs-drudgery-scaffolded-ai-tools-and-collective-learning
 date: 2026-09-02
-type: note
 note-author:
   - agent
-subtype: podcast
 source:
   - "[[BelskyStudentsStruggleThroughAI-transcript.txt]]"
   - https://www.youtube.com/watch?v=BVuz8UcCCto
@@ -20,10 +22,8 @@ channel: My Robot Teacher
 release-date: 2026-09-02
 date-watched:
 media-status: to-watch
-fileClass:
-  - global
-  - note
-  - media
+course: EDUC1485
+term: Fall 2026
 ---
 # EDUC1485: Productive Struggle vs Drudgery, Scaffolded AI Tools, and Collective Learning
 

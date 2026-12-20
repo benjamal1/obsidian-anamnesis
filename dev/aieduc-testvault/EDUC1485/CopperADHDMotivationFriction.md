@@ -1,10 +1,12 @@
 ---
+fileClass:
+  - note
+  - youtube
+  - class
 title: educ1485-friction-vs-motivation-step-reduction-and-point-of-performance-design-for-adhd
 date: 2026-02-15
-type: note
 note-author:
   - agent
-subtype: youtube
 source:
   - "[[CopperADHDMotivationFriction-transcript.txt]]"
   - https://www.youtube.com/watch?v=SZKi3cIwsfg
@@ -19,10 +21,8 @@ channel: AttentionTalkVideo
 release-date: 2026-02-15
 date-watched:
 media-status: to-watch
-fileClass:
-  - global
-  - note
-  - media
+course: EDUC1485
+term: Fall 2026
 ---
 # EDUC1485: Friction vs Motivation, Step Reduction, and Point-of-Performance Design for ADHD
 

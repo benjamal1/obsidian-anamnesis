@@ -1,10 +1,12 @@
 ---
+fileClass:
+  - note
+  - youtube
+  - class
 title: educ1485-system-1-and-2-cognitive-load-and-chunking-and-ais-threat-to-effortful-practice
 date: 2025-04-08
-type: note
 note-author:
   - agent
-subtype: youtube
 source:
   - "[[VeritasiumMullerAILearning-transcript.txt]]"
   - https://www.youtube.com/watch?v=0xS68sl2D70
@@ -21,10 +23,8 @@ channel: Perimeter Institute for Theoretical Physics
 release-date: 2025-04-08
 date-watched:
 media-status: to-watch
-fileClass:
-  - global
-  - note
-  - media
+course: EDUC1485
+term: Fall 2026
 ---
 # EDUC1485: System 1 and 2, Cognitive Load and Chunking, and AI's Threat to Effortful Practice
 

@@ -1,4 +1,5 @@
 ---
+extends: note
 fields:
   - name: kind
     id: atomic_kind
@@ -17,12 +18,6 @@ fields:
         "9": argument
         "10": person
         "11": thoughts
-      required: true
-    path: ""
-  - name: source
-    id: atomic_source
-    type: MultiInput
-    options:
       required: true
     path: ""
 ---

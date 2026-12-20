@@ -1,15 +1,17 @@
 ---
+extends: publication
 fields:
-  - name: "url"
-    id: "webpage_url"
-    type: "Input"
+  - name: url
+    id: webpage_url
+    type: Input
     options:
       required: true
     path: ""
-  - name: "published-on"
-    id: "webpage_published_on"
-    type: "Date"
-    options: {}
+  - name: authors
+    id: webpage_authors
+    type: MultiInput
+    options:
+      required: false
     path: ""
 ---
 

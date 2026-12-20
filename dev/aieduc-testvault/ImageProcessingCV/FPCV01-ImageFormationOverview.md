@@ -1,10 +1,13 @@
 ---
+fileClass:
+  - note
+  - youtube
+  - class
+  - Anki
 title: FPOCV01-image-formation-overview
 date: 2026-11-28
-type: note
 note-author:
   - agent
-subtype: youtube
 source:
   - https://www.youtube.com/watch?v=_QjxbQKY4ds
 status:
@@ -17,14 +20,11 @@ channel: First Principles of Computer Vision
 release-date:
 date-watched:
 media-status: notes-only
-fileClass:
-  - global
-  - note
-  - media
-  - Anki
 anki-status:
   - needs-anki
   - annotations-inprogress
+course: ImageProcessingCV
+term: Fall 2026
 ---
 # Image Formation Overview
 

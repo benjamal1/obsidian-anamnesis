@@ -84,8 +84,7 @@ describe.skipIf(process.env.AGENT_LIVE !== "1")("live agent calls", () => {
       cardsPrompt({
         noteName: filenameFromTitle(draft.h1),
         kind: "definition",
-        minCards: 1,
-        maxCards: 3,
+        purpose: "memorize",
         shapes: ["Term Cloze inside a context sentence", "contrast with the nearest neighbour", "optional boundary case"],
         h1: draft.h1,
         body: draft.body,

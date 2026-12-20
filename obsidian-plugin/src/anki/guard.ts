@@ -58,13 +58,8 @@ const READS = new Set([
   "version",
 ]);
 
-
 const ADDS = new Set(["addNote", "addNotes", "canAddNote", "canAddNotes", "canAddNoteWithErrorDetail", "canAddNotesWithErrorDetail"]);
 
-/**
- * Writes on existing notes: which param holds the touched ids (`note` means `{ id }`),
- * whether they are note or card ids, and whether every card must be unstudied.
- */
 type Target = { param: "notes" | "cards" | "note"; unstudied: boolean };
 
 const TARGETS = new Map<string, Target>([
@@ -97,29 +92,49 @@ interface CardLite {
   deckName?: string;
 }
 
-export const isAnamnesisDeck = (deck: unknown) =>
-  deck === ANAMNESIS_DECK || (typeof deck === "string" && deck.startsWith(`${ANAMNESIS_DECK}::`));
+export const isAnamnesisDeck = (deck: unknown, root = ANAMNESIS_DECK) =>
+  deck === root || (typeof deck === "string" && deck.startsWith(`${root}::`));
+
+export const isAnamnesisPreset = (name: unknown, root = ANAMNESIS_DECK) =>
+  typeof name === "string" && (name === root || name.startsWith(`${root} `) || name.startsWith(`${root}::`));
 
 export const hasAnamnesisTag = (tags: readonly string[] | undefined) =>
   (tags ?? []).some((t) => t.toLowerCase() === ANAMNESIS_TAG);
 
 const tagList = (tags: unknown): string[] => (Array.isArray(tags) ? tags : String(tags ?? "").split(/\s+/)).filter(Boolean);
 
-function addReason(note: unknown): string | null {
+function addReason(note: unknown, root: string): string | null {
   if (!note || typeof note !== "object") return "a note is missing.";
   const deck = "deckName" in note ? note.deckName : undefined;
-  if (!isAnamnesisDeck(deck)) return `deck "${String(deck)}" is outside ${ANAMNESIS_DECK}.`;
+  if (!isAnamnesisDeck(deck, root)) return `deck "${String(deck)}" is outside ${root}.`;
   if (!hasAnamnesisTag(tagList("tags" in note ? note.tags : undefined))) return `a note is missing the ${ANAMNESIS_TAG} tag.`;
   return null;
 }
 
-function paramReason(action: string, p: Record<string, unknown>): string | null {
-  if (action === "changeDeck" && !isAnamnesisDeck(p.deck)) return `deck "${String(p.deck)}" is outside ${ANAMNESIS_DECK}.`;
+function paramReason(action: string, p: Record<string, unknown>, root: string): string | null {
+  if (action === "changeDeck" && !isAnamnesisDeck(p.deck, root)) return `deck "${String(p.deck)}" is outside ${root}.`;
   if (action === "removeTags" && hasAnamnesisTag(tagList(p.tags))) return `the ${ANAMNESIS_TAG} tag cannot be removed.`;
   const note = p.note;
   if (action === "updateNote" && note && typeof note === "object" && "tags" in note && !hasAnamnesisTag(tagList(note.tags)))
     return `the new tags drop the ${ANAMNESIS_TAG} tag.`;
   return null;
+}
+
+function presetReason(action: string, p: Record<string, unknown>, root: string): string | null {
+  if (action === "cloneDeckConfigId") {
+    return isAnamnesisPreset(p.name, root) ? null : `preset "${String(p.name)}" is not an ${root} preset.`;
+  }
+  if (action === "saveDeckConfig") {
+    const cfg = p.config as { name?: unknown } | undefined;
+    return cfg && isAnamnesisPreset(cfg.name, root) ? null : `preset "${String(cfg?.name)}" is not an ${root} preset.`;
+  }
+  if (action === "setDeckConfigId") {
+    const decks = p.decks;
+    if (!Array.isArray(decks) || !decks.length) return "decks must be a non-empty list.";
+    const bad = decks.find((d) => !isAnamnesisDeck(d, root));
+    return bad !== undefined ? `deck "${String(bad)}" is outside ${root}.` : null;
+  }
+  return "this action is not allowed for Anamnesis.";
 }
 
 async function touched(call: AnkiCall, target: Target, ids: number[]): Promise<{ notes: NoteLite[]; cards: CardLite[] } | string> {
@@ -135,32 +150,39 @@ async function touched(call: AnkiCall, target: Target, ids: number[]): Promise<{
   return { notes, cards };
 }
 
-async function writeReason(call: AnkiCall, target: Target, p: Record<string, unknown>): Promise<string | null> {
+async function writeReason(call: AnkiCall, target: Target, p: Record<string, unknown>, root: string): Promise<string | null> {
   const ids = targetIds(target, p);
   if (!ids) return `the ${target.param} parameter is not a list of ids.`;
   if (!ids.length) return null;
   const found = await touched(call, target, ids);
   if (typeof found === "string") return found;
   if (found.notes.some((n) => !hasAnamnesisTag(n.tags))) return `a touched note is not a ${ANAMNESIS_TAG} note.`;
-  // The reader may move a card to another deck in Anki; from then on it is theirs.
-  if (found.cards.some((c) => c.deckName !== undefined && !isAnamnesisDeck(c.deckName))) return `a touched card is outside the ${ANAMNESIS_DECK} deck.`;
+  if (found.cards.some((c) => c.deckName !== undefined && !isAnamnesisDeck(c.deckName, root)))
+    return `a touched card is outside the ${root} deck.`;
   if (target.unstudied && found.cards.some((c) => (c.reps ?? 0) > 0)) return "a card of the note has already been studied.";
   return null;
 }
 
-/** Wraps an AnkiCall so it can only change Anamnesis notes, and never a studied card's text. */
-export function guarded(call: AnkiCall): AnkiCall {
+/**
+ * Wraps an AnkiCall so it can only change Anamnesis notes and Anamnesis deck presets,
+ * and never alters a studied card's text or due date.
+ */
+export function guarded(call: AnkiCall, getDeckRoot: string | (() => string) = ANAMNESIS_DECK): AnkiCall {
+  const rootOf = () => (typeof getDeckRoot === "function" ? getDeckRoot() : getDeckRoot).replace(/:+$/, "") || ANAMNESIS_DECK;
   return async <T>(action: string, params: Record<string, unknown> = {}) => {
     if (READS.has(action)) return call<T>(action, params);
+    const root = rootOf();
     const target = TARGETS.get(action);
     let reason: string | null;
     if (ADDS.has(action)) {
       const notes: unknown = params.notes ?? [params.note];
-      reason = Array.isArray(notes) ? (notes.map(addReason).find((r) => r !== null) ?? null) : "notes must be a list.";
+      reason = Array.isArray(notes) ? (notes.map((n) => addReason(n, root)).find((r) => r !== null) ?? null) : "notes must be a list.";
     } else if (action === "createDeck") {
-      reason = isAnamnesisDeck(params.deck) ? null : `deck "${String(params.deck)}" is outside ${ANAMNESIS_DECK}.`;
+      reason = isAnamnesisDeck(params.deck, root) ? null : `deck "${String(params.deck)}" is outside ${root}.`;
+    } else if (action === "cloneDeckConfigId" || action === "saveDeckConfig" || action === "setDeckConfigId") {
+      reason = presetReason(action, params, root);
     } else if (target) {
-      reason = paramReason(action, params) ?? (await writeReason(call, target, params));
+      reason = paramReason(action, params, root) ?? (await writeReason(call, target, params, root));
     } else {
       reason = "this action is not allowed for Anamnesis.";
     }

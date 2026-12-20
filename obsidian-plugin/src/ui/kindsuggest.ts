@@ -8,42 +8,86 @@ import {
 } from "obsidian";
 import { KIND_NAMES, type Kind } from "../types";
 
-const TRIGGER = /\]\]%%([a-z]*)$/;
-const REST_OF_LABEL = /^[a-z]*(%%)?/;
+export type KindChoice = Kind | "later";
 
-/** Suggests a kind while typing the label after a link: `[[term]]%%de` -> `[[term]]%%definition%%`. */
-export class KindSuggest extends EditorSuggest<Kind> {
+const CARET_TRIGGER = /\]\]\^\{?([a-z]*)$/i;
+const COMMENT_TRIGGER = /\]\]%%([a-z]*)$/i;
+const REST_CARET = /^[a-z]*\}?/i;
+const REST_COMMENT = /^[a-z]*(%%)?/i;
+
+/**
+ * Kind picker when typing `[[term]]^` or `[[term]]^{def` (spec 1c), plus legacy `[[term]]%%`.
+ * Choosing "Later" writes `^{null}` so the link waits without creating a note.
+ */
+export class KindSuggest extends EditorSuggest<KindChoice> {
+  private mode: "caret" | "comment" = "caret";
+
   constructor(app: App, private hints: Record<Kind, string>) {
     super(app);
     this.setInstructions([
-      { command: "↵", purpose: "use kind" },
-      { command: "esc", purpose: "keep typing" },
+      { command: "↵", purpose: "pick kind" },
+      { command: "esc", purpose: "dismiss" },
     ]);
   }
 
   onTrigger(cursor: EditorPosition, editor: Editor): EditorSuggestTriggerInfo | null {
-    const m = editor.getLine(cursor.line).slice(0, cursor.ch).match(TRIGGER);
-    if (!m) return null;
-    return { start: { line: cursor.line, ch: cursor.ch - m[1].length }, end: cursor, query: m[1] };
+    const before = editor.getLine(cursor.line).slice(0, cursor.ch);
+    const caret = before.match(CARET_TRIGGER);
+    if (caret) {
+      this.mode = "caret";
+      const brace = before.endsWith(`^{${caret[1]}`) ? 2 : 1;
+      return {
+        start: { line: cursor.line, ch: cursor.ch - caret[1].length - brace },
+        end: cursor,
+        query: caret[1].toLowerCase(),
+      };
+    }
+    const comment = before.match(COMMENT_TRIGGER);
+    if (comment) {
+      this.mode = "comment";
+      return {
+        start: { line: cursor.line, ch: cursor.ch - comment[1].length },
+        end: cursor,
+        query: comment[1].toLowerCase(),
+      };
+    }
+    return null;
   }
 
-  getSuggestions(context: EditorSuggestContext): Kind[] {
-    return KIND_NAMES.filter((k) => k.startsWith(context.query));
+  getSuggestions(context: EditorSuggestContext): KindChoice[] {
+    const q = context.query.toLowerCase();
+    const matches: KindChoice[] = KIND_NAMES.filter((k) => k.startsWith(q));
+    if (!q || "later".startsWith(q) || "null".startsWith(q)) matches.push("later");
+    return matches;
   }
 
-  renderSuggestion(kind: Kind, el: HTMLElement): void {
+  renderSuggestion(choice: KindChoice, el: HTMLElement): void {
     el.addClass("anamnesis-suggest");
-    el.createSpan({ text: kind });
-    el.createSpan({ cls: "anamnesis-muted anamnesis-small", text: this.hints[kind] });
+    if (choice === "later") {
+      el.createSpan({ text: "Later" });
+      el.createSpan({ cls: "anamnesis-muted anamnesis-small", text: "wait (no note written)" });
+      return;
+    }
+    el.createSpan({ text: choice });
+    el.createSpan({ cls: "anamnesis-muted anamnesis-small", text: this.hints[choice] });
   }
 
-  /** Replaces the partial label, and any label text already right of the cursor, with `<kind>%%`. */
-  selectSuggestion(kind: Kind): void {
+  selectSuggestion(choice: KindChoice): void {
     const ctx = this.context;
     if (!ctx) return;
-    const rest = ctx.editor.getLine(ctx.end.line).slice(ctx.end.ch).match(REST_OF_LABEL)?.[0] ?? "";
+    if (this.mode === "comment") {
+      const kind = choice === "later" ? "null" : choice;
+      const rest = ctx.editor.getLine(ctx.end.line).slice(ctx.end.ch).match(REST_COMMENT)?.[0] ?? "";
+      const end = { line: ctx.end.line, ch: ctx.end.ch + rest.length };
+      const text = choice === "later" ? "" : `${kind}%%`;
+      ctx.editor.replaceRange(text, ctx.start, end);
+      ctx.editor.setCursor({ line: ctx.start.line, ch: ctx.start.ch + text.length });
+      return;
+    }
+    const rest = ctx.editor.getLine(ctx.end.line).slice(ctx.end.ch).match(REST_CARET)?.[0] ?? "";
     const end = { line: ctx.end.line, ch: ctx.end.ch + rest.length };
-    ctx.editor.replaceRange(`${kind}%%`, ctx.start, end);
-    ctx.editor.setCursor({ line: ctx.start.line, ch: ctx.start.ch + kind.length + 2 });
+    const inserted = choice === "later" ? "^{null}" : `^{${choice}}`;
+    ctx.editor.replaceRange(inserted, ctx.start, end);
+    ctx.editor.setCursor({ line: ctx.start.line, ch: ctx.start.ch + inserted.length });
   }
 }

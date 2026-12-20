@@ -1,12 +1,9 @@
 ---
 fileClass:
-  - "note"
-  - "atomic"
-  - "Anki"
+  - atomic
+  - Anki
 title: "measuring-effective-focal-length-with-a-distant-light-source"
 date: "2026-12-19"
-type: "note"
-subtype: "atomic"
 kind: "procedure"
 source:
   - "[[FPCV03-ImageFormationLenses#Image Formation Using Lenses]]"

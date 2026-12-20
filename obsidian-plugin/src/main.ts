@@ -1,25 +1,29 @@
 import {
-  debounce, Editor, editorInfoField, FileSystemAdapter, MarkdownView, Menu, Modal, Notice, Plugin, PluginSettingTab, requestUrl, Setting, TFile, type App, type WorkspaceLeaf,
+  debounce, Editor, editorInfoField, FileSystemAdapter, MarkdownView, Menu, Notice, Plugin, PluginSettingTab, requestUrl, Setting, TFile, type App, type WorkspaceLeaf,
 } from "obsidian";
 import { MapMode } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
+import { spawn } from "child_process";
 import type { AgentOpts } from "./agent/run";
 import { killAll, runJson } from "./agent/run";
+import { buildAgentEnv, DEFAULT_AGENT_DIR, ensureAgentDir, syncHostAuth } from "./agent/runtime";
 import { SKILLS } from "./agent/skills";
-import { makeAnki, AnkiClosedError, type AnkiCall } from "./anki/connect";
+import { makeAnki, AnkiClosedError, ANKI_URL, type AnkiCall } from "./anki/connect";
 import { guarded } from "./anki/guard";
 import { resolveLinkTarget, validateSelection } from "./annotate";
 import { Bm25Index } from "./connect/bm25";
 import { KINDS } from "./core/kinds";
 import { tagSlug } from "./core/slug";
-import { markAt, parseMarks, passageAround } from "./core/marks";
+import { headingAbove, markAt, parseMarks, passageAround } from "./core/marks";
+import { ChatPool, type ChatRequest, type ManagedChat } from "./flows/chat";
 import { DEFAULT_SETTINGS, EMPTY_DATA, type Ctx, type PluginData, type RecallRecord } from "./flows/ctx";
-import { findConnections } from "./flows/connections";
-import { handleLink, noteChanged, openNote, takeNewMarks } from "./flows/marks";
-import { QuestionQueue } from "./flows/questions";
+import { fillAtomicNote, handleLink, insertDiagramMark, isAtomicNote, noteChanged, openNote, promptKindForLink, takeNewMarks, trackMark } from "./flows/marks";
 import { checkStats, finishSource, flushWaiting, statusFor } from "./flows/recall";
-import { fillSourceProperties, isSourceNote, sourceInfo, depthOf } from "./flows/source";
-import { KIND_NAMES, type Depth, type Kind, type StatsSnapshot } from "./types";
+import { fillSourceProperties, generateReadingBrief, isSourceNote, sourceInfo, depthOf } from "./flows/source";
+import { KIND_NAMES, type Depth, type Kind, type LinkMark, type StatsSnapshot } from "./types";
+import { isEmptyAtomicBody, syncAtomicBanner } from "./ui/atomic-banner";
+import { UnderstandChatView, VIEW_TYPE_CHAT } from "./ui/chat-view";
+import { anamnesisEditorExtensions } from "./ui/editor-ext";
 import { KindSuggest } from "./ui/kindsuggest";
 import { AnamnesisView, VIEW_TYPE_ANAMNESIS } from "./ui/panel";
 import { StatsView, VIEW_TYPE_STATS } from "./ui/statsview";
@@ -35,7 +39,8 @@ export default class AnamnesisPlugin extends Plugin {
   index = new Bm25Index();
   ctx!: Ctx;
   private statusLine!: StatusLine;
-  private questions!: QuestionQueue;
+  private chats!: ChatPool;
+  private openChatTabs = new Set<string>();
   private markQueue: Promise<void> = Promise.resolve();
   private aborts = new Set<AbortController>();
 
@@ -46,16 +51,28 @@ export default class AnamnesisPlugin extends Plugin {
     this.data.recall = Object.fromEntries(Object.values(this.data.recall).map((r: RecallRecord) => [r.sourcePath, r]));
     if (!this.data.settings.ompPath) this.data.settings.ompPath = defaultOmpPath();
     this.ctx = this.makeCtx();
-    this.questions = new QuestionQueue(this.ctx);
+    this.chats = new ChatPool(
+      () => this.data.settings.maxParallelChats,
+      (req, onClosed) => this.spawnChatWindow(req, onClosed),
+      (queued, active) => {
+        this.store.setHeader({ next: queued.length ? `${queued.length} chat(s) waiting (${active}/${this.data.settings.maxParallelChats} active)` : null });
+      },
+    );
     this.statusLine = new StatusLine(this);
 
     this.registerView(VIEW_TYPE_ANAMNESIS, (leaf) => new AnamnesisView(leaf, this.store, () => this.data.settings.versions, {
       setDepth: (d) => void this.setDepth(d),
       finish: () => void this.finishActive(),
       cancel: () => this.cancelAll(),
+      brief: () => {
+        const f = this.app.workspace.getActiveFile();
+        if (isSourceNote(this.ctx, f)) void this.app.vault.read(f).then((c) => generateReadingBrief(this.ctx, f, c));
+      },
     }));
+    this.registerView(VIEW_TYPE_CHAT, (leaf) => new UnderstandChatView(leaf));
     this.registerView(VIEW_TYPE_STATS, (leaf) => new StatsView(leaf));
-    this.registerEditorSuggest(new KindSuggest(this.app, Object.fromEntries(KIND_NAMES.map((k) => [k, KINDS[k].maxCards ? `${KINDS[k].minCards}-${KINDS[k].maxCards} cards` : "no cards"])) as Record<Kind, string>));
+    this.registerEditorSuggest(new KindSuggest(this.app, Object.fromEntries(KIND_NAMES.map((k) => [k, KINDS[k].hint])) as Record<Kind, string>));
+    this.registerEditorExtension(anamnesisEditorExtensions());
     this.addSettingTab(new AnamnesisSettingTab(this.app, this));
     this.addCommands();
 
@@ -66,11 +83,15 @@ export default class AnamnesisPlugin extends Plugin {
         if (!u.docChanged && !u.selectionSet) return;
         const info = u.state.field(editorInfoField, false);
         // Handled marks and waiting flows follow the edit by position.
-        if (u.docChanged && info?.file) noteChanged(info.file.path, u.startState.doc, u.state.doc, (p) => u.changes.mapPos(p, 1, MapMode.TrackAfter));
+        if (u.docChanged && info?.file) {
+          noteChanged(info.file.path, u.startState.doc, u.state.doc, (p) => u.changes.mapPos(p, 1, MapMode.TrackAfter));
+          if (isAtomicNote(this.ctx, info.file)) this.refreshAtomicBanner(info.file, u.state.doc.toString());
+        }
         if (info?.editor && info.file && isSourceNote(this.ctx, info.file)) onEdit(info.editor, info.file);
       }),
     );
     this.registerEvent(this.app.workspace.on("file-open", (file) => void this.onOpen(file)));
+    this.registerEvent(this.app.workspace.on("layout-change", () => this.syncOpenChatTabs()));
     this.registerEvent(this.app.workspace.on("editor-menu", (menu, editor, view) => this.editorMenu(menu, editor, view)));
     const index = (f: unknown) => f instanceof TFile && f.extension === "md" && void this.app.vault.cachedRead(f).then((c) => this.index.upsertNote(f.path, c));
     this.registerEvent(this.app.vault.on("modify", index));
@@ -88,6 +109,7 @@ export default class AnamnesisPlugin extends Plugin {
   }
 
   onunload() {
+    this.chats?.closeAll();
     this.cancelAll();
     killAll();
     this.statusLine.destroy();
@@ -97,15 +119,16 @@ export default class AnamnesisPlugin extends Plugin {
     const plugin = this;
     const post = async (body: string) => {
       try {
-        const r = await requestUrl({ url: "http://127.0.0.1:8765", method: "POST", body, contentType: "application/json", throw: false });
+        const r = await requestUrl({ url: this.data.settings.ankiUrl, method: "POST", body, contentType: "application/json", throw: false });
         return r.text;
       } catch (e) {
         throw new AnkiClosedError();
       }
     };
-    const anki: AnkiCall = guarded(makeAnki(post));
+    const anki: AnkiCall = guarded(makeAnki(post), () => this.data.settings.deckRoot);
     const adapter = this.app.vault.adapter;
     const cwd = adapter instanceof FileSystemAdapter ? adapter.getBasePath() : process.cwd();
+    const rt = ensureAgentDir({ agentDir: DEFAULT_AGENT_DIR });
     return {
       app: this.app,
       get data() {
@@ -118,13 +141,17 @@ export default class AnamnesisPlugin extends Plugin {
       stats: null as StatsSnapshot | null,
       agent: (model, signal): AgentOpts => ({
         ompPath: this.data.settings.ompPath,
-        model: model === "fast" ? this.data.settings.fastModel : this.data.settings.strongModel,
-        // The spec's model fallback: a missing strong model falls back to the fast one.
-        fallbackModel: model === "strong" ? this.data.settings.fastModel : undefined,
+        model:
+          model === "fast"
+            ? this.data.settings.fastModel
+            : model === "decision"
+              ? this.data.settings.decisionModel
+              : this.data.settings.strongModel,
+        fallbackModel: model !== "fast" ? this.data.settings.fastModel : undefined,
         system: SKILLS["librarian"],
         cwd,
+        env: buildAgentEnv({ agentDir: rt.agentDir, apiKey: this.data.settings.apiKey }),
         signal,
-        // Card and answer calls on the strong model sometimes take over a minute.
         timeoutMs: model === "strong" ? 120_000 : 60_000,
       }),
       vaultName: this.app.vault.getName(),
@@ -151,37 +178,76 @@ export default class AnamnesisPlugin extends Plugin {
   }
 
   private addCommands() {
+    this.addCommand({
+      id: "fill-properties",
+      name: "Fill properties",
+      icon: "list-checks",
+      checkCallback: (checking) => {
+        const f = this.app.workspace.getActiveFile();
+        if (!f || f.extension !== "md") return false;
+        if (!checking) void this.app.vault.read(f).then((c) => fillSourceProperties(this.ctx, f, c, { explicit: true }));
+        return true;
+      },
+    });
+    this.addCommand({
+      id: "reading-context-brief",
+      name: "Reading context brief",
+      icon: "book-open",
+      checkCallback: (checking) => {
+        const f = this.app.workspace.getActiveFile();
+        if (!isSourceNote(this.ctx, f)) return false;
+        if (!checking) {
+          void this.openPanel().then(() => this.app.vault.read(f).then((c) => generateReadingBrief(this.ctx, f, c)));
+        }
+        return true;
+      },
+    });
     this.addCommand({ id: "open-panel", name: "Open panel", icon: "book-open-check", callback: () => void this.openPanel() });
     this.addCommand({
       id: "link-as-atomic-note",
       name: "Link selection as atomic note",
       icon: "link",
-      editorCheckCallback: (checking, editor) => {
-        const t = this.linkTarget(editor);
-        if (!t) return false;
-        if (!checking) this.makeLink(editor);
-        return true;
-      },
-    });
-    this.addCommand({
-      id: "find-connections",
-      name: "Find connections for selection",
-      icon: "git-fork",
       editorCheckCallback: (checking, editor, view) => {
-        const sel = editor.getSelection().trim();
-        if (!sel || !(view instanceof MarkdownView) || !view.file) return false;
-        if (!checking) void findConnections(this.ctx, view.file, editor, sel, sel);
+        const t = this.linkTarget(editor);
+        if (!t || !(view instanceof MarkdownView) || !view.file) return false;
+        if (!checking) this.makeLink(editor, view.file);
         return true;
       },
     });
     this.addCommand({
-      id: "ask-connection",
-      name: "Ask for a connection",
-      icon: "messages-square",
+      id: "mark-diagram",
+      name: "Mark image as diagram",
+      icon: "image",
+      editorCheckCallback: (checking, editor) => {
+        const line = editor.getLine(editor.getCursor().line);
+        if (!/!\[\[.+?\.(?:png|jpe?g|webp|gif|svg)/i.test(line) && !/!\[.*?\]\(.+?\.(?:png|jpe?g|webp|gif|svg)\)/i.test(line)) return false;
+        if (!checking) insertDiagramMark(editor);
+        return true;
+      },
+    });
+    this.addCommand({
+      id: "mark-question",
+      name: "Mark passage as question",
+      icon: "help-circle",
+      editorCheckCallback: (checking, editor) => {
+        const sel = editor.getSelection().trim();
+        if (!sel) return false;
+        if (!checking) {
+          const from = editor.getCursor("from");
+          const to = editor.getCursor("to");
+          editor.transaction({ changes: [{ from, to, text: `==${sel}==^{question}` }] });
+        }
+        return true;
+      },
+    });
+    this.addCommand({
+      id: "fill-atomic-note",
+      name: "Fill atomic note with agent",
+      icon: "sparkles",
       checkCallback: (checking) => {
-        const file = this.app.workspace.getActiveFile();
-        if (!file) return false;
-        if (!checking) new AskModal(this.app, (q) => void findConnections(this.ctx, file, this.app.workspace.activeEditor?.editor ?? null, q, "")).open();
+        const f = this.app.workspace.getActiveFile();
+        if (!f || !isAtomicNote(this.ctx, f)) return false;
+        if (!checking) void fillAtomicNote(this.ctx, f);
         return true;
       },
     });
@@ -213,11 +279,17 @@ export default class AnamnesisPlugin extends Plugin {
   private editorMenu(menu: Menu, editor: Editor, view: unknown) {
     const file = view instanceof MarkdownView ? view.file : null;
     const sel = editor.getSelection().trim();
-    const hasLink = !!this.linkTarget(editor, true);
-    if (!hasLink && !(sel && file)) return;
+    const hasLink = !!this.linkTarget(editor, true) && !!file;
+    if (!hasLink && !sel) return;
     menu.addSeparator();
-    if (hasLink) menu.addItem((i) => i.setSection("anamnesis").setTitle("Link selection as atomic note").setIcon("link").onClick(() => this.makeLink(editor, true)));
-    if (sel && file) menu.addItem((i) => i.setSection("anamnesis").setTitle("Find connections for selection").setIcon("git-fork").onClick(() => void findConnections(this.ctx, file, editor, sel, sel)));
+    if (hasLink && file) menu.addItem((i) => i.setSection("anamnesis").setTitle("Link selection as atomic note").setIcon("link").onClick(() => this.makeLink(editor, file, true)));
+    if (sel) {
+      menu.addItem((i) => i.setSection("anamnesis").setTitle("Pause to understand (question)").setIcon("help-circle").onClick(() => {
+        const from = editor.getCursor("from");
+        const to = editor.getCursor("to");
+        editor.transaction({ changes: [{ from, to, text: `==${sel}==^{question}` }] });
+      }));
+    }
   }
 
   private linkTarget(editor: Editor, fromMenu = false) {
@@ -228,7 +300,7 @@ export default class AnamnesisPlugin extends Plugin {
     return t && { ...t, line: a.line };
   }
 
-  private makeLink(editor: Editor, fromMenu = false) {
+  private makeLink(editor: Editor, file: TFile, fromMenu = false) {
     const t = this.linkTarget(editor, fromMenu);
     if (!t) return;
     const v = validateSelection(t.raw);
@@ -236,7 +308,21 @@ export default class AnamnesisPlugin extends Plugin {
       new Notice(v.reason);
       return;
     }
-    editor.transaction({ changes: [{ from: { line: t.line, ch: t.from }, to: { line: t.line, ch: t.to }, text: `[[${v.text}]]` }] });
+    const inserted = `[[${v.text}]]^{null}`;
+    editor.transaction({ changes: [{ from: { line: t.line, ch: t.from }, to: { line: t.line, ch: t.to }, text: inserted }] });
+    const mark: LinkMark = {
+      type: "link",
+      line: t.line,
+      from: t.from,
+      to: t.from + inserted.length,
+      linkTo: t.from + v.text.length + 4,
+      target: v.text,
+      alias: null,
+      label: null,
+      deferred: true,
+      syntax: "caret",
+    };
+    void promptKindForLink(this.ctx, file, editor, mark);
   }
 
   private async openPanel() {
@@ -275,14 +361,96 @@ export default class AnamnesisPlugin extends Plugin {
     }
     const lines = content.split("\n");
     for (const m of fresh) {
-      if (m.type === "question") this.questions.ask({ file, q: m, paragraph: passageAround(lines, m.line) });
-      // An unlabelled link waits on the reader's kind choice; it runs on its own so later marks are not held up.
-      else if (m.type === "link" && m.label === null) void handleLink(this.ctx, file, editor, m).catch((e) => console.error("anamnesis", e));
-      else if (m.type === "link") this.markQueue = this.markQueue.then(() => handleLink(this.ctx, file, editor, m)).catch((e) => console.error("anamnesis", e));
+      if (m.type === "question") {
+        this.openUnderstandChat(file, m.text, passageAround(lines, m.line), headingAbove(lines, m.line));
+      } else if (m.type === "link" && m.label !== null && !m.deferred) {
+        const anchor = trackMark(file.path, content, m);
+        this.markQueue = this.markQueue.then(() => handleLink(this.ctx, file, editor, m, anchor)).catch((e) => console.error("anamnesis", e));
+      }
     }
   }
 
+  private openUnderstandChat(sourceFile: TFile, passage: string, paragraph: string, heading: string | null, targetAtomicFile?: TFile) {
+    const id = `chat:${sourceFile.path}:${Date.now()}:${Math.random().toString(36).slice(2, 6)}`;
+    this.openChatTabs.add((targetAtomicFile ?? sourceFile).path);
+    const state = this.chats.request({ id, sourceFile, passage, paragraph, heading, targetAtomicFile });
+    if (state === "queued") {
+      new Notice(`Chat queued (${this.chats.activeCount}/${this.data.settings.maxParallelChats} active). It will open when a chat ends.`, 5000);
+    }
+  }
+
+  private spawnChatWindow(req: ChatRequest, onClosed: () => void): ManagedChat {
+    let leaf: WorkspaceLeaf;
+    try {
+      leaf = this.app.workspace.getLeaf("window");
+    } catch {
+      leaf = this.app.workspace.getLeaf("split");
+    }
+    void leaf.setViewState({ type: VIEW_TYPE_CHAT, active: true }).then(() => {
+      const view = leaf.view;
+      if (view instanceof UnderstandChatView) {
+        view.startSession(this.ctx, req, onClosed);
+      } else {
+        onClosed();
+      }
+    });
+    return {
+      id: req.id,
+      req,
+      close: () => leaf.detach(),
+    };
+  }
+
+  /** Spec 1d: closing the source note's tab ends its active Chat sessions. */
+  private syncOpenChatTabs() {
+    if (!this.openChatTabs.size) return;
+    const openPaths = new Set(
+      this.app.workspace
+        .getLeavesOfType("markdown")
+        .map((l) => (l.view as { file?: TFile }).file?.path)
+        .filter((p): p is string => !!p),
+    );
+    for (const path of [...this.openChatTabs]) {
+      if (!openPaths.has(path)) {
+        this.openChatTabs.delete(path);
+        this.chats.closeForTab(path);
+      }
+    }
+  }
+
+  private refreshAtomicBanner(file: TFile | null, content?: string) {
+    const view = this.app.workspace.getActiveViewOfType(MarkdownView);
+    if (!view || !file || view.file?.path !== file.path) return;
+    const isAtomic = isAtomicNote(this.ctx, file);
+    const text = content ?? view.editor?.getValue() ?? "";
+    syncAtomicBanner(view, file, isAtomic && isEmptyAtomicBody(text), {
+      onFill: () => void fillAtomicNote(this.ctx, file).then(() => this.refreshAtomicBanner(file)),
+      onDiscuss: () => void this.openDiscussForAtomic(file),
+    });
+  }
+
+  private async openDiscussForAtomic(file: TFile) {
+    const fm = this.app.metadataCache.getFileCache(file)?.frontmatter ?? {};
+    const rawSrc = Array.isArray(fm.source) ? String(fm.source[0] ?? "") : String(fm.source ?? "");
+    const m = rawSrc.match(/\[\[([^\]|#]+)(?:#([^\]|]+))?\]\]/);
+    const srcFile = (m ? this.app.metadataCache.getFirstLinkpathDest(m[1], file.path) : null) ?? file;
+    let paragraph = file.basename;
+    if (srcFile !== file) {
+      const txt = await this.app.vault.read(srcFile);
+      const line = txt.split("\n").find((l) => l.includes(`[[${file.basename}|`) || l.includes(`[[${file.basename}]]`));
+      if (line) paragraph = line;
+    }
+    this.openUnderstandChat(srcFile, file.basename, paragraph, m?.[2] ?? null, file);
+  }
+
   private async onOpen(file: TFile | null) {
+    if (file && isAtomicNote(this.ctx, file)) {
+      const content = await this.app.vault.read(file);
+      this.refreshAtomicBanner(file, content);
+      this.refreshStatus(file);
+      return;
+    }
+    this.refreshAtomicBanner(file, "x");
     if (!isSourceNote(this.ctx, file)) {
       this.refreshStatus(file);
       return;
@@ -332,27 +500,6 @@ function defaultOmpPath(): string {
   return `${home}/Library/Application Support/Tern/omp/bin/omp`;
 }
 
-class AskModal extends Modal {
-  constructor(app: App, private onAsk: (q: string) => void) {
-    super(app);
-  }
-  onOpen() {
-    this.setTitle("Ask for a connection");
-    const label = this.contentEl.createEl("label", { text: "What connection are you looking for? Name one you have in mind, or ask in general.", attr: { for: "anamnesis-ask" } });
-    label.addClass("anamnesis-ask-label");
-    const input = this.contentEl.createEl("input", { type: "text", attr: { id: "anamnesis-ask" } });
-    input.addClass("anamnesis-ask-input");
-    new Setting(this.contentEl).addButton((b) => b.setButtonText("Ask").setCta().onClick(() => this.submit(input.value)));
-    input.addEventListener("keydown", (e) => e.key === "Enter" && this.submit(input.value));
-    input.focus();
-  }
-  private submit(q: string) {
-    if (!q.trim()) return;
-    this.close();
-    this.onAsk(q.trim());
-  }
-}
-
 class AnamnesisSettingTab extends PluginSettingTab {
   constructor(app: App, private plugin: AnamnesisPlugin) {
     super(app, plugin);
@@ -362,32 +509,114 @@ class AnamnesisSettingTab extends PluginSettingTab {
     el.empty();
     const s = this.plugin.data.settings;
     const save = () => void this.plugin.saveSettings();
-    new Setting(el).setName("omp path").setDesc("Absolute path to the omp binary that runs the agent.").addText((t) => t.setValue(s.ompPath).onChange((v) => ((s.ompPath = v.trim()), save())))
+    const rt = ensureAgentDir({ agentDir: DEFAULT_AGENT_DIR });
+
+    new Setting(el)
+      .setName("omp path")
+      .setDesc(`Absolute path to the omp binary. Runs isolated in ${rt.agentDir} with Mnemopi memory.`)
+      .addText((t) => t.setValue(s.ompPath).onChange((v) => ((s.ompPath = v.trim()), save())))
       .addButton((b) => b.setButtonText("Test").onClick(async () => {
         try {
-          await runJson({ ompPath: s.ompPath, model: s.fastModel, system: SKILLS["librarian"], cwd: "/tmp" }, "Reply ok=true.", { type: "object", properties: { ok: { type: "boolean" } }, required: ["ok"] }, (x) => x);
-          new Notice("omp works.");
+          await runJson(
+            {
+              ompPath: s.ompPath,
+              model: s.fastModel,
+              system: SKILLS["librarian"],
+              cwd: "/tmp",
+              env: buildAgentEnv({ agentDir: rt.agentDir, apiKey: s.apiKey }),
+            },
+            "Reply ok=true.",
+            { type: "object", properties: { ok: { type: "boolean" } }, required: ["ok"] },
+            (x) => x,
+          );
+          new Notice("omp works (isolated runtime + auth verified).");
         } catch (e) {
           new Notice(`omp test failed: ${(e as Error).message}`, 8000);
         }
       }));
-    new Setting(el).setName("Fast model").setDesc("Kind guesses, names, notes, connections, property guesses.").addText((t) => t.setValue(s.fastModel).onChange((v) => ((s.fastModel = v.trim()), save())));
-    new Setting(el).setName("Strong model").setDesc("Cards, answers, idea lists.").addText((t) => t.setValue(s.strongModel).onChange((v) => ((s.strongModel = v.trim()), save())));
-    new Setting(el).setName("Atomic note folder").setDesc("Where new Atomic notes are saved.").addText((t) => t.setValue(s.atomicFolder).onChange((v) => ((s.atomicFolder = v.trim().replace(/\/$/, "")), save())));
-    new Setting(el).setName("Anki").setDesc("Cards go to the Anamnesis deck, one subdeck per course or topic, through AnkiConnect.").addButton((b) => b.setButtonText("Test").onClick(async () => {
-      try {
-        const v = await this.plugin.ctx.anki<number>("version");
-        new Notice(`AnkiConnect works (version ${v}).`);
-      } catch (e) {
-        new Notice(e instanceof AnkiClosedError ? "Anki is closed. Open Anki with AnkiConnect installed." : `Anki test failed: ${(e as Error).message}`, 8000);
-      }
-    }));
-    new Setting(el).setName("Versions").setHeading().setDesc("Try each version, then keep the one that feels right.");
-    const pick = <K extends keyof typeof s.versions>(key: K, name: string, desc: string, opts: Record<string, string>) =>
-      new Setting(el).setName(name).setDesc(desc).addDropdown((d) => d.addOptions(opts).setValue(s.versions[key]).onChange((v) => ((s.versions[key] = v as (typeof s.versions)[K]), save())));
-    pick("statusLine", "Recall status line", "Where the one-line recall status shows.", { statusbar: "Status bar", "above-note": "Line above the note" });
-    pick("kindConfirm", "Kind confirm", "How you confirm a guessed kind for a link with no label.", { panel: "In the panel", menu: "Menu at the link" });
-    pick("guessLayout", "Guess-first layout", "How the multiple-choice question and its answer show.", { stacked: "Stacked", cards: "One card at a time" });
-    pick("misses", "Missed ideas", "How missed ideas from a weak recall show.", { "one-at-a-time": "One at a time", checklist: "Checklist" });
+
+    new Setting(el)
+      .setName("omp authentication")
+      .setDesc(rt.hasAuthDb ? "Isolated auth db is ready. You can re-login or sync from ~/.omp/agent." : "No isolated login yet. Click Log in, Sync host login, or set an API key below.")
+      .addButton((b) => b.setButtonText("Log in").onClick(() => {
+        const cmd = `PI_CODING_AGENT_DIR=${JSON.stringify(rt.agentDir)} ${JSON.stringify(s.ompPath)} login`;
+        spawn("osascript", ["-e", `tell application "Terminal" to do script ${JSON.stringify(cmd)}`], { detached: true, stdio: "ignore" }).unref();
+        new Notice("Opened Terminal for isolated omp login.");
+      }))
+      .addButton((b) => b.setButtonText("Sync host login").onClick(() => {
+        const ok = syncHostAuth(rt.agentDir);
+        new Notice(ok ? "Copied host omp credentials into Anamnesis's isolated folder." : "No host ~/.omp/agent/agent.db found.", 5000);
+        this.display();
+      }));
+
+    new Setting(el)
+      .setName("Anthropic API key (optional override)")
+      .setDesc("Leave blank to use omp login. When set, passed as ANTHROPIC_API_KEY to Anamnesis's omp.")
+      .addText((t) => {
+        t.inputEl.type = "password";
+        t.setPlaceholder("sk-ant-...")
+          .setValue(s.apiKey)
+          .onChange((v) => ((s.apiKey = v.trim()), save()));
+      });
+
+    new Setting(el)
+      .setName("Fast model")
+      .setDesc("Kind guesses, titles, property fills.")
+      .addText((t) => t.setValue(s.fastModel).onChange((v) => ((s.fastModel = v.trim()), save())));
+
+    new Setting(el)
+      .setName("Strong model")
+      .setDesc("Understand chats, reading briefs, cards, card judge, idea lists.")
+      .addText((t) => t.setValue(s.strongModel).onChange((v) => ((s.strongModel = v.trim()), save())));
+
+    new Setting(el)
+      .setName("Decision model")
+      .setDesc("Picks role and family classes on the first 500 characters. Use any model slug or omp-judge.")
+      .addText((t) => t.setValue(s.decisionModel).onChange((v) => ((s.decisionModel = v.trim()), save())));
+
+    new Setting(el)
+      .setName("Deck root")
+      .setDesc("Top-level Anki deck for Memorize and Revisit subdecks.")
+      .addText((t) => t.setValue(s.deckRoot).onChange((v) => ((s.deckRoot = v.trim() || "Anamnesis"), save())));
+
+    new Setting(el)
+      .setName("Max parallel chats")
+      .setDesc("App-wide limit on concurrent Understand popup chats before new requests queue.")
+      .addText((t) => t.setValue(String(s.maxParallelChats)).onChange((v) => {
+        const n = Math.max(1, Math.min(8, Number.parseInt(v, 10) || 3));
+        s.maxParallelChats = n;
+        save();
+      }));
+
+    new Setting(el)
+      .setName("Atomic note folder")
+      .setDesc("Where new Atomic notes are saved.")
+      .addText((t) => t.setValue(s.atomicFolder).onChange((v) => ((s.atomicFolder = v.trim().replace(/\/$/, "")), save())));
+
+    new Setting(el)
+      .setName("Anki")
+      .setDesc("Memorize and Revisit cards sync through AnkiConnect at this address.")
+      .addText((t) => t.setValue(s.ankiUrl).onChange((v) => ((s.ankiUrl = v.trim() || ANKI_URL), save())))
+      .addButton((b) => b.setButtonText("Test").onClick(async () => {
+        try {
+          const v = await this.plugin.ctx.anki<number>("version");
+          new Notice(`AnkiConnect works (version ${v}).`);
+        } catch (e) {
+          new Notice(e instanceof AnkiClosedError ? "Anki is closed. Open Anki with AnkiConnect installed." : `Anki test failed: ${(e as Error).message}`, 8000);
+        }
+      }));
+
+    new Setting(el)
+      .setName("Fileclass")
+      .setDesc("Checks that Fileclass is active and role/family classes are loaded.")
+      .addButton((b) => b.setButtonText("Test").onClick(async () => {
+        const fc = (this.app as unknown as { plugins?: { plugins?: Record<string, { api?: { listFileClasses?: () => Promise<unknown[]> | unknown[] } }> } }).plugins?.plugins?.fileclass?.api;
+        if (!fc?.listFileClasses) {
+          new Notice("Fileclass plugin API is unavailable. Enable Fileclass in Community plugins.", 8000);
+          return;
+        }
+        const list = await fc.listFileClasses();
+        new Notice(`Fileclass works (${list.length} classes loaded).`);
+      }));
   }
 }

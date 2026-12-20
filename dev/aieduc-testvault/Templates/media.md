@@ -1,5 +1,19 @@
 ---
+extends: material
 fields:
+  - name: media-status
+    id: KSHI60
+    type: Select
+    options:
+      sourceType: ValuesList
+      valuesList:
+        "1": to-watch
+        "2": watching
+        "3": watched
+        "4": abandoned
+        "5": notes-only
+      required: true
+    path: ""
   - name: channel
     id: youtube_channel
     type: Input
@@ -15,19 +29,6 @@ fields:
     type: Date
     options: {}
     path: ""
-  - name: media-status
-    id: KSHI60
-    type: Select
-    options:
-      sourceType: ValuesList
-      valuesList:
-        "1": to-watch
-        "2": watching
-        "3": watched
-        "4": abandoned
-        "5": notes-only
-      required: true
-    path: ""
 ---
 
-# youtube
+# media

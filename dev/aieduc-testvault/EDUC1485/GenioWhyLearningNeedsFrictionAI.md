@@ -1,10 +1,12 @@
 ---
+fileClass:
+  - note
+  - youtube
+  - class
 title: educ1485-desirable-difficulties-self-testing-and-matching-ai-level-to-need
 date: 2026-05-15
-type: note
 note-author:
   - agent
-subtype: youtube
 source:
   - "[[GenioWhyLearningNeedsFrictionAI-transcript.txt]]"
   - https://www.youtube.com/watch?v=UMskvH64EQg
@@ -21,10 +23,8 @@ channel: Genio | Study Tools
 release-date: 2026-05-15
 date-watched:
 media-status: to-watch
-fileClass:
-  - global
-  - note
-  - media
+course: EDUC1485
+term: Fall 2026
 ---
 # EDUC1485: Desirable Difficulties, Self-Testing, and Matching AI Level to Need
 
