@@ -4,7 +4,7 @@
 import { readFileSync, writeFileSync } from "fs";
 import { homedir } from "os";
 import { makeAnki } from "../src/anki/connect";
-import { guarded } from "../src/anki/guard";
+import { guarded, isAnamnesisDeck } from "../src/anki/guard";
 import { undoPush } from "../src/anki/push";
 import { tagSlug } from "../src/core/slug";
 import { checkTitles, printTitles } from "./e2e-titles";
@@ -65,6 +65,8 @@ async function nonAnamnesisState() {
 async function main() {
   // Capture Anki baseline before anything runs
   const before = await nonAnamnesisState();
+  // A deck this run creates is this run's to remove once its cards are gone.
+  const decksBefore = new Set(await rawAnki<string[]>("deckNames"));
 
   // Reset plugin data.json in test vault so settings use clean defaults (atomicFolder: "Atomic Notes")
   writeFileSync(`${VAULT}/.obsidian/plugins/aieduc-annotate/data.json`, JSON.stringify({
@@ -590,6 +592,13 @@ async function main() {
       const { kept } = await undoPush(anki, toUndo, { tries: 2, waitMs: 500 });
       if (kept.length) console.error(`cleanup kept ${kept.length} e2e note(s) in Anki: ${kept.join(", ")}`);
     }
+    // Deepest first, so a parent deck is checked after its subdecks are gone.
+    const newDecks = (await rawAnki<string[]>("deckNames"))
+      .filter((d) => !decksBefore.has(d) && isAnamnesisDeck(d))
+      .sort((a, b) => b.split("::").length - a.split("::").length);
+    for (const deck of newDecks) {
+      if (!(await rawAnki<number[]>("findCards", { query: `deck:"${deck}"` })).length) await rawAnki("deleteDecks", { decks: [deck], cardsToo: true });
+    }
     await ob.ev(`
       for (const p of arg.paths) {
         const f = app.vault.getAbstractFileByPath(p);
@@ -603,11 +612,12 @@ async function main() {
   // Verify non-Anamnesis collection is 100% untouched
   const after = await nonAnamnesisState();
   const leftoverE2e = (await Promise.all(E2E_TAGS.map((t) => anki<number[]>("findNotes", { query: `tag:${t}` })))).flat();
+  const leftoverDecks = (await rawAnki<string[]>("deckNames")).filter((d) => !decksBefore.has(d));
   const changed = [...after.mods].filter(([k, v]) => before.mods.get(k) !== v).length + [...before.mods.keys()].filter((k) => !after.mods.has(k)).length;
-  if (changed || leftoverE2e.length !== 0) {
-    throw new Error(`SAFETY FAIL: ${changed} non-anamnesis note/card mod time(s) changed, appeared or vanished; leftover e2e notes=${leftoverE2e.length}`);
+  if (changed || leftoverE2e.length !== 0 || leftoverDecks.length) {
+    throw new Error(`SAFETY FAIL: ${changed} non-anamnesis note/card mod time(s) changed, appeared or vanished; leftover e2e notes=${leftoverE2e.length}; decks the run created and left: ${JSON.stringify(leftoverDecks)}`);
   }
-  console.log(`PASS SAFETY: 0 leftover e2e notes; all ${after.notes} non-anamnesis notes and ${after.cards} cards have the same mod times as before.`);
+  console.log(`PASS SAFETY: 0 leftover e2e notes; every deck the run created is gone again; all ${after.notes} non-anamnesis notes and ${after.cards} cards have the same mod times as before.`);
 }
 
 main().catch((e) => {
