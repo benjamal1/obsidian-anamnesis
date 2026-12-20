@@ -1,5 +1,5 @@
 import type { App, TFile } from "obsidian";
-import type { AnkiCall } from "../anki/connect";
+import { ANKI_URL, type AnkiCall } from "../anki/connect";
 import type { AgentOpts } from "../agent/run";
 import type { Bm25Index } from "../connect/bm25";
 import type { PanelStore } from "../ui/store";
@@ -12,6 +12,8 @@ export interface Settings {
   strongModel: string;
   decisionModel: string;
   deckRoot: string;
+  /** AnkiConnect's address; AnkiConnect lets the reader move it off 8765. */
+  ankiUrl: string;
   maxParallelChats: number;
   apiKey: string;
   atomicFolder: string;
@@ -24,6 +26,7 @@ export const DEFAULT_SETTINGS: Settings = {
   strongModel: "anthropic/claude-sonnet-5",
   decisionModel: "anthropic/claude-sonnet-5",
   deckRoot: "Anamnesis",
+  ankiUrl: ANKI_URL,
   maxParallelChats: 3,
   apiKey: "",
   atomicFolder: "Atomic Notes",

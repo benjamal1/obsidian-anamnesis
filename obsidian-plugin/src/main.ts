@@ -8,7 +8,7 @@ import type { AgentOpts } from "./agent/run";
 import { killAll, runJson } from "./agent/run";
 import { buildAgentEnv, DEFAULT_AGENT_DIR, ensureAgentDir, syncHostAuth } from "./agent/runtime";
 import { SKILLS } from "./agent/skills";
-import { makeAnki, AnkiClosedError, type AnkiCall } from "./anki/connect";
+import { makeAnki, AnkiClosedError, ANKI_URL, type AnkiCall } from "./anki/connect";
 import { guarded } from "./anki/guard";
 import { resolveLinkTarget, validateSelection } from "./annotate";
 import { Bm25Index } from "./connect/bm25";
@@ -119,7 +119,7 @@ export default class AnamnesisPlugin extends Plugin {
     const plugin = this;
     const post = async (body: string) => {
       try {
-        const r = await requestUrl({ url: "http://127.0.0.1:8765", method: "POST", body, contentType: "application/json", throw: false });
+        const r = await requestUrl({ url: this.data.settings.ankiUrl, method: "POST", body, contentType: "application/json", throw: false });
         return r.text;
       } catch (e) {
         throw new AnkiClosedError();
@@ -595,7 +595,8 @@ class AnamnesisSettingTab extends PluginSettingTab {
 
     new Setting(el)
       .setName("Anki")
-      .setDesc("Memorize and Revisit cards sync through AnkiConnect.")
+      .setDesc("Memorize and Revisit cards sync through AnkiConnect at this address.")
+      .addText((t) => t.setValue(s.ankiUrl).onChange((v) => ((s.ankiUrl = v.trim() || ANKI_URL), save())))
       .addButton((b) => b.setButtonText("Test").onClick(async () => {
         try {
           const v = await this.plugin.ctx.anki<number>("version");
