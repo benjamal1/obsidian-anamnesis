@@ -94,6 +94,14 @@ export async function cursorAt(ob: Ob, marker: string, where: "end" | "after" = 
   return pos;
 }
 
+/**
+ * Make the main window Obsidian's active window again. CDP never moves OS focus, so after a popup chat closes
+ * `activeWindow` keeps pointing at it and suggests and menus open there, out of sight. A reader's click does this.
+ */
+export async function focusMain(ob: Ob) {
+  await ob.ev(`window.dispatchEvent(new FocusEvent("focus")); return activeWindow === window;`);
+}
+
 /** Type like a reader: real key events into CodeMirror, `cps` characters per second. */
 export async function typeLikeReader(ob: Ob, text: string, cps = 14) {
   await ob.page.keyboard.type(text, { delay: Math.round(1000 / cps) });

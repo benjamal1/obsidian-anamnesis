@@ -6,7 +6,8 @@ import { makeAnki } from "../src/anki/connect";
 import { guarded } from "../src/anki/guard";
 import { undoPush } from "../src/anki/push";
 import { tagSlug } from "../src/core/slug";
-import { connect, openNote, reloadPlugin, sleep, VAULT, waitFor } from "./ob";
+import { checkTitles } from "./e2e-titles";
+import { connect, focusMain, openNote, reloadPlugin, sleep, typeLikeReader, VAULT, waitFor } from "./ob";
 
 const rawAnki = makeAnki(async (body) => {
   const r = await fetch("http://127.0.0.1:8765", { method: "POST", body, headers: { "Content-Type": "application/json" } });
@@ -17,6 +18,7 @@ const anki = guarded(rawAnki);
 const TMP_SRC = "EDUC1485/_e2e_source.md";
 const TMP_FILL = "EDUC1485/_e2e_fill.md";
 const TMP_DIAG = "ImageProcessingCV/_e2e_diag.md";
+const TMP_BR = "EDUC1485/_e2e_branches.md";
 
 const createdVaultPaths: string[] = [TMP_SRC, TMP_FILL, TMP_DIAG];
 // Every card the app pushes for a source carries `anamnesis::src::<slug of the file name>`.
@@ -103,6 +105,15 @@ async function main() {
     `, 35000, { p: TMP_FILL });
     const fcVal = await ob.ev<unknown[]>(`return await app.plugins.plugins.fileclass.api.validate({ path: arg.p });`, { p: TMP_FILL });
     if (fcVal.length > 0) throw new Error(`1b FAIL: Fileclass validate returned errors: ${JSON.stringify(fcVal)}`);
+    // Spec 1b: the plugin fills title, date, note-author; the fileClass list puts the role class first.
+    const fileClasses = [].concat((filledFm.fileClass as string[]) ?? []);
+    const missing1b = [
+      !filledFm.title && "title",
+      !filledFm.date && "date",
+      !(filledFm["note-author"] as unknown[] | undefined)?.length && "note-author",
+      !["reading", "transcript", "note"].includes(fileClasses[0]) && `role class first (got ${JSON.stringify(fileClasses)})`,
+    ].filter(Boolean);
+    if (missing1b.length) throw new Error(`1b FAIL: missing ${missing1b.join(", ")}: ${JSON.stringify(filledFm)}`);
 
     await ob.ev(`app.commands.executeCommandById("aieduc-annotate:reading-context-brief"); return 1;`);
     const brief = await waitFor<string>(ob, `return app.plugins.plugins["aieduc-annotate"].data.briefs[arg.p] || null;`, 35000, { p: TMP_FILL });
@@ -141,20 +152,22 @@ async function main() {
     createdVaultPaths.push(...createdAtomics);
 
     // Verify both Atomic notes started EMPTY and NO cards pushed yet
-    const atomicCheck = await ob.ev<{ path: string; empty: boolean; course: unknown }[]>(`
+    const atomicCheck = await ob.ev<{ path: string; empty: boolean; course: unknown; fileClass: string[]; source: string; kind: unknown }[]>(`
       const out = [];
       for (const p of arg.paths) {
         const f = app.vault.getAbstractFileByPath(p);
         const txt = await app.vault.read(f);
         const body = txt.replace(/^---\\n[\\s\\S]*?\\n---\\n?/, "").replace(/^\\s*# [^\\n]+\\n?/, "").trim();
         const fm = app.metadataCache.getFileCache(f)?.frontmatter;
-        out.push({ path: p, empty: body.length === 0, course: fm?.course });
+        out.push({ path: p, empty: body.length === 0, course: fm?.course, fileClass: [].concat(fm?.fileClass ?? []), source: JSON.stringify(fm?.source ?? ""), kind: fm?.kind });
       }
       return out;
     `, { paths: createdAtomics });
-    if (atomicCheck.some((a) => !a.empty || a.course !== "EDUC1485")) {
-      throw new Error(`1c FAIL: expected empty Atomic notes with copied course EDUC1485: ${JSON.stringify(atomicCheck)}`);
-    }
+    // Spec 1c: empty, [atomic, Anki] plus the copied group class (class) and its values, source, and the kind.
+    const badAtomic = atomicCheck.filter((a) =>
+      !a.empty || a.course !== "EDUC1485" || [...a.fileClass].sort().join(",") !== "Anki,atomic,class" || !a.source.includes("[[_e2e_source") || !["claim", "definition"].includes(String(a.kind)),
+    );
+    if (badAtomic.length) throw new Error(`1c FAIL: Atomic notes not as spec 1c says: ${JSON.stringify(badAtomic)}`);
 
     // Open the first empty Atomic note, verify inline Fill/Discuss banner appears, and run Fill
     const firstAtomic = createdAtomics[0];
@@ -199,6 +212,117 @@ async function main() {
     }
     console.log(`PASS 1c: empty Atomic notes (${atomicCheck.length}), banner+Fill (${filledBody.length} chars), diagram @image note (${diagAtomic})`);
 
+    // ── 1c. Titles: every kind's code pattern on copies of the Winner 1980 and FPCV03 sources ──
+    const titles = await checkTitles(ob, createdVaultPaths);
+    const badTitles = titles.filter((r) => r.problem);
+    for (const r of titles) console.log(`      ${r.problem ? "FAIL" : "ok  "} ${r.source.split("/").pop()!.slice(0, 18).padEnd(18)} ${r.kind.padEnd(10)} ${r.title}${r.problem ? `  <- ${r.problem}` : ""}`);
+    if (badTitles.length) throw new Error(`1c titles FAIL: ${badTitles.length} of ${titles.length}`);
+    console.log(`PASS 1c titles: ${titles.length} notes across ${new Set(titles.map((r) => r.kind)).size} kinds pass checkTitlePattern; formula and diagram notes carry their artifact`);
+
+    // ── 1c. Branches: plain link, existing note, typed ^ with Later, hotkey picker; 1e: footnotes stay yours ──
+    await ob.ev(`
+      const old = app.vault.getAbstractFileByPath(arg); if (old) await app.vault.delete(old);
+      await app.vault.create(arg, "---\\nfileClass:\\n  - reading\\n  - article\\n  - class\\n  - Anki\\ntitle: e2e-branches\\ndate: 2026-12-20\\nnote-author:\\n  - me\\nauthors:\\n  - Langdon Winner\\ncourse: EDUC1485\\nterm: Fall 2026\\n---\\n# E2E Branches\\n\\nWinner keeps plain words as they are.\\n\\nMumford wrote about authoritarian technics.\\n\\nHaussmann widened the boulevards of Paris.\\n\\nFriedrich Engels wrote that factories need authority.\\n\\nThis is my own aside.[^1]\\n\\n[^1]: I doubt the factory claim.\\n");
+      return 1;
+    `, TMP_BR);
+    createdVaultPaths.push(TMP_BR);
+    await sleep(1500);
+    await focusMain(ob);
+    await openNote(ob, TMP_BR);
+    await sleep(800);
+    // Plain [[term]] and a link to an existing Atomic note, as local edits; then move the cursor away.
+    await ob.ev(`
+      const ed = app.workspace.activeEditor.editor;
+      const swap = (from, to) => { const lines = ed.getValue().split("\\n"); const line = lines.findIndex(l => l.includes(from)); const ch = lines[line].indexOf(from); ed.replaceRange(to, { line, ch }, { line, ch: ch + from.length }); };
+      swap("plain words", "[[plain words]]");
+      swap("Mumford", "[[LewisMumford]]^{person}");
+      ed.setCursor({ line: 0, ch: 0 });
+      return 1;
+    `);
+    // Typed [[term]]^ opens the kind picker; choosing Later writes ^{null} and no note.
+    await ob.ev(`
+      const ed = app.workspace.activeEditor.editor;
+      const lines = ed.getValue().split("\\n"); const line = lines.findIndex(l => l.includes("Haussmann")); const ch = lines[line].indexOf("Haussmann");
+      ed.replaceRange("[[Haussmann]]", { line, ch }, { line, ch: ch + "Haussmann".length });
+      ed.focus(); ed.setCursor({ line, ch: ch + "[[Haussmann]]".length });
+      return 1;
+    `);
+    await ob.page.keyboard.type("^");
+    await waitFor<boolean>(ob, `return [...document.querySelectorAll(".suggestion-container .anamnesis-suggest")].some(e => e.textContent.startsWith("Later"));`, 5000);
+    await typeLikeReader(ob, "later");
+    await waitFor<boolean>(ob, `const items = [...document.querySelectorAll(".suggestion-container .anamnesis-suggest")]; return items.length === 1 && items[0].textContent.startsWith("Later");`, 5000);
+    await ob.page.keyboard.press("Enter");
+    // Hotkey on a highlight: the link becomes [[term]]^{null} at once, then the picker shows the agent's guess on top.
+    await ob.ev(`
+      const ed = app.workspace.activeEditor.editor;
+      const lines = ed.getValue().split("\\n"); const line = lines.findIndex(l => l.includes("Friedrich Engels")); const ch = lines[line].indexOf("Friedrich Engels");
+      ed.focus(); ed.setSelection({ line, ch }, { line, ch: ch + "Friedrich Engels".length });
+      app.commands.executeCommandById("aieduc-annotate:link-as-atomic-note");
+      return 1;
+    `);
+    const nullAtOnce = await ob.ev<boolean>(`return app.workspace.activeEditor.editor.getValue().includes("[[Friedrich Engels]]^{null}");`);
+    const menu = await waitFor<string[]>(ob, `const items = [...document.querySelectorAll(".menu .menu-item-title")].map(e => e.textContent); return items.some(t => t.endsWith("(guess)")) ? items : null;`, 30000);
+    await ob.ev(`[...document.querySelectorAll(".menu .menu-item")].find(e => e.querySelector(".menu-item-title")?.textContent === "person" || e.querySelector(".menu-item-title")?.textContent === "person (guess)").click(); return 1;`);
+    const engels = await waitFor<string>(ob, `
+      const f = app.vault.getMarkdownFiles().find(f => f.path.startsWith("Atomic Notes/") && JSON.stringify(app.metadataCache.getFileCache(f)?.frontmatter?.source ?? "").includes("_e2e_branches"));
+      return f && app.metadataCache.getFileCache(f)?.frontmatter?.kind === "person" ? f.path : null;
+    `, 45000);
+    createdVaultPaths.push(engels);
+    await sleep(4000); // a stray note from the other marks would appear by now
+    const br = await ob.ev<{ text: string; notes: string[]; sups: string[]; nulls: number; chats: number }>(`
+      const notes = app.vault.getMarkdownFiles().filter(f => f.path.startsWith("Atomic Notes/") && JSON.stringify(app.metadataCache.getFileCache(f)?.frontmatter?.source ?? "").includes("_e2e_branches")).map(f => f.path);
+      const ed = app.workspace.activeEditor.editor; ed.setCursor({ line: 0, ch: 0 });
+      await new Promise(r => setTimeout(r, 300));
+      const dom = app.workspace.activeEditor.containerEl;
+      return { text: ed.getValue(), notes, sups: [...dom.querySelectorAll(".anamnesis-kind-sup")].map(e => e.textContent), nulls: dom.querySelectorAll(".anamnesis-hidden-null").length, chats: app.workspace.getLeavesOfType("anamnesis-chat").length };
+    `);
+    const brProblems = [
+      !br.text.includes("Winner keeps [[plain words]] as they are.") && "plain [[term]] changed",
+      !br.text.includes("[[LewisMumford]]^{person} wrote") && "link to the existing note changed",
+      !br.sups.includes("person") && "no kind superscript shown on links to Atomic notes",
+      !br.text.includes("[[Haussmann]]^{null}") && "typed ^ + Later did not write ^{null}",
+      br.nulls < 1 && "^{null} is not hidden (should look like a plain link)",
+      !nullAtOnce && "hotkey did not write [[term]]^{null} before the picker",
+      menu[0] && !menu[0].endsWith("(guess)") && `agent guess not on top: ${menu[0]}`,
+      !/\[\[[^|\]]+\|Friedrich Engels\]\]\^\{person\}/.test(br.text) && "picked kind did not rename the link",
+      br.notes.length !== 1 && `expected only the picked note, got ${JSON.stringify(br.notes)}`,
+      br.chats !== 0 && "a chat opened for a footnote or plain link",
+    ].filter(Boolean);
+    if (brProblems.length) throw new Error(`1c branches FAIL: ${brProblems.join("; ")}`);
+    console.log(`PASS 1c branches: plain link untouched, existing note linked (superscript), typed ^ + Later -> ^{null} with no note, hotkey -> ^{null} then picker (${menu[0]}) -> ${engels}; 1e footnote: no agent action`);
+
+    // ── 1a. Every agent step shows a busy line with Cancel, which stops the call and writes nothing ──
+    await openNote(ob, engels);
+    await ob.ev(`app.commands.executeCommandById("aieduc-annotate:open-panel"); return 1;`);
+    await waitFor<boolean>(ob, `return !!document.querySelector(".anamnesis-empty-atomic-banner button.mod-cta");`, 5000);
+    await ob.ev(`document.querySelector(".anamnesis-empty-atomic-banner button.mod-cta").click(); return 1;`);
+    const busyPanel = ob.page.locator(`.workspace-leaf-content[data-type="anamnesis-panel"] .anamnesis-busy`);
+    await busyPanel.waitFor({ timeout: 5000 });
+    const busyText = await busyPanel.innerText();
+    await busyPanel.getByRole("button", { name: "Cancel" }).click();
+    await sleep(15000); // longer than a Fill call takes
+    const afterCancel = await ob.ev<{ empty: boolean; busy: string | null; authors: unknown }>(`
+      const f = app.vault.getAbstractFileByPath(arg);
+      const t = await app.vault.read(f);
+      return { empty: t.replace(/^---\\n[\\s\\S]*?\\n---\\n?/, "").replace(/^\\s*# [^\\n]+\\n?/, "").trim() === "", busy: app.plugins.plugins["aieduc-annotate"].store.header.busy, authors: app.metadataCache.getFileCache(f)?.frontmatter?.["note-author"] };
+    `, engels);
+    if (!afterCancel.empty || afterCancel.busy) throw new Error(`1a Cancel FAIL: ${JSON.stringify(afterCancel)}`);
+    console.log(`PASS 1a Cancel: busy line "${busyText.split("\n")[0]}" + Cancel stopped Fill; the note stayed empty (note-author ${JSON.stringify(afterCancel.authors)})`);
+
+    // ── 1c. Discuss first: the empty note's banner opens a popup chat before anything is written ──
+    await openNote(ob, createdAtomics[1]);
+    await waitFor<boolean>(ob, `return [...document.querySelectorAll(".anamnesis-empty-atomic-banner button")].some(b => /discuss/i.test(b.textContent));`, 5000);
+    await ob.ev(`[...document.querySelectorAll(".anamnesis-empty-atomic-banner button")].find(b => /discuss/i.test(b.textContent)).click(); return 1;`);
+    const discuss = await waitFor<{ target: string; text: string }>(ob, `
+      const v = app.workspace.getLeavesOfType("anamnesis-chat")[0]?.view;
+      return v?.turns?.length >= 1 && v.turns[0].text.length > 20 && !v.busy ? { target: v.req.targetAtomicFile?.path ?? "", text: v.turns[0].text } : null;
+    `, 60000);
+    const stillEmpty = await ob.ev<boolean>(`const t = await app.vault.read(app.vault.getAbstractFileByPath(arg)); return t.replace(/^---\\n[\\s\\S]*?\\n---\\n?/, "").replace(/^\\s*# [^\\n]+\\n?/, "").trim() === "";`, createdAtomics[1]);
+    if (discuss.target !== createdAtomics[1] || !stillEmpty) throw new Error(`1c Discuss FAIL: chat target ${discuss.target}, note still empty: ${stillEmpty}`);
+    await ob.ev(`void app.workspace.getLeavesOfType("anamnesis-chat")[0].view.handleInput("/exit"); return 1;`);
+    await waitFor<boolean>(ob, `return app.workspace.getLeavesOfType("anamnesis-chat").length === 0;`, 10000);
+    console.log(`PASS 1c Discuss first: popup chat on ${createdAtomics[1]} explained first; the note stayed empty`);
+
     // ── 1d. Understand popup chat + /feynman + /save + /exit ─────────────────
     await openNote(ob, TMP_SRC);
     await sleep(400);
@@ -214,6 +338,9 @@ async function main() {
       return leaf && leaf.view?.turns?.length >= 1 && leaf.view.turns[0].text.length > 20 && !leaf.view.busy;
     `, 45000);
     if (!chatReady) throw new Error("1d FAIL: popup chat did not complete opening explain-first turn");
+    // Spec 1d: "A chat opens in a popup window", explains first (no quiz before the answer).
+    const inPopup = await ob.ev<boolean>(`const leaf = app.workspace.getLeavesOfType("anamnesis-chat")[0]; return leaf.view.containerEl.ownerDocument !== document;`);
+    if (!inPopup) throw new Error("1d FAIL: the chat did not open in a popup window");
 
     // Run /feynman inside chat
     await ob.ev(`
@@ -225,6 +352,13 @@ async function main() {
       const leaf = app.workspace.getLeavesOfType("anamnesis-chat")[0];
       return leaf && leaf.view?.turns?.length >= 3 && leaf.view.turns[2].text.length > 40 && !leaf.view.busy;
     `, 45000);
+
+    // Run /check-understanding: the agent quizzes the reader
+    await ob.ev(`void app.workspace.getLeavesOfType("anamnesis-chat")[0].view.handleInput("/check-understanding"); return 1;`);
+    await waitFor<boolean>(ob, `
+      const v = app.workspace.getLeavesOfType("anamnesis-chat")[0]?.view;
+      return v && v.turns.length >= 5 && v.turns[4].text.length > 40 && !v.busy;
+    `, 60000);
 
     // Run /save inside chat
     await ob.ev(`
@@ -239,6 +373,9 @@ async function main() {
       return m ? m[1] : null;
     `, 40000);
     createdVaultPaths.push(`Atomic Notes/${savedFromChat}.md`);
+    // Spec 1f: /save question notes carry the tag anamnesis-revisit.
+    const savedFm = await ob.ev<{ kind: string; tags: string[] }>(`const fm = app.metadataCache.getFileCache(app.vault.getAbstractFileByPath(arg))?.frontmatter ?? {}; return { kind: String(fm.kind ?? ""), tags: [].concat(fm.tags ?? []) };`, `Atomic Notes/${savedFromChat}.md`);
+    if (savedFm.kind === "question" && !savedFm.tags.includes("anamnesis-revisit")) throw new Error(`1d FAIL: /save question note lacks tag anamnesis-revisit: ${JSON.stringify(savedFm)}`);
 
     // Close chat via /exit
     await ob.ev(`
@@ -247,7 +384,35 @@ async function main() {
       return 1;
     `);
     await sleep(500);
-    console.log(`PASS 1d: popup chat explain-first + /feynman + /save ([[${savedFromChat}]]) + /exit`);
+    console.log(`PASS 1d: popup chat explain-first + /feynman + /check-understanding + /save ([[${savedFromChat}]], ${savedFm.kind}, tags ${JSON.stringify(savedFm.tags)}) + /exit`);
+
+    // ── 1d. One resource cap for the whole app; bare ^{question}; closing the source tab ends its chats ──
+    await ob.ev(`const p = app.plugins.plugins["aieduc-annotate"]; p.data.settings.maxParallelChats = 1; await p.saveData(p.data); return 1;`);
+    await openNote(ob, TMP_SRC);
+    await ob.ev(`
+      const ed = app.workspace.activeEditor.editor;
+      const end = { line: ed.lastLine(), ch: ed.getLine(ed.lastLine()).length };
+      ed.replaceRange("\\n==Parkway buses carried poorer riders==^{question}\\n\\nMoses kept the overpasses low on purpose.^{question}\\n", end, end);
+      ed.setCursor({ line: 0, ch: 0 });
+      return 1;
+    `);
+    const capped = await waitFor<{ leaves: number; next: string }>(ob, `
+      const p = app.plugins.plugins["aieduc-annotate"];
+      const leaves = app.workspace.getLeavesOfType("anamnesis-chat").length;
+      return leaves === 1 && p.chats.queuedCount === 1 ? { leaves, next: p.store.header.next ?? "" } : null;
+    `, 20000);
+    await ob.ev(`void app.workspace.getLeavesOfType("anamnesis-chat")[0].view.handleInput("/exit"); return 1;`);
+    // The waiting chat opens once the first ends; a bare ^{question} targets the sentence before it.
+    const bare = await waitFor<string>(ob, `
+      const v = app.workspace.getLeavesOfType("anamnesis-chat")[0]?.view;
+      return v?.req && app.plugins.plugins["aieduc-annotate"].chats.queuedCount === 0 ? v.req.passage : null;
+    `, 20000);
+    if (!/Moses kept the overpasses low on purpose/.test(bare)) throw new Error(`1d FAIL: the queued bare ^{question} chat targets "${bare}"`);
+    // Closing the source note's tab ends its chats.
+    await ob.ev(`for (const l of app.workspace.getLeavesOfType("markdown")) if (l.view.file?.path === arg) l.detach(); return 1;`, TMP_SRC);
+    await waitFor<boolean>(ob, `return app.workspace.getLeavesOfType("anamnesis-chat").length === 0;`, 10000);
+    await ob.ev(`const p = app.plugins.plugins["aieduc-annotate"]; p.data.settings.maxParallelChats = 3; await p.saveData(p.data); return 1;`);
+    console.log(`PASS 1d cap: cap 1 kept 1 chat open and 1 waiting ("${capped.next}"); /exit opened the waiting bare ^{question} chat on "${bare.slice(0, 50)}"; closing the source tab closed it`);
 
     // ── 1f. Finish reading -> judge -> keep-by-default list -> Anki push ─────
     await openNote(ob, TMP_SRC);
@@ -262,16 +427,18 @@ async function main() {
       return { cards: item.cards.map(c => ({ id: c.id, notePath: c.notePath, deck: c.deck, purpose: c.purpose, kind: c.kind })), dropped: item.droppedCount };
     `, 180000);
     const cardsOf = (p: string) => wrapup.cards.filter((c) => c.notePath === p);
+    const droppedFrom = (p: string) => consoleErrors.some((e) => e.startsWith(`anamnesis: dropped card from ${p}:`));
     const [filledAtomic, emptyAtomic] = [firstAtomic, createdAtomics[1]];
     const savedPath = `Atomic Notes/${savedFromChat}.md`;
     const savedKind = await ob.ev<string>(`return String(app.metadataCache.getFileCache(app.vault.getAbstractFileByPath(arg))?.frontmatter?.kind ?? "");`, savedPath);
     const savedDeck = ["example", "question", "thoughts"].includes(savedKind) ? "Anamnesis::EDUC1485::Revisit" : "Anamnesis::EDUC1485";
     const problems = [
       // Spec 1f: cards come from every non-empty Atomic note from this source (filled, saved); untouched empty notes get none.
-      !cardsOf(filledAtomic).length && `no card from the filled note ${filledAtomic}`,
+      // A note whose every card failed the checks twice gives none, but its drop must be logged.
+      !cardsOf(filledAtomic).length && !droppedFrom(filledAtomic) && `no card (and no logged drop) from the filled note ${filledAtomic}`,
       cardsOf(filledAtomic).some((c) => c.deck !== "Anamnesis::EDUC1485" || c.purpose !== "memorize") && `filled ${filledAtomic} cards not Memorize in Anamnesis::EDUC1485`,
       cardsOf(emptyAtomic).length && `${cardsOf(emptyAtomic).length} card(s) from the untouched empty note ${emptyAtomic}`,
-      !cardsOf(savedPath).length && `no card from the /save note ${savedPath}`,
+      !cardsOf(savedPath).length && !droppedFrom(savedPath) && `no card (and no logged drop) from the /save note ${savedPath}`,
       cardsOf(savedPath).some((c) => c.deck !== savedDeck) && `/save note (${savedKind}) cards not in ${savedDeck}`,
       // "...plus the reading's Revisit card", in the same list.
       cardsOf(TMP_SRC).length !== 1 && `${cardsOf(TMP_SRC).length} reading Revisit card(s) in the list`,
@@ -281,7 +448,9 @@ async function main() {
     console.log(`PASS 1f draft+judge: ${wrapup.cards.length} card(s) kept by default (${wrapup.dropped} dropped): filled ${cardsOf(filledAtomic).length}, /save ${savedKind} ${cardsOf(savedPath).length}, empty 0`);
 
     // In the panel: skip one card (spec 1f "skip any; a skipped card is gone"), then push the rest.
-    const skipped = cardsOf(filledAtomic)[0];
+    // The skipped card is an Atomic note's card; the reading's Revisit card stays kept so the later checks can use it.
+    const skipped = wrapup.cards.find((c) => c.notePath !== TMP_SRC);
+    if (!skipped) throw new Error(`1f FAIL: no Atomic note card in the list to skip: ${JSON.stringify(wrapup)}`);
     const panel = ob.page.locator(`.workspace-leaf-content[data-type="anamnesis-panel"]`);
     await panel.locator(".anamnesis-wrapup-card").nth(wrapup.cards.indexOf(skipped)).getByRole("button", { name: "Skip" }).click();
     const keptCount = wrapup.cards.length - 1;
