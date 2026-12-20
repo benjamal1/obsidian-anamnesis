@@ -1,6 +1,6 @@
 // Shared contracts between the Anamnesis modules. Pure types only.
 
-/** Kinds of Atomic note a mark can ask for. `fact` is deliberately absent (see spec). */
+/** All 11 kinds of Atomic note (1c, 1d, 1f, Templates/atomic.md). */
 export const KIND_NAMES = [
   "definition",
   "claim",
@@ -11,36 +11,52 @@ export const KIND_NAMES = [
   "formula",
   "person",
   "diagram",
+  "question",
   "thoughts",
 ] as const;
 export type Kind = (typeof KIND_NAMES)[number];
 
-/** Answer depth for one source. */
+/** Card purpose in Anki (1f): Memorize recalls exactly; Revisit brings an idea back to think with. */
+export type CardPurpose = "memorize" | "revisit";
+
+/** Answer depth for one source (legacy field kept for compatibility; 1d always explains first). */
 export type Depth = "explain" | "guess";
 
 // ── Marks in a note ──────────────────────────────────────────────────────────
 
-/** `[[target]]`, `[[target|alias]]`, optionally followed by `%%label%%`. Columns are 0-based, `to` exclusive. */
+/**
+ * `[[target]]`, `[[target|alias]]`, optionally followed by `^{kind}`, `^{null}`, or legacy `%%kind%%`.
+ * Columns are 0-based, `to` exclusive.
+ */
 export interface LinkMark {
   type: "link";
   line: number;
   from: number; // start of `[[`
-  to: number; // end of `]]`, or end of the closing `%%` when a label follows
+  to: number; // end of `]]`, or end of the closing `}` / `%%` when a marker follows
   linkTo: number; // end of `]]`
   target: string;
   alias: string | null;
-  /** Raw label text between the `%%` right after `]]`, trimmed; null when there is none. May be an unknown kind. */
+  /** Raw kind text inside `^{...}` or `%%...%%`, trimmed; null when plain link or deferred `^{null}`. */
   label: string | null;
+  /** True when the link carries `^{null}` (deferred via Later). */
+  deferred?: boolean;
+  /** Marker style found in source text. */
+  syntax?: "caret" | "comment" | "none";
 }
 
-/** A standalone `%% ... %%` comment that asks something: contains `?` or starts with `!`. */
+/**
+ * A question mark in a source note:
+ * - `==passage==^{question}` (1d highlight)
+ * - bare `^{question}` after a sentence (1d)
+ * - legacy `%% ...? %%` comment
+ */
 export interface QuestionMark {
   type: "question";
   line: number;
   from: number;
   to: number;
-  text: string; // without the leading `!`, trimmed
-  forceExplain: boolean; // started with `!`
+  text: string; // passage or question text, trimmed
+  forceExplain: boolean;
 }
 
 /** A reader footnote reference `[^id]` or definition `[^id]: text`. The plugin takes no action on these. */
@@ -54,6 +70,21 @@ export interface FootnoteMark {
 
 export type Mark = LinkMark | QuestionMark | FootnoteMark;
 
+// ── Titles (model fills parts, code assembles pattern) ───────────────────────
+
+export interface TitleParts {
+  /** Core subject, statement, case, or question stem (Title Case). */
+  subject: string;
+  /** Second item for `comparison` (`A vs B`), else "". */
+  secondSubject: string;
+  /** Concept name for `example` (`<case> as <concept>`), else "". */
+  concept: string;
+  /** Person name for `argument` or `person`, else "". */
+  person: string;
+  /** Optional field or short work title context (never author name except argument/person), else "". */
+  context: string;
+}
+
 // ── Cards ────────────────────────────────────────────────────────────────────
 
 /** A Cloze card the agent drafted. `id` is `<note-slug>.<prompt-slug>`. */
@@ -61,18 +92,31 @@ export interface CardDraft {
   id: string;
   text: string; // contains exactly one {{c1::...}}
   extra: string; // "Must mention: ..." / "Common error: ..." lines
+  purpose?: CardPurpose;
+  notePath?: string;
+  noteTitle?: string;
+  kind?: string;
+  deck?: string;
 }
 
 export interface BlockedCard {
   card: CardDraft;
-  reason: string; // plain words, shown in the panel
+  reason: string; // plain words, shown in logs
+}
+
+export interface JudgeVerdict {
+  id: string;
+  tier: "T0" | "T1" | "T2" | "T3";
+  pass: boolean;
+  reason: string;
 }
 
 /** Everything push needs besides the cards. */
 export interface PushContext {
-  deck: string; // Anamnesis::<course or topic>
+  deck: string; // Anamnesis::<course> or Anamnesis::<course>::Revisit
   sourceSlug: string; // for anamnesis::src::<sourceSlug>
   kind: string; // a Kind, "recall", or a kind the reader added to atomic.md
+  purpose?: CardPurpose;
   notePath?: string; // atomic note, for the obsidian:// link in Extra
 }
 
@@ -139,8 +183,8 @@ export interface KindGuess {
 }
 
 export interface NoteDraft {
-  h1: string; // the note's title; the plugin builds the filename from it (filenameFromTitle)
-  body: string; // markdown body after the H1 (callout + quote of the source sentence)
+  h1: string;
+  body: string;
 }
 
 /** The tutor's explanation for a new formula or diagram note; the plugin lays out the note (figureNoteBody). */
@@ -159,25 +203,25 @@ export interface CardsReply {
 export interface McqOption {
   text: string;
   correct: boolean;
-  why: string; // why it is right, or why it fails
+  why: string;
 }
 
 export type GuessReply =
-  | { mode: "direct"; answer: string } // check questions get a direct answer
+  | { mode: "direct"; answer: string }
   | { mode: "mcq"; stem: string; options: McqOption[]; answer: string };
 
 export interface ConnectionOption {
-  path: string; // vault path of the other note
+  path: string;
   title: string;
-  relation: string; // e.g. "example of", "contrasts with", "causes", "part of", "same idea as"
-  reason: string; // one line
-  anchor: string; // words in the selection to put the link on (exact substring), or "" to append
+  relation: string;
+  reason: string;
+  anchor: string;
 }
 
 export interface PropertyGuess {
   field: string;
   value: string | string[];
-  evidence: string; // short quote or "file name"
+  evidence: string;
 }
 
 export interface Idea {
@@ -218,11 +262,21 @@ export type PanelItem =
     }
   | {
       id: string;
+      type: "wrapup-cards";
+      sourceTitle: string;
+      cards: CardDraft[];
+      hints: { noteTitle: string; hint: string }[];
+      droppedCount: number;
+      onPush: (kept: CardDraft[]) => void;
+      onCancel: () => void;
+    }
+  | {
+      id: string;
       type: "answer";
       question: string;
       depth: Depth;
       status: "waiting" | "streaming" | "done" | "error";
-      text: string; // streamed Explain text, direct answer, or error text
+      text: string;
       mcq: Extract<GuessReply, { mode: "mcq" }> | null;
       picked: number | null;
       why: string;

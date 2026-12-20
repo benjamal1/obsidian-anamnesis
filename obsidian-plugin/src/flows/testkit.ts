@@ -69,6 +69,9 @@ export class FakeEditor {
   getValue() {
     return this.text;
   }
+  setValue(text: string) {
+    this.edit(0, this.text.length, text);
+  }
   getLine(n: number) {
     return this.text.split("\n")[n];
   }
@@ -119,13 +122,15 @@ export class FakeEditor {
   }
 }
 
-type AgentKind = "kind" | "draft" | "figure" | "cards" | "ideas" | "angle" | "connections";
+type AgentKind = "kind" | "title" | "draft" | "figure" | "cards" | "judge" | "ideas" | "angle" | "connections";
 type Reply = string | object | Error;
 
 function agentKind(args: string[]): AgentKind {
   const schema = args[args.indexOf("--output-schema") + 1] ?? "";
+  if (schema.includes('"secondSubject"')) return "title";
   if (schema.includes('"h1"')) return "draft";
   if (schema.includes('"abstract"')) return "figure";
+  if (schema.includes('"verdicts"')) return "judge";
   if (schema.includes('"imageOcclusionHint"')) return "cards";
   if (schema.includes('"ideas"')) return "ideas";
   if (schema.includes('"lens"')) return "angle";

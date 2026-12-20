@@ -1,6 +1,7 @@
-import type { CardsReply, ConnectionOption, FigureContext, GuessReply, Idea, Kind, KindGuess, NoteDraft } from "../types";
+import type { CardDraft, CardPurpose, CardsReply, ConnectionOption, FigureContext, GuessReply, Idea, JudgeVerdict, Kind, KindGuess, NoteDraft, TitleParts } from "../types";
 import type { JsonCall } from "./run";
 import {
+  CARD_JUDGE_SCHEMA,
   CARDS_SCHEMA,
   CLASS_PICK_SCHEMA,
   CONNECTIONS_SCHEMA,
@@ -11,6 +12,8 @@ import {
   NEW_ANGLE_SCHEMA,
   NOTE_DRAFT_SCHEMA,
   PROPERTIES_SCHEMA,
+  TITLE_PARTS_SCHEMA,
+  validateCardJudge,
   validateCardsReply,
   validateClassPick,
   validateConnections,
@@ -21,6 +24,7 @@ import {
   validateNewAngle,
   validateNoteDraft,
   validatePropertyReply,
+  validateTitleParts,
   type ClassPick,
   type Lens,
   type NewAngle,
@@ -53,6 +57,36 @@ Guess which kind of atomic note it asks for. Give a one-line reason in plain wor
 ${block("sentence", p.sentence)}`,
     schema: KIND_GUESS_SCHEMA,
     validate: validateKindGuess,
+  };
+}
+
+/** Structured title parts; code assembles the exact pattern for each of the 11 kinds (`assembleTitle`). */
+export function titlePartsPrompt(p: {
+  term: string;
+  kind: Kind;
+  sentence: string;
+  paragraph: string;
+  sourceTitle: string;
+  sourceAuthor: string;
+}): JsonCall<TitleParts> {
+  return {
+    system: SKILLS["librarian"],
+    prompt: `Fill the structured title parts for a standalone atomic note of kind "${p.kind}" for the marked words "${p.term}".
+Source: "${p.sourceTitle}" by ${p.sourceAuthor || "unknown author"}.
+Code will assemble the final pattern (adding "How to", "vs", "as", "Diagram", "Formula", "Thoughts on", "?").
+
+Fields (Title Case, concise 2 to 6 words):
+- subject: the main subject, claim statement, goal (for procedure, without "How to"), first item (for comparison), case (for example), question stem (for question), role/contribution (for person), or reaction target (for thoughts).
+- secondSubject: second item ONLY for comparison ("A vs B"); else "".
+- concept: concept name ONLY for example ("<case> as <concept>"); else "".
+- person: person's name ONLY for argument (the person arguing it) or person (the named person); else "".
+- context: optional field or short work title (1 to 3 words, NEVER the author's name) only when needed for the standalone test; else "".
+
+${block("sentence", p.sentence)}
+
+${block("paragraph", p.paragraph)}`,
+    schema: TITLE_PARTS_SCHEMA,
+    validate: validateTitleParts,
   };
 }
 
@@ -127,36 +161,106 @@ ${block("paragraph", p.paragraph)}`,
 export function cardsPrompt(p: {
   noteName: string;
   kind: string;
-  minCards: number;
-  maxCards: number;
+  purpose: CardPurpose | "none";
   shapes: string[];
   h1: string;
   body: string;
   sentence: string;
   sourceTitle: string;
   sourceAuthor: string;
+  contextBrief?: string;
   missedPicks: string[];
 }): JsonCall<CardsReply> {
   const prefix = `${noteSlug(p.noteName)}.`;
-  const count =
-    p.maxCards === 0
+  const purposeRule =
+    p.purpose === "none"
       ? "Write no cards. Give an Image Occlusion hint naming the labels to occlude."
-      : `Write ${p.minCards} to ${p.maxCards} cards; start at the low end. Leave imageOcclusionHint "".`;
+      : p.purpose === "revisit"
+        ? "Purpose: REVISIT (bring an idea back to think with, not a single-fact recall test). Put the reader's current thinking or example inside {{c1::...}}. Never require Must mention in Extra. Leave imageOcclusionHint \"\"."
+        : "Purpose: MEMORIZE (recall accurately). Write as many cards as the note genuinely supports, with no filler cards and no arbitrary cap. Leave imageOcclusionHint \"\".";
   return {
     system: SKILLS["card-writer"],
     prompt: `Write Cloze cards for the atomic note "${p.noteName}" (kind: ${p.kind}).
 Source: "${p.sourceTitle}" by ${p.sourceAuthor || "unknown author"}.
-${count}
-Shapes for this kind: ${p.shapes.join("; ")}
+${purposeRule}
+Angles for this kind: ${p.shapes.join("; ")}
 Card ids start with "${prefix}". Run the self-check on every card before you reply.
-${missedLine(p.missedPicks)}
+${p.contextBrief ? `${block("reading-context-brief", p.contextBrief)}\n` : ""}${missedLine(p.missedPicks)}
 ${block("note", `# ${p.h1}\n\n${p.body}`)}
 
 ${block("source-sentence", p.sentence)}`,
     schema: CARDS_SCHEMA,
     validate: (x) => {
       const reply = validateCardsReply(x);
-      for (const c of reply.cards) c.id = prefix + tagSlug(c.id.startsWith(prefix) ? c.id.slice(prefix.length) : c.id.split(".").pop()!);
+      for (const c of reply.cards) {
+        c.id = prefix + tagSlug(c.id.startsWith(prefix) ? c.id.slice(prefix.length) : c.id.split(".").pop()!);
+        if (p.purpose === "memorize" || p.purpose === "revisit") c.purpose = p.purpose;
+      }
+      return reply;
+    },
+  };
+}
+
+/** One LLM judge pass (spec 1f, Memory Machines tiers T0-T3) checking off-target, missing context, and kind angles. */
+export function cardJudgePrompt(p: {
+  cards: CardDraft[];
+  noteTitle: string;
+  noteBody: string;
+  kind: string;
+  purpose: CardPurpose;
+  angles: string[];
+  sourceTitle: string;
+}): JsonCall<JudgeVerdict[]> {
+  const cardLines = p.cards
+    .map((c) => `- id: ${c.id}\n  text: ${c.text}\n  extra: ${c.extra || "(none)"}`)
+    .join("\n");
+  return {
+    system: SKILLS["card-writer"],
+    prompt: `Judge each drafted ${p.purpose.toUpperCase()} card for the atomic note "${p.noteTitle}" (kind: ${p.kind}, source: "${p.sourceTitle}").
+Use Memory Machines tiers:
+- T0: off-target (does not match what the reader wrote in their note) -> pass: false
+- T1: lacks context / unanswerable alone or drifts in review -> pass: false
+- T2: minor polish needed -> pass: true
+- T3: ready -> pass: true
+
+Also fail (pass: false) any Memorize definition/formula card that asks only for a name without mechanism, or any card that violates these kind angles: ${p.angles.join("; ")}.
+For every failing card, state the exact rule it broke in "reason".
+
+${block("note", p.noteBody)}
+
+${block("cards", cardLines)}`,
+    schema: CARD_JUDGE_SCHEMA,
+    validate: validateCardJudge,
+  };
+}
+
+/** Single rewrite pass for cards that failed the code gate or judge (spec 1f). */
+export function cardRewritePrompt(p: {
+  failures: { card: CardDraft; reason: string }[];
+  noteName: string;
+  kind: string;
+  purpose: CardPurpose;
+  noteBody: string;
+  sourceTitle: string;
+}): JsonCall<CardsReply> {
+  const prefix = `${noteSlug(p.noteName)}.`;
+  const list = p.failures
+    .map((f) => `- id: ${f.card.id}\n  text: ${f.card.text}\n  extra: ${f.card.extra || "(none)"}\n  failed because: ${f.reason}`)
+    .join("\n");
+  return {
+    system: SKILLS["card-writer"],
+    prompt: `Rewrite each failed ${p.purpose.toUpperCase()} card once so it fixes the exact rule it broke. Keep the same card id. Leave imageOcclusionHint "".
+
+${block("note", p.noteBody)}
+
+${block("failed-cards", list)}`,
+    schema: CARDS_SCHEMA,
+    validate: (x) => {
+      const reply = validateCardsReply(x);
+      for (const c of reply.cards) {
+        c.id = prefix + tagSlug(c.id.startsWith(prefix) ? c.id.slice(prefix.length) : c.id.split(".").pop()!);
+        c.purpose = p.purpose;
+      }
       return reply;
     },
   };

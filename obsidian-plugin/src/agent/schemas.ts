@@ -6,10 +6,12 @@ import {
   type FigureContext,
   type GuessReply,
   type Idea,
+  type JudgeVerdict,
   type KindGuess,
   type McqOption,
   type NoteDraft,
   type PropertyGuess,
+  type TitleParts,
 } from "../types";
 
 export const RELATIONS = [
@@ -54,6 +56,23 @@ const CARD = obj({ id: STR, text: STR, extra: STR });
 
 export const KIND_GUESS_SCHEMA = obj({ kind: KIND, reason: STR });
 export const NOTE_DRAFT_SCHEMA = obj({ h1: STR, body: STR });
+export const TITLE_PARTS_SCHEMA = obj({
+  subject: STR,
+  secondSubject: STR,
+  concept: STR,
+  person: STR,
+  context: STR,
+});
+export const CARD_JUDGE_SCHEMA = obj({
+  verdicts: list(
+    obj({
+      id: STR,
+      tier: { type: "string", enum: ["T0", "T1", "T2", "T3"] },
+      pass: BOOL,
+      reason: STR,
+    }),
+  ),
+});
 /** `boundaries` is "" when the source gives no limit. */
 export const FIGURE_CONTEXT_SCHEMA = obj({ abstract: STR, lines: list(STR), quote: STR, boundaries: STR });
 /** `imageOcclusionHint` is "" when there is none. */
@@ -144,6 +163,31 @@ function card(x: unknown): CardDraft {
 export function validateKindGuess(x: unknown): KindGuess {
   const o = record(x, "reply");
   return { kind: oneOf(o, "kind", KIND_NAMES), reason: str(o, "reason") };
+}
+
+export function validateTitleParts(x: unknown): TitleParts {
+  const o = record(x, "reply");
+  const subject = str(o, "subject").trim();
+  if (!subject) fail("subject is empty");
+  return {
+    subject,
+    secondSubject: str(o, "secondSubject").trim(),
+    concept: str(o, "concept").trim(),
+    person: str(o, "person").trim(),
+    context: str(o, "context").trim(),
+  };
+}
+
+export function validateCardJudge(x: unknown): JudgeVerdict[] {
+  return items(record(x, "reply"), "verdicts").map((item) => {
+    const o = record(item, "verdict");
+    return {
+      id: str(o, "id"),
+      tier: oneOf(o, "tier", ["T0", "T1", "T2", "T3"] as const),
+      pass: bool(o, "pass"),
+      reason: str(o, "reason"),
+    };
+  });
 }
 
 export function validateNoteDraft(x: unknown): NoteDraft {

@@ -1,5 +1,5 @@
 import {
-  debounce, Editor, editorInfoField, FileSystemAdapter, MarkdownView, Menu, Modal, Notice, Plugin, PluginSettingTab, requestUrl, Setting, TFile, type App, type WorkspaceLeaf,
+  debounce, Editor, editorInfoField, FileSystemAdapter, MarkdownView, Menu, Notice, Plugin, PluginSettingTab, requestUrl, Setting, TFile, type App, type WorkspaceLeaf,
 } from "obsidian";
 import { MapMode } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
@@ -16,12 +16,13 @@ import { KINDS } from "./core/kinds";
 import { tagSlug } from "./core/slug";
 import { markAt, parseMarks, passageAround } from "./core/marks";
 import { DEFAULT_SETTINGS, EMPTY_DATA, type Ctx, type PluginData, type RecallRecord } from "./flows/ctx";
-import { findConnections } from "./flows/connections";
-import { handleLink, noteChanged, openNote, takeNewMarks } from "./flows/marks";
+import { fillAtomicNote, handleLink, insertDiagramMark, isAtomicNote, noteChanged, openNote, promptKindForLink, takeNewMarks } from "./flows/marks";
 import { QuestionQueue } from "./flows/questions";
 import { checkStats, finishSource, flushWaiting, statusFor } from "./flows/recall";
 import { fillSourceProperties, generateReadingBrief, isSourceNote, sourceInfo, depthOf } from "./flows/source";
-import { KIND_NAMES, type Depth, type Kind, type StatsSnapshot } from "./types";
+import { KIND_NAMES, type Depth, type Kind, type LinkMark, type StatsSnapshot } from "./types";
+import { isEmptyAtomicBody, syncAtomicBanner } from "./ui/atomic-banner";
+import { anamnesisEditorExtensions } from "./ui/editor-ext";
 import { KindSuggest } from "./ui/kindsuggest";
 import { AnamnesisView, VIEW_TYPE_ANAMNESIS } from "./ui/panel";
 import { StatsView, VIEW_TYPE_STATS } from "./ui/statsview";
@@ -55,9 +56,14 @@ export default class AnamnesisPlugin extends Plugin {
       setDepth: (d) => void this.setDepth(d),
       finish: () => void this.finishActive(),
       cancel: () => this.cancelAll(),
+      brief: () => {
+        const f = this.app.workspace.getActiveFile();
+        if (isSourceNote(this.ctx, f)) void this.app.vault.read(f).then((c) => generateReadingBrief(this.ctx, f, c));
+      },
     }));
     this.registerView(VIEW_TYPE_STATS, (leaf) => new StatsView(leaf));
-    this.registerEditorSuggest(new KindSuggest(this.app, Object.fromEntries(KIND_NAMES.map((k) => [k, KINDS[k].maxCards ? `${KINDS[k].minCards}-${KINDS[k].maxCards} cards` : "no cards"])) as Record<Kind, string>));
+    this.registerEditorSuggest(new KindSuggest(this.app, Object.fromEntries(KIND_NAMES.map((k) => [k, KINDS[k].hint])) as Record<Kind, string>));
+    this.registerEditorExtension(anamnesisEditorExtensions());
     this.addSettingTab(new AnamnesisSettingTab(this.app, this));
     this.addCommands();
 
@@ -68,7 +74,10 @@ export default class AnamnesisPlugin extends Plugin {
         if (!u.docChanged && !u.selectionSet) return;
         const info = u.state.field(editorInfoField, false);
         // Handled marks and waiting flows follow the edit by position.
-        if (u.docChanged && info?.file) noteChanged(info.file.path, u.startState.doc, u.state.doc, (p) => u.changes.mapPos(p, 1, MapMode.TrackAfter));
+        if (u.docChanged && info?.file) {
+          noteChanged(info.file.path, u.startState.doc, u.state.doc, (p) => u.changes.mapPos(p, 1, MapMode.TrackAfter));
+          if (isAtomicNote(this.ctx, info.file)) this.refreshAtomicBanner(info.file, u.state.doc.toString());
+        }
         if (info?.editor && info.file && isSourceNote(this.ctx, info.file)) onEdit(info.editor, info.file);
       }),
     );
@@ -187,32 +196,47 @@ export default class AnamnesisPlugin extends Plugin {
       id: "link-as-atomic-note",
       name: "Link selection as atomic note",
       icon: "link",
-      editorCheckCallback: (checking, editor) => {
-        const t = this.linkTarget(editor);
-        if (!t) return false;
-        if (!checking) this.makeLink(editor);
-        return true;
-      },
-    });
-    this.addCommand({
-      id: "find-connections",
-      name: "Find connections for selection",
-      icon: "git-fork",
       editorCheckCallback: (checking, editor, view) => {
-        const sel = editor.getSelection().trim();
-        if (!sel || !(view instanceof MarkdownView) || !view.file) return false;
-        if (!checking) void findConnections(this.ctx, view.file, editor, sel, sel);
+        const t = this.linkTarget(editor);
+        if (!t || !(view instanceof MarkdownView) || !view.file) return false;
+        if (!checking) this.makeLink(editor, view.file);
         return true;
       },
     });
     this.addCommand({
-      id: "ask-connection",
-      name: "Ask for a connection",
-      icon: "messages-square",
+      id: "mark-diagram",
+      name: "Mark image as diagram",
+      icon: "image",
+      editorCheckCallback: (checking, editor) => {
+        const line = editor.getLine(editor.getCursor().line);
+        if (!/!\[\[.+?\.(?:png|jpe?g|webp|gif|svg)/i.test(line) && !/!\[.*?\]\(.+?\.(?:png|jpe?g|webp|gif|svg)\)/i.test(line)) return false;
+        if (!checking) insertDiagramMark(editor);
+        return true;
+      },
+    });
+    this.addCommand({
+      id: "mark-question",
+      name: "Mark passage as question",
+      icon: "help-circle",
+      editorCheckCallback: (checking, editor) => {
+        const sel = editor.getSelection().trim();
+        if (!sel) return false;
+        if (!checking) {
+          const from = editor.getCursor("from");
+          const to = editor.getCursor("to");
+          editor.transaction({ changes: [{ from, to, text: `==${sel}==^{question}` }] });
+        }
+        return true;
+      },
+    });
+    this.addCommand({
+      id: "fill-atomic-note",
+      name: "Fill atomic note with agent",
+      icon: "sparkles",
       checkCallback: (checking) => {
-        const file = this.app.workspace.getActiveFile();
-        if (!file) return false;
-        if (!checking) new AskModal(this.app, (q) => void findConnections(this.ctx, file, this.app.workspace.activeEditor?.editor ?? null, q, "")).open();
+        const f = this.app.workspace.getActiveFile();
+        if (!f || !isAtomicNote(this.ctx, f)) return false;
+        if (!checking) void fillAtomicNote(this.ctx, f);
         return true;
       },
     });
@@ -244,11 +268,17 @@ export default class AnamnesisPlugin extends Plugin {
   private editorMenu(menu: Menu, editor: Editor, view: unknown) {
     const file = view instanceof MarkdownView ? view.file : null;
     const sel = editor.getSelection().trim();
-    const hasLink = !!this.linkTarget(editor, true);
-    if (!hasLink && !(sel && file)) return;
+    const hasLink = !!this.linkTarget(editor, true) && !!file;
+    if (!hasLink && !sel) return;
     menu.addSeparator();
-    if (hasLink) menu.addItem((i) => i.setSection("anamnesis").setTitle("Link selection as atomic note").setIcon("link").onClick(() => this.makeLink(editor, true)));
-    if (sel && file) menu.addItem((i) => i.setSection("anamnesis").setTitle("Find connections for selection").setIcon("git-fork").onClick(() => void findConnections(this.ctx, file, editor, sel, sel)));
+    if (hasLink && file) menu.addItem((i) => i.setSection("anamnesis").setTitle("Link selection as atomic note").setIcon("link").onClick(() => this.makeLink(editor, file, true)));
+    if (sel) {
+      menu.addItem((i) => i.setSection("anamnesis").setTitle("Pause to understand (question)").setIcon("help-circle").onClick(() => {
+        const from = editor.getCursor("from");
+        const to = editor.getCursor("to");
+        editor.transaction({ changes: [{ from, to, text: `==${sel}==^{question}` }] });
+      }));
+    }
   }
 
   private linkTarget(editor: Editor, fromMenu = false) {
@@ -259,7 +289,7 @@ export default class AnamnesisPlugin extends Plugin {
     return t && { ...t, line: a.line };
   }
 
-  private makeLink(editor: Editor, fromMenu = false) {
+  private makeLink(editor: Editor, file: TFile, fromMenu = false) {
     const t = this.linkTarget(editor, fromMenu);
     if (!t) return;
     const v = validateSelection(t.raw);
@@ -267,7 +297,21 @@ export default class AnamnesisPlugin extends Plugin {
       new Notice(v.reason);
       return;
     }
-    editor.transaction({ changes: [{ from: { line: t.line, ch: t.from }, to: { line: t.line, ch: t.to }, text: `[[${v.text}]]` }] });
+    const inserted = `[[${v.text}]]^{null}`;
+    editor.transaction({ changes: [{ from: { line: t.line, ch: t.from }, to: { line: t.line, ch: t.to }, text: inserted }] });
+    const mark: LinkMark = {
+      type: "link",
+      line: t.line,
+      from: t.from,
+      to: t.from + inserted.length,
+      linkTo: t.from + v.text.length + 4,
+      target: v.text,
+      alias: null,
+      label: null,
+      deferred: true,
+      syntax: "caret",
+    };
+    void promptKindForLink(this.ctx, file, editor, mark);
   }
 
   private async openPanel() {
@@ -313,7 +357,31 @@ export default class AnamnesisPlugin extends Plugin {
     }
   }
 
+  private refreshAtomicBanner(file: TFile | null, content?: string) {
+    const view = this.app.workspace.getActiveViewOfType(MarkdownView);
+    if (!view || !file || view.file?.path !== file.path) return;
+    const isAtomic = isAtomicNote(this.ctx, file);
+    const text = content ?? view.editor?.getValue() ?? "";
+    syncAtomicBanner(view, file, isAtomic && isEmptyAtomicBody(text), {
+      onFill: () => void fillAtomicNote(this.ctx, file).then(() => this.refreshAtomicBanner(file)),
+      onDiscuss: () => void this.openDiscussForAtomic(file),
+    });
+  }
+
+  private async openDiscussForAtomic(file: TFile) {
+    // Wired to Understand popup chat in Unit 4; for now opens panel or fills after brief note.
+    new Notice(`Opening discussion for ${file.basename}…`);
+    await this.openPanel();
+  }
+
   private async onOpen(file: TFile | null) {
+    if (file && isAtomicNote(this.ctx, file)) {
+      const content = await this.app.vault.read(file);
+      this.refreshAtomicBanner(file, content);
+      this.refreshStatus(file);
+      return;
+    }
+    this.refreshAtomicBanner(file, "x");
     if (!isSourceNote(this.ctx, file)) {
       this.refreshStatus(file);
       return;
@@ -361,27 +429,6 @@ export default class AnamnesisPlugin extends Plugin {
 function defaultOmpPath(): string {
   const home = process.env.HOME ?? "";
   return `${home}/Library/Application Support/Tern/omp/bin/omp`;
-}
-
-class AskModal extends Modal {
-  constructor(app: App, private onAsk: (q: string) => void) {
-    super(app);
-  }
-  onOpen() {
-    this.setTitle("Ask for a connection");
-    const label = this.contentEl.createEl("label", { text: "What connection are you looking for? Name one you have in mind, or ask in general.", attr: { for: "anamnesis-ask" } });
-    label.addClass("anamnesis-ask-label");
-    const input = this.contentEl.createEl("input", { type: "text", attr: { id: "anamnesis-ask" } });
-    input.addClass("anamnesis-ask-input");
-    new Setting(this.contentEl).addButton((b) => b.setButtonText("Ask").setCta().onClick(() => this.submit(input.value)));
-    input.addEventListener("keydown", (e) => e.key === "Enter" && this.submit(input.value));
-    input.focus();
-  }
-  private submit(q: string) {
-    if (!q.trim()) return;
-    this.close();
-    this.onAsk(q.trim());
-  }
 }
 
 class AnamnesisSettingTab extends PluginSettingTab {
