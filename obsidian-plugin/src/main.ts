@@ -125,7 +125,7 @@ export default class AnamnesisPlugin extends Plugin {
         throw new AnkiClosedError();
       }
     };
-    const anki: AnkiCall = guarded(makeAnki(post));
+    const anki: AnkiCall = guarded(makeAnki(post), () => this.data.settings.deckRoot);
     const adapter = this.app.vault.adapter;
     const cwd = adapter instanceof FileSystemAdapter ? adapter.getBasePath() : process.cwd();
     const rt = ensureAgentDir({ agentDir: DEFAULT_AGENT_DIR });

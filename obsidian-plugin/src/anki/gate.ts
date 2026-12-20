@@ -1,7 +1,10 @@
-import type { BlockedCard, CardDraft } from "../types";
+import type { BlockedCard, CardDraft, CardPurpose } from "../types";
 
 export interface GateOptions {
-  maxCards: number;
+  /** Optional cap (e.g. 1 for weak-card new-angle offers). Omit for unlimited per spec 1f. */
+  maxCards?: number;
+  purpose?: CardPurpose;
+  notePath?: string;
   sourceSlug: string;
   kind: string;
 }
@@ -21,7 +24,7 @@ const normal = (s: string) => s.toLowerCase().replace(/\s+/g, " ").trim();
 const visible = (s: string) => s.replace(/<br\s*\/?>/gi, "\n").replace(/<\/?[a-z][^<>]*>/gi, "");
 
 /** Every reason one card fails, judged alone, on the text as Anki shows it. */
-export function cardProblems(draft: CardDraft): string[] {
+export function cardProblems(draft: CardDraft, purpose: CardPurpose = draft.purpose ?? "memorize"): string[] {
   const card = { ...draft, text: visible(draft.text), extra: visible(draft.extra) };
   const problems: string[] = [];
   if (!CARD_ID.test(card.id)) problems.push("The id must look like note-slug.prompt-slug.");
@@ -37,6 +40,10 @@ export function cardProblems(draft: CardDraft): string[] {
   if (answer.includes("::")) problems.push("The deletion contains ::.");
   if (answer.includes("$") || DOLLAR_MATH.test(card.text) || DOLLAR_MATH.test(card.extra))
     problems.push("Use \\( \\) for math, not $.");
+
+  // Spec 1f: Revisit cards skip single-answer Memorize checks (length cap, yes/no, Must mention, Extra leak).
+  if (purpose === "revisit") return problems;
+
   if (YES_NO.has(normal(answer).replace(/[.!?]+$/, ""))) problems.push("The answer is yes or no.");
   if (words(prompt) > MAX_PROMPT_WORDS) problems.push(`The prompt is over ${MAX_PROMPT_WORDS} words.`);
   if (words(answer) > MAX_ANSWER_WORDS) problems.push(`The answer is over ${MAX_ANSWER_WORDS} words.`);
@@ -49,23 +56,28 @@ export function cardProblems(draft: CardDraft): string[] {
   return problems;
 }
 
-/** Splits drafted cards into ones safe to push with no confirm step and ones blocked with a reason. */
+/** Splits drafted cards into passing and failing cards. No per-kind card limits unless `opts.maxCards` is explicitly set. */
 export function gateCards(cards: CardDraft[], opts: GateOptions): { ok: CardDraft[]; blocked: BlockedCard[] } {
   const ok: CardDraft[] = [];
   const blocked: BlockedCard[] = [];
   const seenText = new Set<string>();
   const seenId = new Set<string>();
-  const missing = [!opts.sourceSlug && "The source is missing.", !opts.kind && "The kind is missing."].filter(
-    (p): p is string => Boolean(p),
-  );
+  const purpose = opts.purpose ?? "memorize";
+  const missing = [
+    !opts.sourceSlug && "The source is missing.",
+    !opts.kind && "The kind is missing.",
+    purpose === "revisit" && opts.notePath === "" && "A Revisit card must link back to its note.",
+  ].filter((p): p is string => Boolean(p));
+
   for (const card of cards) {
-    const problems = [...missing, ...cardProblems(card)];
+    const cardPurpose = card.purpose ?? purpose;
+    const problems = [...missing, ...cardProblems(card, cardPurpose)];
     if (seenText.has(normal(card.text))) problems.push("Same text as another card.");
     if (seenId.has(card.id)) problems.push("Same id as another card.");
     seenText.add(normal(card.text));
     seenId.add(card.id);
-    if (!problems.length && ok.length >= opts.maxCards)
-      problems.push(`More cards than a ${opts.kind} allows (max ${opts.maxCards}).`);
+    if (!problems.length && typeof opts.maxCards === "number" && ok.length >= opts.maxCards)
+      problems.push(`More cards than allowed (max ${opts.maxCards}).`);
     if (problems.length) blocked.push({ card, reason: problems.join(" ") });
     else ok.push(card);
   }

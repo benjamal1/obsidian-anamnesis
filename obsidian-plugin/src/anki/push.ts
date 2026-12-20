@@ -1,9 +1,10 @@
-import type { CardDraft, PushContext, PushResult } from "../types";
+import type { CardDraft, CardPurpose, PushContext, PushResult } from "../types";
 import { AnkiError, type AnkiCall } from "./connect";
-import { GuardError, hasAnamnesisTag, isAnamnesisDeck } from "./guard";
+import { ANAMNESIS_DECK, GuardError, hasAnamnesisTag, isAnamnesisDeck } from "./guard";
 
 export const ID_TAG_PREFIX = "anki-id::";
 export const RECALL_TAG = "anamnesis::recall";
+export const REVISIT_TAG = "anamnesis::revisit";
 
 interface NoteInfo {
   noteId?: number;
@@ -39,14 +40,49 @@ export function obsidianLink(vault: string, notePath: string): string {
   return `<a href="obsidian://open?vault=${encodeURIComponent(vault)}&amp;file=${encodeURIComponent(notePath)}">note</a>`;
 }
 
-export function anamnesisTags(sourceSlug: string, kind: string, id: string): string[] {
-  return ["anamnesis", `anamnesis::src::${sourceSlug}`, `anamnesis::kind::${kind}`, `${ID_TAG_PREFIX}${id}`];
+export function anamnesisTags(sourceSlug: string, kind: string, id: string, purpose?: CardPurpose): string[] {
+  const tags = ["anamnesis", `anamnesis::src::${sourceSlug}`, `anamnesis::kind::${kind}`, `${ID_TAG_PREFIX}${id}`];
+  if (purpose === "revisit") tags.push(REVISIT_TAG);
+  return tags;
 }
 
 /**
- * Anamnesis note ids carrying `anki-id::<id>`. `_` is a wildcard in Anki search, so it is escaped.
- * A note without the exact `anamnesis` tag is not ours, even with a matching id tag.
+ * Ensure an Anamnesis deck uses its own dedicated preset:
+ * - Memorize: `<root> Memorize`, desiredRetention 0.90
+ * - Revisit:  `<root> Revisit`,  desiredRetention 0.75
+ * Never touches non-Anamnesis presets or decks (enforced by guard.ts).
  */
+export async function ensureDeckPreset(
+  call: AnkiCall,
+  deck: string,
+  purpose: CardPurpose,
+  deckRoot = ANAMNESIS_DECK,
+): Promise<void> {
+  await call("createDeck", { deck });
+  const root = deckRoot.replace(/:+$/, "") || ANAMNESIS_DECK;
+  const presetName = `${root} ${purpose === "revisit" ? "Revisit" : "Memorize"}`;
+  const targetRetention = purpose === "revisit" ? 0.75 : 0.9;
+  try {
+    const current = await call<{ id?: number; name?: string; desiredRetention?: number }>("getDeckConfig", { deck });
+    if (!current || typeof current !== "object") return;
+    if (current.name === presetName) {
+      if (current.desiredRetention !== targetRetention) {
+        await call("saveDeckConfig", { config: { ...current, name: presetName, desiredRetention: targetRetention } });
+      }
+      return;
+    }
+    const clonedId = await call<number | false>("cloneDeckConfigId", { name: presetName, cloneFrom: current.id ?? 1 });
+    if (!clonedId) return;
+    await call("setDeckConfigId", { decks: [deck], configId: clonedId });
+    const fresh = await call<Record<string, unknown>>("getDeckConfig", { deck });
+    if (fresh && typeof fresh === "object") {
+      await call("saveDeckConfig", { config: { ...fresh, name: presetName, desiredRetention: targetRetention } });
+    }
+  } catch {
+    // Gracefully skip preset configuration if Anki version or test fake lacks deck-config actions.
+  }
+}
+
 export async function findById(call: AnkiCall, id: string): Promise<number[]> {
   const ids = await call<number[]>("findNotes", { query: `"tag:${ID_TAG_PREFIX}${id.replace(/_/g, "\\_")}"` });
   if (!ids.length) return ids;
@@ -54,9 +90,16 @@ export async function findById(call: AnkiCall, id: string): Promise<number[]> {
   return notes.filter((n) => n.noteId !== undefined && hasAnamnesisTag(n.tags)).map((n) => n.noteId as number);
 }
 
-export async function pushCards(call: AnkiCall, cards: CardDraft[], ctx: PushContext, vault?: string): Promise<PushResult> {
+export async function pushCards(
+  call: AnkiCall,
+  cards: CardDraft[],
+  ctx: PushContext,
+  vault?: string,
+  deckRoot = ANAMNESIS_DECK,
+): Promise<PushResult> {
   const result: PushResult = { added: [], exists: [], failed: [] };
-  await call("createDeck", { deck: ctx.deck });
+  const purpose: CardPurpose = ctx.purpose ?? "memorize";
+  await ensureDeckPreset(call, ctx.deck, purpose, deckRoot);
   const fresh: CardDraft[] = [];
   for (const card of cards) {
     if ((await findById(call, card.id)).length) result.exists.push(card.id);
@@ -64,13 +107,16 @@ export async function pushCards(call: AnkiCall, cards: CardDraft[], ctx: PushCon
   }
   if (!fresh.length) return result;
   const link = ctx.notePath && vault ? obsidianLink(vault, ctx.notePath) : "";
-  const notes = fresh.map((card) => ({
-    deckName: ctx.deck,
-    modelName: "Cloze",
-    fields: { Text: ankiHtml(card.text), "Back Extra": [ankiHtml(card.extra), link].filter(Boolean).join("<br>") },
-    tags: anamnesisTags(ctx.sourceSlug, ctx.kind, card.id),
-    options: NEW_NOTE_OPTIONS,
-  }));
+  const notes = fresh.map((card) => {
+    const cardLink = card.notePath && vault ? obsidianLink(vault, card.notePath) : link;
+    return {
+      deckName: ctx.deck,
+      modelName: "Cloze",
+      fields: { Text: ankiHtml(card.text), "Back Extra": [ankiHtml(card.extra), cardLink].filter(Boolean).join("<br>") },
+      tags: anamnesisTags(ctx.sourceSlug, ctx.kind, card.id, card.purpose ?? purpose),
+      options: NEW_NOTE_OPTIONS,
+    };
+  });
   const checks = await call<{ canAdd: boolean; error?: string }[]>("canAddNotesWithErrorDetail", { notes });
   const addable = fresh.map((card, i) => ({ card, note: notes[i], check: checks[i] })).filter(({ card, check }) => {
     if (!check.canAdd) result.failed.push({ id: card.id, reason: check.error ?? "Anki cannot add this note." });
@@ -93,15 +139,18 @@ export interface RecallInput {
   front: string; // "" asks the default "What do you remember from <title>?"
   back: string;
   id: string;
+  notePath?: string;
+  vault?: string;
 }
 
 /**
- * Adds the source recall card (Basic) and makes it due tomorrow. An existing card keeps its text; if an
- * earlier try added it but could not schedule it, it is scheduled now while still new.
+ * Adds the source's next-day Revisit recall card as a Cloze note (spec 1f: every card is a Cloze note
+ * linking back to its Obsidian note) in the Revisit subdeck with the Revisit preset, due tomorrow.
  */
 export async function pushRecallCard(
   call: AnkiCall,
   input: RecallInput,
+  deckRoot = ANAMNESIS_DECK,
 ): Promise<{ noteId: number; cardIds: number[]; existed: boolean }> {
   const [existing] = await findById(call, input.id);
   if (existing) {
@@ -109,18 +158,20 @@ export async function pushRecallCard(
     await scheduleTomorrow(call, note.cards);
     return { noteId: existing, cardIds: note.cards, existed: true };
   }
-  await call("createDeck", { deck: input.deck });
-  const [base, ...rest] = anamnesisTags(input.sourceSlug, "recall", input.id);
+  await ensureDeckPreset(call, input.deck, "revisit", deckRoot);
+  const [base, ...rest] = anamnesisTags(input.sourceSlug, "recall", input.id, "revisit");
+  const frontHtml = ankiHtml(input.front || `What do you remember from ${input.sourceTitle.replace(/\?$/, "")}?`);
+  const backHtml = ankiHtml(input.back).replace(/\{\{|\}\}/g, (m) => (m === "{{" ? "&#123;&#123;" : "&#125;&#125;"));
+  const link = input.notePath && input.vault ? obsidianLink(input.vault, input.notePath) : "";
   const noteId = await call<number>("addNote", {
     note: {
       deckName: input.deck,
-      modelName: "Basic",
+      modelName: "Cloze",
       fields: {
-        Front: ankiHtml(input.front || `What do you remember from ${input.sourceTitle.replace(/\?$/, "")}?`),
-        Back: ankiHtml(input.back),
+        Text: `${frontHtml}<br><br>{{c1::${backHtml}}}`,
+        "Back Extra": link,
       },
       tags: [base, RECALL_TAG, ...rest],
-      // Two sources may share a title; the anki-id tag, not the front text, keeps one card per source.
       options: { ...NEW_NOTE_OPTIONS, allowDuplicate: true },
     },
   });
@@ -129,15 +180,14 @@ export async function pushRecallCard(
   return { noteId, cardIds, existed: false };
 }
 
-/** Makes still-new cards due tomorrow. Throws when Anki does not confirm it, so the caller retries. */
 async function scheduleTomorrow(call: AnkiCall, cardIds: number[]) {
   const cards = await call<CardReps[]>("cardsInfo", { cards: cardIds });
   const fresh = cards.filter((c) => c.reps === 0 && c.queue === 0 && c.cardId !== undefined).map((c) => c.cardId as number);
   if (!fresh.length) return;
-  if ((await call<boolean>("setDueDate", { cards: fresh, days: "1!" })) !== true) throw new AnkiError("setDueDate", "Anki did not schedule the recall card.");
+  if ((await call<boolean>("setDueDate", { cards: fresh, days: "1!" })) !== true)
+    throw new AnkiError("setDueDate", "Anki did not schedule the recall card.");
 }
 
-/** Anki kept refusing to delete, most often because its Browse window has the note open. */
 export class AnkiBusyError extends Error {
   constructor() {
     super("Anki would not delete the card. Close Anki's Browse window, then press Undo again.");
@@ -151,24 +201,24 @@ export interface RetryOptions {
 }
 const RETRY: RetryOptions = { tries: 5, waitMs: 2000 };
 
-/** Notes with a studied card, or a card the reader moved out of the Anamnesis deck: never ours to change. */
-async function studiedNotes(call: AnkiCall, notes: NoteInfo[]): Promise<Set<number>> {
+async function studiedNotes(call: AnkiCall, notes: NoteInfo[], deckRoot = ANAMNESIS_DECK): Promise<Set<number>> {
   const cards = await call<CardReps[]>("cardsInfo", { cards: notes.flatMap((n) => n.cards) });
-  return new Set(cards.filter((c) => c.reps > 0 || (c.deckName !== undefined && !isAnamnesisDeck(c.deckName))).map((c) => c.note));
+  return new Set(
+    cards.filter((c) => c.reps > 0 || (c.deckName !== undefined && !isAnamnesisDeck(c.deckName, deckRoot))).map((c) => c.note),
+  );
 }
 
 const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
-/**
- * Deletes the pushed notes nobody has studied yet. Studied, moved, or foreign notes are kept; missing ones
- * are skipped. Each note is deleted alone right after the guard re-reads its cards, so a review that lands
- * between the check and the delete is caught unless it falls inside that one request (Anki has no
- * transactions). A delete Anki refuses (its Browse window holds the note) is retried, then AnkiBusyError.
- */
-export async function undoPush(call: AnkiCall, noteIds: number[], retry: RetryOptions = RETRY): Promise<{ deleted: number[]; kept: number[] }> {
+export async function undoPush(
+  call: AnkiCall,
+  noteIds: number[],
+  retry: RetryOptions = RETRY,
+  deckRoot = ANAMNESIS_DECK,
+): Promise<{ deleted: number[]; kept: number[] }> {
   if (!noteIds.length) return { deleted: [], kept: [] };
   const found = (await call<NoteInfo[]>("notesInfo", { notes: noteIds })).filter((n) => n.noteId !== undefined);
-  const studied = await studiedNotes(call, found);
+  const studied = await studiedNotes(call, found, deckRoot);
   const deleted: number[] = [];
   const kept: number[] = [];
   for (const note of found) {
@@ -184,7 +234,7 @@ export async function undoPush(call: AnkiCall, noteIds: number[], retry: RetryOp
         break;
       } catch (e) {
         if (e instanceof GuardError) {
-          kept.push(id); // studied or moved since the first check
+          kept.push(id);
           break;
         }
         if (!(e instanceof AnkiError)) throw e;
@@ -196,15 +246,15 @@ export async function undoPush(call: AnkiCall, noteIds: number[], retry: RetryOp
   return { deleted, kept };
 }
 
-/** Rewrites a note's fields only while none of its cards has been studied. */
 export async function updateIfUnstudied(
   call: AnkiCall,
   noteId: number,
   fields: Record<string, string>,
+  deckRoot = ANAMNESIS_DECK,
 ): Promise<"updated" | "kept-studied" | "missing"> {
   const [note] = await call<NoteInfo[]>("notesInfo", { notes: [noteId] });
   if (note.noteId === undefined) return "missing";
-  if ((await studiedNotes(call, [note])).size) return "kept-studied";
+  if ((await studiedNotes(call, [note], deckRoot)).size) return "kept-studied";
   const html = Object.fromEntries(Object.entries(fields).map(([k, v]) => [k, ankiHtml(v)]));
   await call("updateNoteFields", { note: { id: noteId, fields: html } });
   return "updated";

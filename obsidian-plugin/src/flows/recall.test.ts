@@ -27,8 +27,76 @@ describe("Finish reading", () => {
     const t = makeCtx({ files: { [a]: `${fm("course: EDUC1485\n")}Bridges.`, [b]: `${fm("course: CS50\n")}Loops.` }, reply: () => ideasReply("x") });
     await finishSource(t.ctx, t.tf(a));
     await finishSource(t.ctx, t.tf(b));
-    expect(t.anki.byTag("anamnesis::recall").map((n) => n.deckName).sort()).toEqual(["Anamnesis::CS50", "Anamnesis::EDUC1485"]);
+    expect(t.anki.byTag("anamnesis::recall").map((n) => n.deckName).sort()).toEqual(["Anamnesis::CS50::Revisit", "Anamnesis::EDUC1485::Revisit"]);
     expect(Object.keys(t.ctx.data.recall).sort()).toEqual([b, a]);
+  });
+
+  test("spec 1f wrap-up: skips empty Atomic notes, runs judge + single rewrite, shows keep-by-default list, routes Memorize & Revisit, sets valid status on note-role source", async () => {
+    const src = "ImageProcessingCV/FPCV03.md";
+    const emptyAtom = "Atomic/EmptyNote.md";
+    const defAtom = "Atomic/Aperture.md";
+    const thoughtAtom = "Atomic/ThoughtsOnLenses.md";
+    let cardCalls = 0;
+    const t = makeCtx({
+      files: {
+        [src]: "---\nfileClass: [note, youtube, class]\ncourse: ImageProcessingCV\nstatus: [needs-anki]\n---\n# Lenses\nSee [[EmptyNote|empty]]^{definition}, [[Aperture|aperture]]^{definition}, [[ThoughtsOnLenses|lenses]]^{thoughts}.",
+        [emptyAtom]: "---\nfileClass: [atomic, Anki]\nkind: definition\nsource: ['[[FPCV03]]']\n---\n# Empty Note\n",
+        [defAtom]: "---\nfileClass: [atomic, Anki]\nkind: definition\nsource: ['[[FPCV03]]']\n---\n# Aperture\n\nAn aperture controls light rays entering a camera.",
+        [thoughtAtom]: "---\nfileClass: [atomic, Anki]\nkind: thoughts\nsource: ['[[FPCV03]]']\n---\n# Thoughts on Lenses\n\nInteresting tradeoff between brightness and sharpness.",
+      },
+      reply: (k) => {
+        if (k === "cards") {
+          cardCalls++;
+          if (cardCalls === 1) {
+            return {
+              cards: [
+                { id: "aperture.mech", text: "What controls incoming ray cone size? {{c1::Aperture}}", extra: "" },
+                { id: "aperture.weak", text: "Name the opening: {{c1::Aperture}}", extra: "" },
+              ],
+              imageOcclusionHint: "",
+            };
+          }
+          if (cardCalls === 2) {
+            // Rewrite pass for aperture.weak
+            return {
+              cards: [{ id: "aperture.weak", text: "Why does shrinking an aperture sharpen depth of field? {{c1::Smaller ray cones shrink blur circles}}", extra: "Must mention: ray cones, blur circles" }],
+              imageOcclusionHint: "",
+            };
+          }
+          return {
+            cards: [{ id: "thoughts-on-lenses.react", text: "What tradeoff struck you in Lenses? {{c1::Brightness vs sharpness}}", extra: "" }],
+            imageOcclusionHint: "",
+          };
+        }
+        if (k === "judge") {
+          return {
+            verdicts: [
+              { id: "aperture.mech", tier: "T3", pass: true, reason: "ok" },
+              { id: "aperture.weak", tier: "T1", pass: false, reason: "name-only trap" },
+              { id: "thoughts-on-lenses.react", tier: "T3", pass: true, reason: "ok" },
+            ],
+          };
+        }
+        return ideasReply("aperture");
+      },
+    });
+
+    await finishSource(t.ctx, t.tf(src));
+    const review = t.store.items.find((i) => i.type === "wrapup-cards");
+    if (!review || review.type !== "wrapup-cards") throw new Error("expected wrapup-cards item");
+    // Empty note skipped; 2 Aperture cards (after rewrite) + 1 Thoughts Revisit card = 3 cards
+    expect(review.cards).toHaveLength(3);
+    // Keep 2 (skip aperture.weak) and push
+    review.onPush(review.cards.filter((c) => c.id !== "aperture.weak"));
+    await settle();
+
+    const mem = t.anki.byTag("anki-id::aperture.mech");
+    const rev = t.anki.byTag("anki-id::thoughts-on-lenses.react");
+    expect(mem[0]?.deckName).toBe("Anamnesis::ImageProcessingCV");
+    expect(rev[0]?.deckName).toBe("Anamnesis::ImageProcessingCV::Revisit");
+    expect(rev[0]?.tags).toContain("anamnesis::revisit");
+    // note-role source gets valid "reviewed" status instead of invalid "read"
+    expect(t.files.get(src)).toContain('status: ["reviewed"]');
   });
 
   test("pressing Finish again keeps the card's ideas and the handled weak recall (A8, B30)", async () => {

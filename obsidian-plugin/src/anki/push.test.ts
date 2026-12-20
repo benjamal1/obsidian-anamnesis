@@ -166,21 +166,32 @@ describe("pushCards", () => {
 });
 
 describe("pushRecallCard", () => {
-  const input = { deck: "Anamnesis::EDUC1485", sourceSlug: "winner-1980", sourceTitle: "Do Artifacts Have Politics?", front: "", back: "Bridges\nNuclear power", id: "winner-1980.recall" };
+  const input = {
+    deck: "Anamnesis::EDUC1485::Revisit",
+    sourceSlug: "winner-1980",
+    sourceTitle: "Do Artifacts Have Politics?",
+    front: "",
+    back: "Bridges\nNuclear power",
+    id: "winner-1980.recall",
+    notePath: "EDUC1485/Winner.md",
+    vault: "testvault",
+  };
 
-  test("adds a Basic card due tomorrow with the recall tags", async () => {
+  test("adds a Cloze Revisit card due tomorrow with recall+revisit tags and obsidian:// link", async () => {
     const anki = new FakeAnki();
     const r = await pushRecallCard(guarded(anki.call), input);
     expect(r.existed).toBe(false);
     const note = anki.notes.get(r.noteId) as FakeNote;
-    expect(note.modelName).toBe("Basic");
-    expect(note.fields).toEqual({ Front: "What do you remember from Do Artifacts Have Politics?", Back: "Bridges<br>Nuclear power" });
+    expect(note.modelName).toBe("Cloze");
+    expect(note.fields.Text).toBe("What do you remember from Do Artifacts Have Politics?<br><br>{{c1::Bridges<br>Nuclear power}}");
+    expect(note.fields["Back Extra"]).toContain("obsidian://open?vault=testvault");
     expect(note.tags).toEqual([
       "anamnesis",
       "anamnesis::recall",
       "anamnesis::src::winner-1980",
       "anamnesis::kind::recall",
       "anki-id::winner-1980.recall",
+      "anamnesis::revisit",
     ]);
     expect(anki.cards.get(r.cardIds[0])).toMatchObject({ queue: 2, interval: 1 });
   });

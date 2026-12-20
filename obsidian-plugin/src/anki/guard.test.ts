@@ -89,6 +89,19 @@ describe("guarded: card writes", () => {
     refused((c) => c("changeDeck", { cards: [11], deck: "Default" }), "changeDeck"));
 });
 
+describe("guarded: deck presets", () => {
+  test("allows cloning/saving Anamnesis presets and assigning Anamnesis decks", async () => {
+    await allowed((c) => c("cloneDeckConfigId", { name: "Anamnesis Revisit", cloneFrom: 1 }), "cloneDeckConfigId");
+    await allowed((c) => c("saveDeckConfig", { config: { id: 2, name: "Anamnesis Revisit", desiredRetention: 0.75 } }), "saveDeckConfig");
+    await allowed((c) => c("setDeckConfigId", { decks: ["Anamnesis::EDUC1485::Revisit"], configId: 2 }), "setDeckConfigId");
+  });
+  test("refuses non-Anamnesis presets and decks", async () => {
+    await refused((c) => c("cloneDeckConfigId", { name: "Default", cloneFrom: 1 }), "cloneDeckConfigId");
+    await refused((c) => c("saveDeckConfig", { config: { id: 1, name: "Default", desiredRetention: 0.75 } }), "saveDeckConfig");
+    await refused((c) => c("setDeckConfigId", { decks: ["Anamnesis::EDUC1485", "Default"], configId: 2 }), "setDeckConfigId");
+  });
+});
+
 describe("guarded: everything else", () => {
   for (const action of ["forgetCards", "deleteDecks", "multi", "replaceTagsInAllNotes", "sync", "importPackage", "toString"])
     test(`${action} is refused`, () => refused((c) => c(action, {}), action));

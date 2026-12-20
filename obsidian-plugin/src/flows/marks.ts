@@ -499,6 +499,7 @@ export async function pushJob(ctx: Ctx, job: PendingPush): Promise<number[] | nu
       job.cards,
       { deck: job.deck, sourceSlug: job.sourceSlug, kind: job.kind, purpose: job.purpose, notePath: job.notePath },
       ctx.vaultName,
+      ctx.data.settings.deckRoot,
     );
     const note = ctx.app.vault.getAbstractFileByPath(job.notePath);
     if (note instanceof TFile && res.added.length) {
