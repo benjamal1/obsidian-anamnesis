@@ -167,7 +167,7 @@ async function draftAndCheckCardsForNote(
 
 /** Spec 1f: a card that still fails after its rewrite is dropped and logged; the reader never sees it. */
 function logDropped(notePath: string, cards: { card: CardDraft; reason: string }[]) {
-  for (const { card, reason } of cards) console.warn(`anamnesis: dropped card from ${notePath}: ${reason} | ${card.text}`);
+  for (const { card, reason } of cards) console.warn(`anamnesis: dropped card from ${notePath}: ${reason} | ${card.text}${card.extra ? ` | extra: ${card.extra}` : ""}`);
 }
 
 /** Choose a valid post-Finish `status` value for the source's Fileclass role. */
