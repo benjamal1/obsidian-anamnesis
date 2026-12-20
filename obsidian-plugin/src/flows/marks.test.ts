@@ -5,7 +5,7 @@ import type { LinkMark } from "../types";
 const { findTerm, flushPending, handleLink, insertAndProcess, openNote, snapshotMarks, takeNewMarks } = await import("./marks");
 const { parseMarks } = await import("../core/marks");
 
-const draft = (name = "OpticalLens") => ({ name, h1: "Optical lens", body: "> [!abstract] Definition\n> An optical lens bends light." });
+const draft = (h1 = "Optical lens") => ({ h1, body: "> [!abstract] Definition\n> An optical lens bends light." });
 const goodCards = { cards: [{ id: "optical-lens.term", text: "A device that bends light is a {{c1::lens}}.", extra: "" }], imageOcclusionHint: "" };
 const firstLink = (s: string) => parseMarks(s).find((m): m is LinkMark => m.type === "link")!;
 const atomic = (files: Map<string, string>) => [...files.keys()].filter((p) => p.startsWith("Atomic/"));
@@ -28,14 +28,14 @@ describe("handleLink: the link moves or changes while the agent works", () => {
 
   test("the confirmed kind and the renamed link land in one editor edit (B20)", async () => {
     const S = "Class/EDUC1485/One.md";
-    const t = makeCtx({ files: { [S]: "X [[lens]]" }, reply: (k) => (k === "kind" ? { kind: "diagram", reason: "r" } : k === "draft" ? draft("OpticalLens-Diagram") : goodCards) });
+    const t = makeCtx({ files: { [S]: "X [[lens]]" }, reply: (k) => (k === "kind" ? { kind: "diagram", reason: "r" } : k === "draft" ? draft("Optical Lens Diagram") : goodCards) });
     const editor = t.open(S);
     t.store.subscribe(() => {
       const item = t.store.items.find((i) => i.type === "kind-confirm");
       if (item?.type === "kind-confirm") item.onPick("diagram");
     });
     await handleLink(t.ctx, t.tf(S), editor as never, firstLink(editor.text));
-    expect(editor.text).toBe("X [[OpticalLens-Diagram|lens]]%%diagram%%");
+    expect(editor.text).toBe("X [[OpticalLensDiagram|lens]]%%diagram%%");
     expect(editor.transactions).toBe(1);
   });
 
@@ -86,13 +86,26 @@ describe("handleLink: the link moves or changes while the agent works", () => {
     expect(t.files.get("Atomic/OpticalLens.md")).toContain('source: ["[[Four#Optics]]"]');
   });
 
-  test("a term that yields no Concept name still gets a usable, nonempty note name (B23)", async () => {
+  test("a title with nothing usable falls back to the marked words for the filename (B23)", async () => {
     const S = "Class/EDUC1485/Five.md";
-    const t = makeCtx({ files: { [S]: "Article [[the]]%%diagram%% here." }, reply: () => draft("Lens-of-Light") });
+    const t = makeCtx({ files: { [S]: "Article [[the]]%%diagram%% here." }, reply: () => draft("?!") });
     const editor = t.open(S);
     await handleLink(t.ctx, t.tf(S), editor as never, firstLink(editor.text));
-    expect(editor.text).toBe("Article [[the|the]]%%diagram%% here.");
-    expect(atomic(t.files)).toEqual(["Atomic/the.md"]);
+    expect(editor.text).toBe("Article [[The|the]]%%diagram%% here.");
+    expect(atomic(t.files)).toEqual(["Atomic/The.md"]);
+  });
+
+  test("a formula note holds the $$ block exactly and the tutor's words around it", async () => {
+    const S = "Class/EDUC1485/Six.md";
+    const src = "The [[Gaussian lens law]]%%formula%% links o, i and f.\n\n$$\n\\frac{1}{i} + \\frac{1}{o} = \\frac{1}{f}\n$$\n\nMore prose.";
+    const figure = { abstract: "It links object and image distance.", lines: ["$f$: the focal length"], quote: "Lenses are magic.", boundaries: "" };
+    const t = makeCtx({ files: { [S]: src }, reply: (k) => (k === "draft" ? draft("Gaussian Lens Law") : k === "figure" ? figure : goodCards) });
+    const editor = t.open(S);
+    await handleLink(t.ctx, t.tf(S), editor as never, firstLink(editor.text));
+    const note = t.files.get("Atomic/GaussianLensLaw.md") ?? "";
+    expect(note).toContain("> It links object and image distance.\n\n$$\n\\frac{1}{i} + \\frac{1}{o} = \\frac{1}{f}\n$$\n\n- $f$: the focal length");
+    expect(note).not.toContain("magic");
+    expect(note).toContain("> The Gaussian lens law links o, i and f.");
   });
 });
 
@@ -121,7 +134,7 @@ describe("kinds the atomic Fileclass does not list", () => {
     offer.onYes();
     await settle();
     expect(t.files.get(cls)).toContain('"2":"fact"');
-    expect(t.anki.byTag("coreader::kind::fact").length).toBe(1);
+    expect(t.anki.byTag("anamnesis::kind::fact").length).toBe(1);
   });
 });
 
@@ -166,7 +179,7 @@ describe("pending pushes", () => {
     const anki = new FakeAnki();
     anki.closed = true;
     const t = makeCtx({ files: {}, anki });
-    const job = (name: string) => ({ notePath: `Atomic/${name}.md`, deck: "Co-reader::Test", sourceSlug: "source", kind: "definition", cards: goodCards.cards });
+    const job = (name: string) => ({ notePath: `Atomic/${name}.md`, deck: "Anamnesis::Test", sourceSlug: "source", kind: "definition", cards: goodCards.cards });
     t.ctx.data.pending.push(job("Lens"), job("Mirror"));
     await flushPending(t.ctx);
     expect(t.ctx.data.pending.map((j) => j.notePath)).toEqual(["Atomic/Lens.md", "Atomic/Mirror.md"]);

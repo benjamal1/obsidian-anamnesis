@@ -1,5 +1,5 @@
-// Co-reader demo: the agent plays the reader in the isolated Obsidian on the test vault, with real
-// agent calls and Benjamin's real Anki (Co-reader deck only). Outputs dev/demo/coreader-demo.mp4,
+// Anamnesis demo: the agent plays the reader in the isolated Obsidian on the test vault, with real
+// agent calls and Benjamin's real Anki (Anamnesis deck only). Outputs dev/demo/anamnesis-demo.mp4,
 // one clip per version, the second-source clip, and dev/demo/scenes.json for the review page.
 //
 // Run from obsidian-plugin/:  scripts/reset-testvault.sh && bun ../dev/demo/record.ts
@@ -22,7 +22,7 @@ const VIDEO = "EDUC1485/VeritasiumMullerAILearning.md";
 const P = `const p = app.plugins.plugins["aieduc-annotate"];`;
 const ED = `const leaf = app.workspace.getLeavesOfType("markdown")[0]; app.workspace.setActiveLeaf(leaf, { focus: true }); const ed = leaf.view.editor;`;
 const anki = guarded(makeAnki(fetchPost()));
-/** Unguarded, used only for Anki's own review window after checking the card is an unstudied coreader card. */
+/** Unguarded, used only for Anki's own review window after checking the card is an unstudied anamnesis card. */
 const raw: AnkiCall = makeAnki(fetchPost());
 
 interface Scene { id: string; label: string; features: string; text: string; file: string; start: number; length: number; clip?: string }
@@ -54,7 +54,7 @@ async function click(locator: ReturnType<Ob["page"]["locator"]>) {
   await sleep(450);
   await locator.click();
 }
-const panelButton = (text: string | RegExp) => ob.page.locator(`.workspace-leaf-content[data-type="coreader-panel"] button`, { hasText: text }).first();
+const panelButton = (text: string | RegExp) => ob.page.locator(`.workspace-leaf-content[data-type="anamnesis-panel"] button`, { hasText: text }).first();
 const until = <T>(body: string, ms = 120000, arg?: unknown) => waitFor<T>(ob, body, ms, arg);
 const idle = () => until(`${P} return !p.store.header.busy;`);
 
@@ -145,8 +145,8 @@ async function reviewCurrent(choose: (isRecall: boolean) => 1 | 2 | 3 | null, sh
   if (!cur) return null;
   const [info] = await raw<{ note: number; reps: number }[]>("cardsInfo", { cards: [cur.cardId] });
   const [note] = await raw<{ tags: string[] }[]>("notesInfo", { notes: [info.note] });
-  if (!note.tags.includes("coreader") || info.reps > 0) throw new Error(`refusing to review card ${cur.cardId}: not an unstudied coreader card`);
-  const isRecall = note.tags.includes("coreader::recall");
+  if (!note.tags.includes("anamnesis") || info.reps > 0) throw new Error(`refusing to review card ${cur.cardId}: not an unstudied anamnesis card`);
+  const isRecall = note.tags.includes("anamnesis::recall");
   const ease = choose(isRecall);
   if (ease === null) return { isRecall, ease, cardId: cur.cardId };
   await sleep(1500);
@@ -162,10 +162,10 @@ async function reviewCurrent(choose: (isRecall: boolean) => 1 | 2 | 3 | null, sh
 // ── main run: one course reading, Guess first ───────────────────────────────
 
 await ob.ev(`${P} p.data.settings.versions = { statusLine: "statusbar", kindConfirm: "panel", guessLayout: "stacked", misses: "one-at-a-time" }; await p.saveSettings(); return 1;`);
-await ob.ev(`app.workspace.getLeavesOfType("coreader-stats").forEach(l => l.detach()); await app.commands.executeCommandById("aieduc-annotate:open-panel"); return 1;`);
+await ob.ev(`app.workspace.getLeavesOfType("anamnesis-stats").forEach(l => l.detach()); await app.commands.executeCommandById("aieduc-annotate:open-panel"); return 1;`);
 await openNote(ob, "README.md");
 
-await title("t0", "Co-reader demo", "The agent plays the reader. Real Obsidian (test vault), real agent calls, real Anki (Co-reader deck).", 4);
+await title("t0", "Anamnesis demo", "The agent plays the reader. Real Obsidian (test vault), real agent calls, real Anki (Anamnesis deck).", 4);
 
 await scene("s01", "Open a source", "4.4a", "The reader opens a course reading. The plugin fills the exact properties and binds the fileClasses; the agent's author guess waits in the panel.", async () => {
   await openNote(ob, WINNER);
@@ -176,7 +176,7 @@ await scene("s01", "Open a source", "4.4a", "The reader opens a course reading. 
   await sleep(1500);
 });
 
-await scene("s02", "Mark a phrase with a kind", "4.0, 4.2, 4.4", "The reader types [[ ]] around a phrase and picks “definition” from the kind list, then keeps reading. The co-reader names the link, writes the atomic note and pushes cards.", async () => {
+await scene("s02", "Mark a phrase with a kind", "4.0, 4.2, 4.4", "The reader types [[ ]] around a phrase and picks “definition” from the kind list, then keeps reading. The anamnesis names the link, writes the atomic note and pushes cards.", async () => {
   await mark("social determination of technology", "definition", 0, true);
   await until(`return app.vault.getFiles().some(f => f.basename === "SocialDeterminationTechnology") ? 1 : 0;`, 90000);
   await until(`return [...document.querySelectorAll(".notice")].some(n => /pushed/i.test(n.textContent)) ? 1 : 0;`, 90000);
@@ -206,9 +206,9 @@ await scene("s05", "Ask while reading: Guess first", "4.3", "The reader writes a
   await until(`${P} const i = p.store.items.find(i => i.type === "answer"); return i?.mcq ? 1 : 0;`, 130000);
   await sleep(4000);
   const wrong = await ob.ev<number>(`${P} return p.store.items.find(i => i.type === "answer").mcq.options.findIndex(o => !o.correct);`);
-  await click(ob.page.locator(`.workspace-leaf-content[data-type="coreader-panel"] .coreader-option`).nth(wrong));
+  await click(ob.page.locator(`.workspace-leaf-content[data-type="anamnesis-panel"] .anamnesis-option`).nth(wrong));
   await sleep(2500);
-  await ob.page.locator(`.workspace-leaf-content[data-type="coreader-panel"] .coreader-tag-answer`).first().scrollIntoViewIfNeeded().catch(() => {});
+  await ob.page.locator(`.workspace-leaf-content[data-type="anamnesis-panel"] .anamnesis-tag-answer`).first().scrollIntoViewIfNeeded().catch(() => {});
   await sleep(5000);
 });
 
@@ -229,11 +229,11 @@ await idle();
 const cardShot = `${BUILD}anki-browse.png`;
 // Deck overview, not the Browse window: a Browse window left open blocks deletes of the notes it shows,
 // and with an empty search it crashed Anki when new notes arrived.
-await raw("guiDeckOverview", { name: "Co-reader::General" });
+await raw("guiDeckOverview", { name: "Anamnesis::General" });
 await sleep(2500);
 ankiStill(cardShot);
 await raw("guiDeckBrowser").catch(() => {});
-await stillScene("s07", "Cards in Anki", "4.4", "The cards are already in Benjamin's Anki, in the Co-reader::General deck, tagged by source and kind. No confirm step: the gate in code held back any bad card.", [{ png: cardShot, seconds: 7 }]);
+await stillScene("s07", "Cards in Anki", "4.4", "The cards are already in Benjamin's Anki, in the Anamnesis::General deck, tagged by source and kind. No confirm step: the gate in code held back any bad card.", [{ png: cardShot, seconds: 7 }]);
 
 await scene("s08", "Finish reading", "4.3a", "The reader presses Finish reading. The agent lists the source's ideas and pushes one recall card, due tomorrow.", async () => {
   await click(panelButton("Finish reading"));
@@ -244,12 +244,12 @@ await scene("s08", "Finish reading", "4.3a", "The reader presses Finish reading.
 // ── next day ────────────────────────────────────────────────────────────────
 
 await title("t1", "Next day", "For the demo the recall card's due date is moved to today. The reader reviews in Anki.", 4);
-const recall = await anki<number[]>("findCards", { query: "tag:coreader::recall" });
+const recall = await anki<number[]>("findCards", { query: "tag:anamnesis::recall" });
 await anki("setDueDate", { cards: recall, days: "0" });
 const shots: { png: string; seconds: number }[] = [];
 if (DRY) {
   log("DRY: skipping the Anki review; faking grades in the plugin's Anki client");
-  const termCard = (await anki<number[]>("findCards", { query: "tag:coreader -tag:coreader::recall" }))[0];
+  const termCard = (await anki<number[]>("findCards", { query: "tag:anamnesis -tag:anamnesis::recall" }))[0];
   await ob.ev(
     `${P} const real = p.ctx.anki; p.ctx.anki = async (action, params) => { const r = await real(action, params);
        if (action === "cardsInfo") return r.map(c => arg.ids.includes(c.cardId) ? { ...c, reps: 1 } : c);
@@ -258,7 +258,7 @@ if (DRY) {
     { ids: [recall[0], termCard], recall: recall[0] },
   );
 } else {
-  await raw("guiDeckReview", { name: "Co-reader::General" });
+  await raw("guiDeckReview", { name: "Anamnesis::General" });
   await sleep(2000);
   let recallDone = false;
   let againDone = false;
@@ -305,7 +305,7 @@ await scene("s11", "Status line and stats", "4.3a", "The status line shows the r
   await sleep(4000);
   await ob.ev(`app.commands.executeCommandById("aieduc-annotate:open-stats"); return 1;`);
   await sleep(4500);
-  await ob.ev(`app.workspace.getLeavesOfType("coreader-stats").forEach(l => l.detach()); return 1;`);
+  await ob.ev(`app.workspace.getLeavesOfType("anamnesis-stats").forEach(l => l.detach()); return 1;`);
   await sleep(800);
 });
 
@@ -324,14 +324,14 @@ await stillScene("s12", "Packaged skills and settings", "4.5", "The five pipelin
   ...(settingsPage ? [{ png: settingsShot, seconds: 6 }] : []),
 ]);
 
-concat(mainParts, `${DEMO}coreader-demo.mp4`);
-log(`main video: ${duration(`${DEMO}coreader-demo.mp4`).toFixed(1)} s`);
+concat(mainParts, `${DEMO}anamnesis-demo.mp4`);
+log(`main video: ${duration(`${DEMO}anamnesis-demo.mp4`).toFixed(1)} s`);
 
 // ── version clips ───────────────────────────────────────────────────────────
 
 const clipScenes: Scene[] = [];
 async function versionClip(id: string, label: string, setKey: string | null, value: string, text: string, body: () => Promise<void>) {
-  if (setKey) await ob.ev(`${P} p.data.settings.versions[arg.k] = arg.v; await p.saveSettings(); app.workspace.getLeavesOfType("coreader-panel").forEach(l => l.view.refresh?.()); return 1;`, { k: setKey, v: value });
+  if (setKey) await ob.ev(`${P} p.data.settings.versions[arg.k] = arg.v; await p.saveSettings(); app.workspace.getLeavesOfType("anamnesis-panel").forEach(l => l.view.refresh?.()); return 1;`, { k: setKey, v: value });
   const parts: string[] = [];
   await scene(id, label, setKey ?? value, text, body, parts);
   const out = `${CLIPS}${id}.mp4`;
@@ -380,7 +380,7 @@ for (const [id, layout, q, marker] of [
     await until(`${P} const i = p.store.items.find(i => i.type === "answer" && i.question.startsWith(arg)); return i?.mcq ? 1 : 0;`, 90000, key);
     await sleep(3000);
     const wrong = await ob.ev<number>(`${P} return p.store.items.find(i => i.type === "answer" && i.question.startsWith(arg)).mcq.options.findIndex(o => !o.correct);`, key);
-    await click(ob.page.locator(`.workspace-leaf-content[data-type="coreader-panel"] .coreader-option`).nth(wrong));
+    await click(ob.page.locator(`.workspace-leaf-content[data-type="anamnesis-panel"] .anamnesis-option`).nth(wrong));
     await sleep(5000);
   });
 }
@@ -388,7 +388,7 @@ for (const [id, layout, q, marker] of [
 const hasMisses = await ob.ev<boolean>(`${P} return !!p.store.items.find(i => i.type === "misses");`);
 for (const [id, mode] of [["v4a-misses-one", "one-at-a-time"], ["v4b-misses-checklist", "checklist"]] as const) {
   await versionClip(id, mode === "one-at-a-time" ? "V4a Missed ideas one at a time" : "V4b Missed ideas as a checklist", "misses", mode, mode === "one-at-a-time" ? "One idea at a time, “2 of 5”: add it or skip it." : "All missed ideas at once; check the ones to add.", async () => {
-    await ob.ev(`const el = document.querySelector('.workspace-leaf-content[data-type="coreader-panel"] .coreader-items'); el?.scrollIntoView(); return 1;`);
+    await ob.ev(`const el = document.querySelector('.workspace-leaf-content[data-type="anamnesis-panel"] .anamnesis-items'); el?.scrollIntoView(); return 1;`);
     await sleep(hasMisses ? 5000 : 2000);
   });
 }
@@ -404,7 +404,7 @@ await versionClip("x1-video-explain", "Second source type: video notes, Explain"
   await sleep(5000);
 });
 
-writeFileSync(`${DEMO}scenes.json`, JSON.stringify({ recordedAt: new Date().toISOString(), dry: DRY, main: { file: "coreader-demo.mp4", length: duration(`${DEMO}coreader-demo.mp4`), scenes: scenes.map(({ file, ...s }) => s) }, clips: clipScenes.map(({ file, ...s }) => s) }, null, 2));
+writeFileSync(`${DEMO}scenes.json`, JSON.stringify({ recordedAt: new Date().toISOString(), dry: DRY, main: { file: "anamnesis-demo.mp4", length: duration(`${DEMO}anamnesis-demo.mp4`), scenes: scenes.map(({ file, ...s }) => s) }, clips: clipScenes.map(({ file, ...s }) => s) }, null, 2));
 await ob.ev(`require("electron").webFrame.setZoomFactor(1); return 1;`);
 log("done");
 await ob.close();

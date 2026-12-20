@@ -18,7 +18,7 @@ fields:
         "10": reference
         "11": index
         "12": quick-research
-        "13": thoughts
+        "13": braindump
         "14": output
         "15": raw
         "16": podcast

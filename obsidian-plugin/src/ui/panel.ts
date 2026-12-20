@@ -2,7 +2,7 @@ import { Component, ItemView, MarkdownRenderer, type WorkspaceLeaf } from "obsid
 import { KIND_NAMES, type Depth, type PanelHeader, type PanelItem, type Versions } from "../types";
 import { editGuesses, gradeWord, openIdeas, optionLetter, plural, toInputValue, type PanelStore } from "./store";
 
-export const VIEW_TYPE_COREADER = "coreader-panel";
+export const VIEW_TYPE_ANAMNESIS = "anamnesis-panel";
 
 export interface PanelActions {
   setDepth(d: Depth): void;
@@ -41,13 +41,13 @@ const DEPTHS: { value: Depth; label: string }[] = [
 type Variant = "cta" | "plain" | "text";
 
 function button(parent: HTMLElement, text: string, variant: Variant, onClick: () => void): HTMLButtonElement {
-  const cls = variant === "cta" ? "mod-cta" : variant === "text" ? "coreader-text-btn" : "";
+  const cls = variant === "cta" ? "mod-cta" : variant === "text" ? "anamnesis-text-btn" : "";
   const b = parent.createEl("button", { text, cls });
   b.addEventListener("click", onClick);
   return b;
 }
 
-export class CoreaderView extends ItemView {
+export class AnamnesisView extends ItemView {
   private headerEl!: HTMLElement;
   private listEl!: HTMLElement;
   private emptyEl!: HTMLElement;
@@ -67,11 +67,11 @@ export class CoreaderView extends ItemView {
   }
 
   getViewType(): string {
-    return VIEW_TYPE_COREADER;
+    return VIEW_TYPE_ANAMNESIS;
   }
 
   getDisplayText(): string {
-    return "Co-reader";
+    return "Anamnesis";
   }
 
   getIcon(): string {
@@ -81,12 +81,12 @@ export class CoreaderView extends ItemView {
   async onOpen(): Promise<void> {
     const root = this.contentEl;
     root.empty();
-    root.addClass("coreader-panel");
-    this.headerEl = root.createDiv({ cls: "coreader-header" });
-    this.listEl = root.createDiv({ cls: "coreader-items" });
-    this.emptyEl = root.createDiv({ cls: "coreader-empty" });
+    root.addClass("anamnesis-panel");
+    this.headerEl = root.createDiv({ cls: "anamnesis-header" });
+    this.listEl = root.createDiv({ cls: "anamnesis-items" });
+    this.emptyEl = root.createDiv({ cls: "anamnesis-empty" });
     this.buildEmpty();
-    this.footerEl = root.createDiv({ cls: "coreader-footer" });
+    this.footerEl = root.createDiv({ cls: "anamnesis-footer" });
     this.unsubscribe = this.store.subscribe(() => this.render());
     this.render();
   }
@@ -126,9 +126,9 @@ export class CoreaderView extends ItemView {
   private renderHeader(h: PanelHeader): void {
     const el = this.headerEl;
     el.empty();
-    el.createEl("h4", { cls: "coreader-source", text: h.sourcePath ? h.sourceTitle : "Open a source note" });
+    el.createEl("h4", { cls: "anamnesis-source", text: h.sourcePath ? h.sourceTitle : "Open a source note" });
     if (h.sourcePath) {
-      const group = el.createDiv({ cls: "coreader-segmented", attr: { role: "group", "aria-label": "Answer depth" } });
+      const group = el.createDiv({ cls: "anamnesis-segmented", attr: { role: "group", "aria-label": "Answer depth" } });
       for (const d of DEPTHS) {
         const b = button(group, d.label, "plain", () => this.actions.setDepth(d.value));
         b.setAttr("aria-pressed", String(h.depth === d.value));
@@ -136,24 +136,24 @@ export class CoreaderView extends ItemView {
       }
     }
     if (h.busy) {
-      const busy = el.createDiv({ cls: "coreader-busy", attr: { role: "status" } });
+      const busy = el.createDiv({ cls: "anamnesis-busy", attr: { role: "status" } });
       busy.createSpan({ text: h.busy });
       button(busy, "Cancel", "plain", () => this.actions.cancel());
     }
-    if (h.next) el.createDiv({ cls: "coreader-muted", text: `Next: ${h.next}` });
+    if (h.next) el.createDiv({ cls: "anamnesis-muted", text: `Next: ${h.next}` });
   }
 
   private renderFooter(h: PanelHeader): void {
     const el = this.footerEl;
     el.empty();
     if (!h.sourcePath) return;
-    if (h.finished) el.createDiv({ cls: "coreader-muted", text: "Recall card is in Anki for tomorrow." });
+    if (h.finished) el.createDiv({ cls: "anamnesis-muted", text: "Recall card is in Anki for tomorrow." });
     else button(el, "Finish reading", "plain", () => this.actions.finish());
   }
 
   private buildEmpty(): void {
     const line = (label: string, syntax: string) => {
-      const p = this.emptyEl.createDiv({ cls: "coreader-muted" });
+      const p = this.emptyEl.createDiv({ cls: "anamnesis-muted" });
       p.createSpan({ text: `${label} ` });
       p.createEl("code", { text: syntax });
     };
@@ -206,7 +206,7 @@ export class CoreaderView extends ItemView {
    *  A build that finishes after a newer one is already on screen is dropped. */
   private rebuild(item: PanelItem, r: Rendered): void {
     const comp = this.addChild(new Component());
-    const el = createDiv({ cls: `coreader-item coreader-${item.type}` });
+    const el = createDiv({ cls: `anamnesis-item anamnesis-${item.type}` });
     const pending: Promise<void>[] = [];
     this.renderItem(item, el, comp, pending);
     const token = ++r.token;
@@ -241,7 +241,7 @@ export class CoreaderView extends ItemView {
   }
 
   private markdown(parent: HTMLElement, text: string, comp: Component, pending: Promise<void>[]): void {
-    const div = parent.createDiv({ cls: "coreader-md" });
+    const div = parent.createDiv({ cls: "anamnesis-md" });
     pending.push(MarkdownRenderer.render(this.app, text, div, this.store.header.sourcePath ?? "", comp));
   }
 
@@ -269,31 +269,31 @@ export class CoreaderView extends ItemView {
   }
 
   private renderInfo(item: ItemOf<"info">, el: HTMLElement): void {
-    el.createSpan({ cls: "coreader-info-text", text: item.text });
+    el.createSpan({ cls: "anamnesis-info-text", text: item.text });
     button(el, "Dismiss", "text", () => this.store.remove(item.id));
   }
 
   private renderProperties(item: ItemOf<"properties">, el: HTMLElement): void {
     const st = this.state(item.id);
     if (st.drafts.length !== item.guesses.length) st.drafts = item.guesses.map((g) => toInputValue(g.value));
-    el.createDiv({ cls: "coreader-item-title", text: "Check these guesses" });
+    el.createDiv({ cls: "anamnesis-item-title", text: "Check these guesses" });
     item.guesses.forEach((g, i) => {
-      const row = el.createEl("label", { cls: "coreader-prop" });
-      row.createSpan({ cls: "coreader-prop-field", text: g.field });
+      const row = el.createEl("label", { cls: "anamnesis-prop" });
+      row.createSpan({ cls: "anamnesis-prop-field", text: g.field });
       const input = row.createEl("input", { type: "text", value: st.drafts[i] });
       input.addEventListener("input", () => (st.drafts[i] = input.value));
-      row.createSpan({ cls: "coreader-muted coreader-small", text: g.evidence });
+      row.createSpan({ cls: "anamnesis-muted anamnesis-small", text: g.evidence });
     });
-    const actions = el.createDiv({ cls: "coreader-actions" });
+    const actions = el.createDiv({ cls: "anamnesis-actions" });
     button(actions, "Save", "cta", () => this.decide(item.id, () => item.onConfirm(editGuesses(item.guesses, st.drafts))));
     button(actions, "Skip", "plain", () => this.decide(item.id, item.onSkip));
   }
 
   private renderKindConfirm(item: ItemOf<"kind-confirm">, el: HTMLElement): void {
-    el.createDiv({ cls: "coreader-item-title", text: `Kind for “${item.term}”` });
+    el.createDiv({ cls: "anamnesis-item-title", text: `Kind for “${item.term}”` });
     button(el, item.guess, "cta", () => this.decide(item.id, () => item.onPick(item.guess)));
-    el.createDiv({ cls: "coreader-muted coreader-small", text: item.reason });
-    const others = el.createDiv({ cls: "coreader-wrap" });
+    el.createDiv({ cls: "anamnesis-muted anamnesis-small", text: item.reason });
+    const others = el.createDiv({ cls: "anamnesis-wrap" });
     for (const k of KIND_NAMES) {
       if (k !== item.guess) button(others, k, "plain", () => this.decide(item.id, () => item.onPick(k)));
     }
@@ -302,18 +302,18 @@ export class CoreaderView extends ItemView {
 
   private renderAddKind(item: ItemOf<"add-kind">, el: HTMLElement): void {
     el.createDiv({
-      cls: "coreader-text",
+      cls: "anamnesis-text",
       text: `“${item.kind}” is not a kind in atomic.md yet. ${item.noteName} was saved without cards.`,
     });
-    const actions = el.createDiv({ cls: "coreader-actions" });
+    const actions = el.createDiv({ cls: "anamnesis-actions" });
     button(actions, `Add ${item.kind} to atomic.md`, "cta", () => this.decide(item.id, item.onYes));
     button(actions, "Not now", "plain", () => this.decide(item.id, item.onNo));
   }
 
   private renderAnswer(item: ItemOf<"answer">, el: HTMLElement, comp: Component, pending: Promise<void>[]): void {
-    el.createDiv({ cls: "coreader-question", text: item.question });
-    if (item.status === "waiting") el.createDiv({ cls: "coreader-muted", text: "Waiting for the answer…" });
-    else if (item.status === "error") el.createDiv({ cls: "coreader-muted", text: item.text });
+    el.createDiv({ cls: "anamnesis-question", text: item.question });
+    if (item.status === "waiting") el.createDiv({ cls: "anamnesis-muted", text: "Waiting for the answer…" });
+    else if (item.status === "error") el.createDiv({ cls: "anamnesis-muted", text: item.text });
     else if (item.mcq) this.renderMcq(item, item.mcq, el, comp, pending);
     else this.markdown(el, item.text, comp, pending);
   }
@@ -349,13 +349,13 @@ export class CoreaderView extends ItemView {
   ): void {
     const st = this.state(item.id);
     const locked = item.picked !== null;
-    const card = parent.createDiv({ cls: "coreader-card" });
+    const card = parent.createDiv({ cls: "anamnesis-card" });
     // The stem often repeats the reader's question word for word; show it only when it adds something.
     if (mcq.stem.trim().replace(/\W+$/, "") !== item.question.trim().replace(/\W+$/, "")) this.markdown(card, mcq.stem, comp, pending);
-    const list = card.createDiv({ cls: "coreader-options" });
+    const list = card.createDiv({ cls: "anamnesis-options" });
     const buttons = mcq.options.map((o, i) => {
-      const b = list.createEl("button", { cls: "coreader-option" });
-      b.createSpan({ cls: "coreader-option-letter", text: optionLetter(i) });
+      const b = list.createEl("button", { cls: "anamnesis-option" });
+      b.createSpan({ cls: "anamnesis-option-letter", text: optionLetter(i) });
       b.createSpan({ text: o.text });
       if (locked) {
         b.disabled = true;
@@ -365,7 +365,7 @@ export class CoreaderView extends ItemView {
       return b;
     });
     if (locked) {
-      if (item.why) card.createDiv({ cls: "coreader-muted coreader-small", text: `Your reason: ${item.why}` });
+      if (item.why) card.createDiv({ cls: "anamnesis-muted anamnesis-small", text: `Your reason: ${item.why}` });
       return;
     }
     buttons.forEach((b, i) =>
@@ -374,7 +374,7 @@ export class CoreaderView extends ItemView {
         item.onPick(i, st.why);
       }),
     );
-    const details = card.createEl("details", { cls: "coreader-why" });
+    const details = card.createEl("details", { cls: "anamnesis-why" });
     details.open = st.whyOpen;
     details.createEl("summary", { text: "Why? (optional)" });
     const area = details.createEl("textarea", { attr: { rows: "2", "aria-label": "Why you picked it" } });
@@ -390,33 +390,33 @@ export class CoreaderView extends ItemView {
     comp: Component,
     pending: Promise<void>[],
   ): void {
-    const card = parent.createDiv({ cls: "coreader-card coreader-review" });
+    const card = parent.createDiv({ cls: "anamnesis-card anamnesis-review" });
     mcq.options.forEach((o, i) => {
-      const row = card.createDiv({ cls: "coreader-review-option" });
-      const head = row.createDiv({ cls: "coreader-review-head" });
-      head.createSpan({ cls: "coreader-option-letter", text: optionLetter(i) });
+      const row = card.createDiv({ cls: "anamnesis-review-option" });
+      const head = row.createDiv({ cls: "anamnesis-review-head" });
+      head.createSpan({ cls: "anamnesis-option-letter", text: optionLetter(i) });
       head.createSpan({ text: o.text });
-      if (i === item.picked) head.createSpan({ cls: "coreader-tag", text: "Your pick" });
-      if (o.correct) head.createSpan({ cls: "coreader-tag coreader-tag-answer", text: "Answer" });
-      row.createDiv({ cls: "coreader-muted coreader-small", text: o.why });
+      if (i === item.picked) head.createSpan({ cls: "anamnesis-tag", text: "Your pick" });
+      if (o.correct) head.createSpan({ cls: "anamnesis-tag anamnesis-tag-answer", text: "Answer" });
+      row.createDiv({ cls: "anamnesis-muted anamnesis-small", text: o.why });
     });
     this.markdown(card, mcq.answer, comp, pending);
   }
 
   private renderConnections(item: ItemOf<"connections">, el: HTMLElement): void {
-    el.createDiv({ cls: "coreader-item-title", text: `Connections for “${item.query}”` });
-    if (item.status === "working") el.createDiv({ cls: "coreader-muted", text: "Looking for related notes…" });
-    else if (item.status === "error") el.createDiv({ cls: "coreader-muted", text: item.error });
-    else if (!item.options.length) el.createDiv({ cls: "coreader-muted", text: "No related notes found." });
+    el.createDiv({ cls: "anamnesis-item-title", text: `Connections for “${item.query}”` });
+    if (item.status === "working") el.createDiv({ cls: "anamnesis-muted", text: "Looking for related notes…" });
+    else if (item.status === "error") el.createDiv({ cls: "anamnesis-muted", text: item.error });
+    else if (!item.options.length) el.createDiv({ cls: "anamnesis-muted", text: "No related notes found." });
     else {
       const st = this.state(item.id);
       const shown = st.showAll ? item.options : item.options.slice(0, SHOWN_CONNECTIONS);
       shown.forEach((o, i) => {
-        const row = el.createDiv({ cls: "coreader-connection" });
-        const head = row.createDiv({ cls: "coreader-connection-head" });
-        head.createSpan({ cls: "coreader-connection-title", text: o.title });
-        head.createSpan({ cls: "coreader-tag", text: o.relation });
-        row.createDiv({ cls: "coreader-text", text: o.reason });
+        const row = el.createDiv({ cls: "anamnesis-connection" });
+        const head = row.createDiv({ cls: "anamnesis-connection-head" });
+        head.createSpan({ cls: "anamnesis-connection-title", text: o.title });
+        head.createSpan({ cls: "anamnesis-tag", text: o.relation });
+        row.createDiv({ cls: "anamnesis-text", text: o.reason });
         button(row, "Link", i === 0 ? "cta" : "plain", () => this.decide(item.id, () => item.onLink(o)));
       });
       const hidden = item.options.length - shown.length;
@@ -427,7 +427,7 @@ export class CoreaderView extends ItemView {
         });
       }
     }
-    if (item.status === "done" && item.error) el.createDiv({ cls: "coreader-muted", text: item.error });
+    if (item.status === "done" && item.error) el.createDiv({ cls: "anamnesis-muted", text: item.error });
     if (item.status !== "working") button(el, "Skip", "text", () => this.decide(item.id, item.onSkip));
   }
 
@@ -435,19 +435,19 @@ export class CoreaderView extends ItemView {
     const title = item.blocked.length
       ? `${plural(item.blocked.length, "card", "cards")} held back from ${item.noteName}`
       : item.noteName;
-    el.createDiv({ cls: "coreader-item-title", text: title });
+    el.createDiv({ cls: "anamnesis-item-title", text: title });
     for (const b of item.blocked) {
-      const row = el.createDiv({ cls: "coreader-blocked" });
-      row.createDiv({ cls: "coreader-card-text", text: b.card.text });
-      row.createDiv({ cls: "coreader-muted coreader-small", text: b.reason });
+      const row = el.createDiv({ cls: "anamnesis-blocked" });
+      row.createDiv({ cls: "anamnesis-card-text", text: b.card.text });
+      row.createDiv({ cls: "anamnesis-muted anamnesis-small", text: b.reason });
     }
-    if (item.hint) el.createDiv({ cls: "coreader-text", text: `Image Occlusion recommended: ${item.hint}` });
+    if (item.hint) el.createDiv({ cls: "anamnesis-text", text: `Image Occlusion recommended: ${item.hint}` });
     button(el, "Dismiss", "text", () => this.store.remove(item.id));
   }
 
   private renderMisses(item: ItemOf<"misses">, el: HTMLElement): void {
-    el.createDiv({ cls: "coreader-item-title", text: `Ideas you did not link in ${item.sourceTitle}` });
-    el.createDiv({ cls: "coreader-muted coreader-small", text: `Recall grade: ${gradeWord(item.grade)}` });
+    el.createDiv({ cls: "anamnesis-item-title", text: `Ideas you did not link in ${item.sourceTitle}` });
+    el.createDiv({ cls: "anamnesis-muted anamnesis-small", text: `Recall grade: ${gradeWord(item.grade)}` });
     if (this.versions().misses === "one-at-a-time") this.renderMissesOne(item, el);
     else this.renderMissesChecklist(item, el);
   }
@@ -456,13 +456,13 @@ export class CoreaderView extends ItemView {
     const st = this.state(item.id);
     const next = openIdeas(item.ideas, st.handled);
     if (!next) {
-      el.createDiv({ cls: "coreader-muted", text: "No ideas left." });
+      el.createDiv({ cls: "anamnesis-muted", text: "No ideas left." });
       return;
     }
     const { idea, position, total } = next;
-    el.createDiv({ cls: "coreader-muted coreader-small", text: `Idea ${position} of ${total}` });
-    el.createDiv({ cls: "coreader-text", text: idea.idea });
-    el.createDiv({ cls: "coreader-muted coreader-quote", text: idea.sentence });
+    el.createDiv({ cls: "anamnesis-muted anamnesis-small", text: `Idea ${position} of ${total}` });
+    el.createDiv({ cls: "anamnesis-text", text: idea.idea });
+    el.createDiv({ cls: "anamnesis-muted anamnesis-quote", text: idea.sentence });
     const answer = (fn: () => void) => {
       st.handled.add(idea.idea);
       if (openIdeas(item.ideas, st.handled)) {
@@ -470,7 +470,7 @@ export class CoreaderView extends ItemView {
         this.rerender(item.id);
       } else this.decide(item.id, fn);
     };
-    const actions = el.createDiv({ cls: "coreader-actions" });
+    const actions = el.createDiv({ cls: "anamnesis-actions" });
     button(actions, "Add link and card", "cta", () => answer(() => item.onConfirm([idea])));
     button(actions, "Skip", "plain", () => answer(() => item.onSkip(idea)));
   }
@@ -478,13 +478,13 @@ export class CoreaderView extends ItemView {
   private renderMissesChecklist(item: ItemOf<"misses">, el: HTMLElement): void {
     const st = this.state(item.id);
     const ideas = item.ideas.filter((x) => !x.linked);
-    const list = el.createDiv({ cls: "coreader-checklist" });
-    const add = button(el.createDiv({ cls: "coreader-actions" }), "Add checked", "cta", () =>
+    const list = el.createDiv({ cls: "anamnesis-checklist" });
+    const add = button(el.createDiv({ cls: "anamnesis-actions" }), "Add checked", "cta", () =>
       this.decide(item.id, () => item.onConfirm(ideas.filter((x) => st.checked.has(x.idea)))),
     );
     add.disabled = st.checked.size === 0;
     for (const idea of ideas) {
-      const row = list.createEl("label", { cls: "coreader-check" });
+      const row = list.createEl("label", { cls: "anamnesis-check" });
       const box = row.createEl("input", { type: "checkbox" });
       box.checked = st.checked.has(idea.idea);
       box.addEventListener("change", () => {
@@ -493,19 +493,19 @@ export class CoreaderView extends ItemView {
         add.disabled = st.checked.size === 0;
       });
       const body = row.createDiv();
-      body.createDiv({ cls: "coreader-text", text: idea.idea });
-      body.createDiv({ cls: "coreader-muted coreader-quote", text: idea.sentence });
+      body.createDiv({ cls: "anamnesis-text", text: idea.idea });
+      body.createDiv({ cls: "anamnesis-muted anamnesis-quote", text: idea.sentence });
     }
     button(el, "Skip all", "text", () => this.decide(item.id, () => ideas.forEach((x) => item.onSkip(x))));
   }
 
   private renderNewAngle(item: ItemOf<"new-angle">, el: HTMLElement): void {
     el.createDiv({
-      cls: "coreader-text",
+      cls: "anamnesis-text",
       text: `A card on ${item.noteName} keeps slipping. One new card from another angle:`,
     });
-    el.createDiv({ cls: "coreader-card-text", text: item.card.text });
-    const actions = el.createDiv({ cls: "coreader-actions" });
+    el.createDiv({ cls: "anamnesis-card-text", text: item.card.text });
+    const actions = el.createDiv({ cls: "anamnesis-actions" });
     button(actions, "Add card", "cta", () => this.decide(item.id, item.onConfirm));
     button(actions, "Skip", "plain", () => this.decide(item.id, item.onSkip));
   }

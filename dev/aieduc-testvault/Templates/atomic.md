@@ -16,6 +16,7 @@ fields:
         "8": question
         "9": argument
         "10": person
+        "11": thoughts
       required: true
     path: ""
   - name: source

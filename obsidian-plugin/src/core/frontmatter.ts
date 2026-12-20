@@ -23,9 +23,9 @@ export function courseOf(fm: Fm): string | null {
 /** Anki deck for a source: course, else first topic tag, else General. */
 export function deckFor(fm: Fm, tags: string[]): string {
   const course = courseOf(fm);
-  if (course) return `Co-reader::${course}`;
-  const topic = tags.map((t) => t.replace(/^#/, "")).find((t) => t && !t.startsWith("coreader"));
-  return `Co-reader::${topic ? kebabTitle(topic.split("/").pop()!) : "General"}`;
+  if (course) return `Anamnesis::${course}`;
+  const topic = tags.map((t) => t.replace(/^#/, "")).find((t) => t && !t.startsWith("anamnesis"));
+  return `Anamnesis::${topic ? kebabTitle(topic.split("/").pop()!) : "General"}`;
 }
 
 /** Guess first for course readings, Explain for everything else. */
@@ -75,7 +75,7 @@ export function atomicFrontmatter(input: {
     source: [`[[${input.sourceBasename}${anchor}]]`],
     status: ["needs-review"],
     "note-author": ["agent"],
-    tags: input.tags.length ? [...input.tags] : ["coreader"],
+    tags: input.tags.length ? [...input.tags] : ["anamnesis"],
     "anki-status": ["needs-anki"],
   };
 }

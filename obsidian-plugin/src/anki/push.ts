@@ -1,9 +1,9 @@
 import type { CardDraft, PushContext, PushResult } from "../types";
 import { AnkiError, type AnkiCall } from "./connect";
-import { GuardError, hasCoreaderTag, isCoreaderDeck } from "./guard";
+import { GuardError, hasAnamnesisTag, isAnamnesisDeck } from "./guard";
 
 export const ID_TAG_PREFIX = "anki-id::";
-export const RECALL_TAG = "coreader::recall";
+export const RECALL_TAG = "anamnesis::recall";
 
 interface NoteInfo {
   noteId?: number;
@@ -39,19 +39,19 @@ export function obsidianLink(vault: string, notePath: string): string {
   return `<a href="obsidian://open?vault=${encodeURIComponent(vault)}&amp;file=${encodeURIComponent(notePath)}">note</a>`;
 }
 
-export function coreaderTags(sourceSlug: string, kind: string, id: string): string[] {
-  return ["coreader", `coreader::src::${sourceSlug}`, `coreader::kind::${kind}`, `${ID_TAG_PREFIX}${id}`];
+export function anamnesisTags(sourceSlug: string, kind: string, id: string): string[] {
+  return ["anamnesis", `anamnesis::src::${sourceSlug}`, `anamnesis::kind::${kind}`, `${ID_TAG_PREFIX}${id}`];
 }
 
 /**
- * Co-reader note ids carrying `anki-id::<id>`. `_` is a wildcard in Anki search, so it is escaped.
- * A note without the exact `coreader` tag is not ours, even with a matching id tag.
+ * Anamnesis note ids carrying `anki-id::<id>`. `_` is a wildcard in Anki search, so it is escaped.
+ * A note without the exact `anamnesis` tag is not ours, even with a matching id tag.
  */
 export async function findById(call: AnkiCall, id: string): Promise<number[]> {
   const ids = await call<number[]>("findNotes", { query: `"tag:${ID_TAG_PREFIX}${id.replace(/_/g, "\\_")}"` });
   if (!ids.length) return ids;
   const notes = await call<NoteInfo[]>("notesInfo", { notes: ids });
-  return notes.filter((n) => n.noteId !== undefined && hasCoreaderTag(n.tags)).map((n) => n.noteId as number);
+  return notes.filter((n) => n.noteId !== undefined && hasAnamnesisTag(n.tags)).map((n) => n.noteId as number);
 }
 
 export async function pushCards(call: AnkiCall, cards: CardDraft[], ctx: PushContext, vault?: string): Promise<PushResult> {
@@ -68,7 +68,7 @@ export async function pushCards(call: AnkiCall, cards: CardDraft[], ctx: PushCon
     deckName: ctx.deck,
     modelName: "Cloze",
     fields: { Text: ankiHtml(card.text), "Back Extra": [ankiHtml(card.extra), link].filter(Boolean).join("<br>") },
-    tags: coreaderTags(ctx.sourceSlug, ctx.kind, card.id),
+    tags: anamnesisTags(ctx.sourceSlug, ctx.kind, card.id),
     options: NEW_NOTE_OPTIONS,
   }));
   const checks = await call<{ canAdd: boolean; error?: string }[]>("canAddNotesWithErrorDetail", { notes });
@@ -110,7 +110,7 @@ export async function pushRecallCard(
     return { noteId: existing, cardIds: note.cards, existed: true };
   }
   await call("createDeck", { deck: input.deck });
-  const [base, ...rest] = coreaderTags(input.sourceSlug, "recall", input.id);
+  const [base, ...rest] = anamnesisTags(input.sourceSlug, "recall", input.id);
   const noteId = await call<number>("addNote", {
     note: {
       deckName: input.deck,
@@ -151,10 +151,10 @@ export interface RetryOptions {
 }
 const RETRY: RetryOptions = { tries: 5, waitMs: 2000 };
 
-/** Notes with a studied card, or a card the reader moved out of the Co-reader deck: never ours to change. */
+/** Notes with a studied card, or a card the reader moved out of the Anamnesis deck: never ours to change. */
 async function studiedNotes(call: AnkiCall, notes: NoteInfo[]): Promise<Set<number>> {
   const cards = await call<CardReps[]>("cardsInfo", { cards: notes.flatMap((n) => n.cards) });
-  return new Set(cards.filter((c) => c.reps > 0 || (c.deckName !== undefined && !isCoreaderDeck(c.deckName))).map((c) => c.note));
+  return new Set(cards.filter((c) => c.reps > 0 || (c.deckName !== undefined && !isAnamnesisDeck(c.deckName))).map((c) => c.note));
 }
 
 const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
@@ -173,7 +173,7 @@ export async function undoPush(call: AnkiCall, noteIds: number[], retry: RetryOp
   const kept: number[] = [];
   for (const note of found) {
     const id = note.noteId as number;
-    if (studied.has(id) || !hasCoreaderTag(note.tags)) {
+    if (studied.has(id) || !hasAnamnesisTag(note.tags)) {
       kept.push(id);
       continue;
     }

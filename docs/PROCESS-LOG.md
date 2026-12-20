@@ -523,17 +523,150 @@ flowchart LR
 - Me: rejected the words form and genre and asked to keep `source` on every note. "stop giving me suggestions based on individual properties. the sugestion should be based on how we organize fileclasses." Also: "if i have a class note but no transcript i should not need a note that connects the two ... we have the class and we can easily make a base, which would be this quote unquote note. For that source."
 - AI: dropped the source-note hub. It reorganized the proposal around two families of fileclasses. Exactly one class says what the note is. Zero or more classes say what it belongs to. A Base view grouped by a shared value is the object, so no hub note is needed. The Fileclass docs back this: a note can carry several classes, and Bases can group by a property. No files changed yet.
 
-#### 16:10 [co-reader-spec] Map the two class families
+#### 16:00 [co-reader-spec] Map the two class families
 
 - Me: "give me a map for this so i can see the new flow and if i agree"
 - AI: built `docs/diagrams/fileclass-model-proposal.html` with the diagram-design skill. It shows the Fill properties flow with every branch, a map of the classes in two families with the parents `work` and `talk`, and a table of five notes seen from two Bases. It opened the page in the show-me workspace for markup. The main spec is unchanged until I approve.
 
-## Open threads
+#### 16:09 [co-reader-spec] Families become parent classes
 
-- Approve the two class families, name them, and decide whether the fileClass list replaces `type` and `subtype`. Then redraw the main spec and write the migration.
-- Where synthesis, working, and the other note kinds go: a choice inside `note`, or classes that extend `note`.
-- Where `authors` lives (Inbox question). The proposal puts it on a shared parent class.
-- When test-vault Fileclass changes go back to the real vault. Removing "Refresh schema" from `entry.js` waits until then.
+- Me (show-me comments): "tiktok is also an option for media too no? why have you not caught this?" "work is too ambiguous of a name" "I dont want a million bases so these should just be conceptual/latent unless I make a base for it" "remove raw and output. the rest should be their own classes. also class should have a parent as well ... like for me 'lab' would be one, maybe project. ... the schema should be robust. and meeting should also add meeting-type" "I like those two families, should they be parent classes?"
+- AI: owned the tiktok miss, since the media class already listed it. It renamed `work` to `publication` and made groups latent, so a Base exists only if I make one. The other note kinds became classes that extend `note`, and raw and output went away. It added a parent for class, lab, and project, and `meeting-type`. It made each family a parent class, so Fill properties can read the choices from Fileclass and a new class becomes a choice once it extends its parent.
+
+#### 16:20 [co-reader-spec] Name the parents role, family, and group
+
+- Me: "role and group are good to start with. affiliation is okay but sounds to formal. what about role and family then affiliation is group?" For meeting-type: "leave freeform entry for now"
+- AI: renamed the parents `role`, `family`, and `group`, and made `meeting-type` free text. Since `group` is now a class name, it called notes that share a class and value a "collection" and asked if that word works.
+
+#### 16:28 [co-reader-spec] Approve role and family; switch to CoInk
+
+- Me: "approve", and "yes" to "collection". On the flow: "these side parts of the diagram add unneeded complexity. the agent should just file the file classes then property as efficiently as possible". Then: "also now add this to the main user flow diagram we were working on." Mid-work: "i updated coink, from now on use that for our collaboration".
+- AI: rebuilt the main spec, `fileclass-maps.html`, around the approved model and removed the proposal page. The flow is now one straight line: pick the classes, write the list, fill the facts, fill the rest. The spec adds a migration table from today's type and subtype to the new class lists. The AI also caught its own mistake: merging `media-status` into `status` would have lost whether I watched a video, so `media` keeps it. It recorded Role class, Family class, Material, Group, and Collection in the glossary. It also switched the review rule in `AGENTS.md` from show-me to CoInk file cards, and put the spec on the EDUC Proj board. The Inbox rule update failed on a tool error.
+
+#### 16:34 [co-reader-spec] Plugin first, then one agent call
+
+- Me: "why does the plugin do this? why not the agent directly? doesn't this just add latency? collections dont need to be part of the spec"
+- AI: the plugin's steps take milliseconds and need no model. An agent writing them would add tokens and risk errors, and it would skip Fileclass's value checks. I was right that the order added latency, though: title, date, and note-author don't depend on the classes. The flow now fills them at once, before the agent answers. The agent then returns the classes and values in one call, and the plugin writes them through Fileclass. Collections are out of the spec. The glossary keeps the term.
+
+#### 16:45 [co-reader-spec] Test Laya on the real vault
+
+- Me: asked whether a decision model would sort faster than an LLM. Then: "yes. also make the model switchable in case someone doesnt have a mac, but lets use laya for now"
+- AI: ran a read-only test on 170 labeled real-vault notes. Out of the box, Laya picked the right role class 25% of the time and the right family class 3% of the time. It answered "none" for almost every family question. Rewriting it as split questions, which the system-one skill recommends, raised the scores to 28% and 40%. It takes about 200 ms per note. The first runs were killed because the MLX GPU cache grew until macOS stopped the process; limiting that cache fixed it. The spec now says rules pick the classes first, then a decision model chosen in settings: Laya on a Mac or an LLM anywhere. An LLM fills the other fields. Results are in `.agents/state/research/2026-12-19-laya-class-test.md`.
+
+#### 17:07 [co-reader-spec] Split out the plan; add the whole-app flow
+
+- Me: wrote two notes on the spec card in CoInk. The first marked "What changes from today" and "Migration": "These are relevant to planning/implementation but should not be in this spec. Create separate doc?" The second: "Now let's work on the user flow for the entire app, the draft is in the board, edit it based on what changed. Then add to this doc." On the board draft I crossed out the steps for confirming guesses and setting depth. I circled the two link steps: "These should be the same I think".
+- AI: moved both sections and the real-vault question to `.agents/state/plans/2026-12-19-fileclass-migration-plan.md`. It redrew the draft as six diagrams in the spec: the whole app, Fill properties, links, questions, connections and footnotes, and finish, Anki, and back in Obsidian. It applied my marks: no confirm step, one link start that branches on the kind label, and depth set by the note's class. It added two open questions: keep depth automatic, and let new Atomic notes copy their family classes from the source note. It added Depth to the glossary.
+- Prompt: "look at my notes on this doc. this doc will become the main spec so lets keep working"
+
+#### 17:25 [co-reader-spec] Compare small models with omp's eval tools
+
+- Me: "doesn't omp have some agent eval tools built in? lets do that and also compare small models. the goal is to see how fast we can get this with minimal "int" or maybe a better metric."
+- AI: ran omp's `judge` and `completion` tools, plus a local LFM2 1.2B model, on the same 170 notes. It scored each one by expected seconds per note: the wait, plus 10 s to fix each wrong class. Small and local models failed on the role class. Haiku got both classes right on 51% of notes, and LFM2 on 7%. omp's `judge` got 75% right in about 0.5 s, and 500 characters of input worked as well as 1,500. Results are in `.agents/state/research/2026-12-19-small-model-class-eval.md`.
+
+#### 17:33 [co-reader-spec] The flow was built from an old spec
+
+- Me: "this user flow diagram does not consider the changes I wanted like not using [[word]]%%kind%%. that makes me think it is not fully up to date"
+- AI: found the cause. It had redrawn the flow from the 10:11 Dec 15 workflow spec, not the settled journey map from 20:50 that evening. It redrew 1a and 1c to 1f from the journey map. Marking now has a kind picker and a clean marker, with no `%%` syntax. The Atomic note is written at once, but its cards wait for the wrap-up. Pausing to understand now starts with a `/` command and gives the explanation first, then an optional check bubble. Wrap-up now has the agent suggest takeaways, and I decide what matters before notes and cards sync. It removed the Depth term it had added an hour earlier. It reworded Kind label so the term holds no syntax. It marked the old workflow spec as superseded. Two points the journey map leaves open went to the spec's open questions: how the kind picker opens, and whether the Dec 15 recall loop stays.
+
+#### 17:34 [co-reader-spec] Decision: omp's judge picks the classes
+
+- Me: "agreed lets use judge mark that decision"
+- AI: recorded the decision in the spec and the research note. Rules pick classes first, then `judge` reads the first 500 characters. The model stays a setting, which replaces "use Laya for now". It removed the Laya question from the spec's open questions. Distilling Laya on `judge` labels is not started.
+
+#### 19:08 [co-reader-spec] Ink on 1c and 1d: superscript kinds, empty notes, chat windows
+
+- Me: inked the spec card. In 1c: show every link to an Atomic note as `[[term]]^{kind}` with a tiny superscript, `[[term]]^{null}` before a kind is picked, and the shortcut is highlight then hotkey. Marking and naming are separate, and naming rules still need defining. The Atomic note starts empty; I open it and choose /fill, /discuss, or write it myself. I crossed out the 8 s undo. In 1d: "don't like / command bc it is hard to connect w/ selection". A highlight marks `^{question}` and "always opens chat in popup window". Windows stay open while the tab is open; /save makes an Atomic note (kind question if none fits); unsaved sessions close with the tab. "Requests should be able to run in parallel given device resources aren't overused."
+- AI: mapped the ink onto the rendered card to see what each mark pointed at, then redrew 1c and 1d and switched 1e to a highlight and hotkey. It folded the check-bubble branches into the chat and added four open questions. It added **Question highlight** and **Chat session** to the glossary.
+- Prompt: "check my notes in the document"
+
+#### 20:30 [co-reader-spec] Plannotator notes: typed markers, teaching commands, ink cleanup
+
+- Me: left nine notes on the last reply in Plannotator. Kind and question markers can be typed like Markdown. `[[term]]^` opens the kind picker, but a plain `[[term]]` does not. Atomic notes stay empty until opened, because filled notes nobody reads pile up. One resource cap for the whole app sets how many chats run. A chat can end without closing the tab. Connections are out of scope for now. The check bubble becomes teaching commands, one of them `/check-understanding`. Delete my ink once it is answered.
+- Me: asked whether the agent should remember how I ask and learn.
+- AI: redrew 1c with three ways to write a link (plain, `^` or hotkey, typed `^{kind}`). It redrew 1d with typed `^{question}`, the app-wide cap, teaching commands inside the chat, and an exit branch. It cut 1e down to one line saying connections are out of scope. It answered the memory question: yes, if the memory is the vault plus one profile note I can read and edit, and no if it is a hidden store. It deleted the 809 answered ink strokes from the spec card and changed the AGENTS.md ink rule to match.
+- Prompt: "remove old ink once it is responded to"
+
+#### 20:45 [co-reader-spec] Teaching commands settled; memory goes to omp, not the vault
+
+- Me: agreed to `/example`, `/simpler`, `/analogy` and `/why`, and asked for one command based on the write-like-agni or Feynman skill, whichever is better. I rejected memory in vault notes: "i dont want it in the notes, bc that makes my vault messier."
+- AI: chose `/feynman`. The Feynman skill guards accuracy, marks where each analogy breaks, and ends with a check question. Write-like-agni is a style for long tutorials with figures and references, which is the wrong shape for a chat reply. For memory it proposed omp's built-in long-term memory, which stores facts outside the vault. The plugin runs omp with `--no-tools`, which turns memory off, so only chat sessions would turn it on.
+- Prompt: "since omp may be the backend would one of its memory systems be helpful?"
+
+#### 20:58 [co-reader-spec] Correction: Co-reader has its own omp; memory is Mnemopi with defaults
+
+- Me: corrected the AI. "this app has its own internal omp instance, fully separate from anythign the user has on their computer." I rejected a custom memory: "It should work as a memory system works. I dont want to build custom memory. we just have to decide which system omp has to use." Deleting memories is out of scope. Missed `/check-understanding` questions go into notes so they get cards, and the skill can suggest that. Memory is for what I have learned and the notes I made with the agent. I also noted that the Feynman skill saves a file.
+- AI: read omp's memory docs. Of the five backends it chose Mnemopi with its defaults, one memory per vault, kept in Co-reader's own omp folder (`PI_CODING_AGENT_DIR`). The `local` backend waits 12 hours before it reads a session, Hindsight needs a server, and Sharpshooter stores project decisions. It recorded that `/feynman` ships as a Co-reader skill that answers in the chat and writes no file.
+- Prompt: "we just have to decide which system omp has to use"
+
+#### 21:05 [co-reader-spec] Skills stay inside the app
+
+- Me: approved moving Co-reader's skills out of the vault. Prompt: "yes change this too"
+- AI: found that the plugin already reads its skills from inside its own bundle. The "Install packaged skills" command only copied them into the vault's `.agents/skills`. It removed that command and its test checks, deleted the copies in the test vault, and rebuilt the plugin.
+
+#### 21:05 [co-reader-spec] Anki research started
+
+- Me: asked for detailed notes on Andy Matuschak's spaced repetition notes, a review of the project's earlier Anki research, and a look at existing tools, before writing the Anki part of the spec. I want cards split by purpose: memorize, revisit, and synthesize. I said the wrap-up looks like too much work.
+- AI: started four research agents: two on Matuschak's notes, one on existing tools, and one on the project's earlier research. They read the hub, all 35 notes it links to, the prompt and synthesis clusters one hop further, and his essay "How to write good prompts". They checked Gemini's FSRS advice against Anki's docs, and two of its claims failed. The AI saved the four reports and wrote one summary with suggestions, `.agents/state/research/2026-12-19-anki-notes-and-suggestions.md`, and put it on the board. The main finding: no tool picks which notes deserve cards. Memory Machines (Kirkby and Matuschak, 2026) found that a reader's own highlights are the best signal, so the AI suggested dropping the takeaway step and letting the marks choose.
+
+#### 22:10 [co-reader-spec] Anki proposal: review round
+
+- Me: I reviewed the Anki research note in Plannotator and left 24 comments. I asked the AI to "default to disagreeing with me until a suggestion holds merit. i do not want to build complexity that doesn't add significant value". I ruled that empty notes never make cards, that cards are checked before I see them, that there is no limit on cards per note, and that everything stays Cloze. I asked for a thoughts kind, Feynman angles for concepts, more angles on claims, and a check on all the built Anki code.
+- AI: reread the Memory Machines report and corrected two of its own claims. The 56% to 78% judge gain needed rated prompts for the same passage, which Co-reader will not have. The "interests mapped in advance" were mapped by the researchers, so the report gives no evidence for an agent summary of my takeaways. It pushed back on the omp advisor and kept one judge pass. It merged Revisit and Synthesize, dropped the intake limit, Dynamic Cards, and the per-kind card limits, and listed what the built code does. Today the plugin pushes cards the moment a note is created, with no review. It flagged that "thoughts" is also a note class name.
+- Feedback: "this is not at all a true statement. the whole point is the user is involved in writing the cards, so this blocks making anki cards from notes that have not been reviewed and personally revised by the reader. empty notes should not be card input"
+- Feedback: "there should NEVER be limits on cards per note/idea."
+
+#### 22:25 [co-reader-spec] feynman-technique replaces feynman; thoughts class in use
+
+- Me: "stop using the feynman skill. use feynman-technique. is it not more complete??" I agreed to the thoughts kind, said a thoughts card "needs reaction + context", kept the next-day recall card, and asked what decision 4 meant and where `importance-criteria.md` lives.
+- AI: agreed. `feynman-technique` adds mechanism before the name, the "bird" test, a ladder of levels, and a coach mode. It is MIT, so Co-reader can bundle it. The AI switched `/feynman` and the definition card angles to it. Before retiring the `thoughts` note class, it checked the vault: 16 notes use it, 14 of them AutoNotes brain dumps. It held the change and recommended renaming the note class to `braindump`.
+
+#### 22:32 [co-reader-spec] Anki decisions closed
+
+- Me: agreed to rename the `thoughts` note class to `braindump` and to bundle `feynman-technique`. I said "simply failing a card twice is not good criteria" and asked for 2 lapses, a leech tag, or both. I said `importance-criteria.md` "is irrelevant".
+- AI: set the weak-card rule to 2 lapses, once per card, and dropped the old "last review was Again" trigger. It answered that a leech rule adds nothing: Anki's leech is 8 lapses by default, so every leech already has 2. It changed `stats.ts`, its test, and the card skill, and added "Weak card" to the glossary. It renamed the class in the spec map and the migration plan, and closed every decision in the research note.
+
+#### 23:00 [co-reader-spec] Subagent names and Atomic note titles
+
+- Me: said renaming the subagents `anamnesis-*` was "stupid" and asked for names based on what each does. Then I answered the naming question: "I just want all the titles to have relevant context so I know what they are about/their significance from them." I pointed to three of my notes and asked for instructions in my style that cover every kind, plus a test run.
+- AI: proposed role names: `tutor`, `librarian`, `card-writer`, `connection-finder`, with recall waiting on the Anki spec. It read the names I had written into HTML comments after links (`RequirementsforRobustPromptEngineering`, `[PaperName]Contributions`) and drafted `naming.md`. Every title must stand alone, with context added only when needed. It ran Haiku twice on 10 marks in Winner 1980. The second run fixed the long names and the sentence-style claims. The comparison and the article rule still failed.
+- Correction: my first rename idea only swapped the prefix. Names should describe the job.
+
+#### 23:30 [co-reader-spec] Formulas and diagrams test
+
+- Me: "do the 3rd image processing note so we can figure out how to address forumalas and diagrams"
+- AI: marked 12 things in FPCV03 and had Haiku name them. Formula marks sit on the prose that names the formula. A link cannot wrap a `$$` block or an image. Text alone misnamed one slide: it called the magnification slide `TwoLensSystemDiagram`. With the image attached through omp's `@image` argument, the names came out right in about 4 seconds. The AI proposed that formula and diagram notes start with their `$$` block or image, and that every other note stays empty.
+
+#### 23:50 [co-reader-spec] Formula and diagram notes get written at once
+
+- Me: agreed with the four points, "but then the agent imediately has to write the context that I can then edit. also the properties must be filled properly". Field suffix only on generic terms: yes. I asked what "code builds the filename from the title" meant.
+- AI: added formula and diagram rules to the vault-standards skill. The abstract comes first, then the `$$` block or the image, then one line per symbol or label. Haiku drafted the 7 notes in 3 to 6 seconds each, reading diagram labels from the slide. The AI refilled all 22 test notes with the plugin's own front matter builder. It showed a filename function on the 22 titles: 6 differ from what the model wrote, and one model filename did not match its own title.
+- AI fix: its own script first quoted a formula line as a diagram's source sentence. It fixed the lookup and redrafted the 3 diagrams.
+
+#### 00:05 [co-reader-spec] Teaching skill writes the context; code lays out the note
+
+- Me: on the formula and diagram rules living in vault-standards: "why would it be a part of this skill. should it not just call one of the teaching skills". I approved the work's short title as context, and claims as short statements.
+- AI: moved the explanation rules into the answer skill, which explains passages today. Vault-standards keeps only the note's shape. With the answer skill writing, the explanations improved, but the model copied the shape's heading into the note and broke the `$$` block. The AI switched to structured fields: the model writes the summary, the symbol lines, a quote and a limit. Code copies the formula or image exactly, checks the quote against the source, and assembles the note. Notes took 1.5 to 4 seconds. The quote check caught one quote that was not in the source.
+
+#### 23:44 [co-reader-spec] Titles in code, subagents renamed
+
+- Me: said yes to code building the filename and yes to the subagent names. I asked: "are we almost ready to build the whole thing yet?"
+- AI: renamed the skills to `tutor`, `librarian`, `card-writer` and `connection-finder`. `coreader-recall` waits on the Anki spec. It folded the naming rules into the librarian, and the model now returns only a title; `filenameFromTitle()` builds the filename and replaces `dropSmallWords()`. Formula notes are written at once: the tutor writes the words, and code copies the `$$` block and checks the quote. 263 tests pass. Renaming the 22 test notes showed Haiku still breaks rare patterns and changes names from run to run. The AI proposed the same fix again: the model fills in the parts of a title and code assembles it.
+
+#### 23:56 [co-reader-spec] Anki written into the spec; no Co-reader; handoff to agy
+
+- AI: said four items were left before a build plan, and that it would write that plan itself.
+- Me: corrected three of the four in Plannotator. On the Anki section: "do it i made all the decisions already". On memory: "we already decided mnemopi". On the name: "no coreader anywhere anymore". On the build plan: "no we will handoff to agy with pstack as the harness."
+- AI: the spec already said Mnemopi, so that item was a mistake. It renamed Co-reader to Anamnesis in the code, skills, CSS, Anki deck root and tags, docs, research and specs. The process log, the build logs and one session log keep the old name as history. It folded the recall skill into `card-writer`, because the recall card is now each reading's Revisit card. It wrote spec section 1f from the closed decisions: a flow with every branch, a Memorize and Revisit table, and a kind table. Then it wrote `.agents/state/specs/2026-12-20-build-brief.md` for agy. The brief lists what the code does today against the spec. One gap was a surprise: the code still parses the old `%%kind%%` marker, so `^{kind}` exists only in the spec.
+
+## Open threads
+- Old cards in Anki: cards pushed before the rename keep the `coreader` tag and the `Co-reader` deck. The guard no longer treats them as the app's cards. Move them or delete them?
+- Titles: the model fills the parts, code assembles each kind's pattern, and the author name is rejected as work context.
+- Formulas and diagrams: mark placement, the artifact copied into the note, images sent to the model, and the image-after-its-paragraph convention.
+- Bundle the `feynman-technique` skill (MIT) for `/feynman`: answer in the chat, no file. How the kind is stored under the clean marker (journey map open item 1). Should a new Atomic note copy its family classes and `source` from the source note?
+- Distill Laya on `judge` labels (about $3 to label the vault) for local, sub-second sorting? Not started.
+- Carry out the migration in the test vault: new Fileclass files, notes rewritten, and Fill properties reworked to read `role` and `family`.
+- When test-vault Fileclass changes go back to the real vault. Removing "Refresh schema" from `entry.js` waits until then. Tracked in `.agents/state/plans/2026-12-19-fileclass-migration-plan.md`.
 - Which parts of the template video's look to build, and whether the panel goes back to the video's rule toggles or keeps the Dec 15 layout.
 - Walk through the Fileclass map together. Agree on what the agent can decide and what to preserve before scripting the order. SDK work waits for my go-ahead.
 - Document how to change the vault layout and Fileclass setting later.

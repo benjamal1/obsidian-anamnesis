@@ -6,6 +6,7 @@ import {
   validateIdeas,
   validateKindGuess,
   validateNewAngle,
+  validateFigureContext,
   validateNoteDraft,
   validatePropertyReply,
 } from "./schemas";
@@ -22,7 +23,7 @@ describe("validators accept good replies", () => {
   });
 
   test("note draft", () => {
-    const draft = { name: "RobertMoses-LowBridges", h1: "Robert Moses' Low Bridges", body: "> [!abstract] Claim" };
+    const draft = { h1: "Robert Moses' Low Bridges", body: "> [!abstract] Claim" };
     expect(validateNoteDraft(draft)).toEqual(draft);
   });
 
@@ -82,9 +83,14 @@ describe("validators reject bad replies", () => {
     );
   });
 
-  test("note names with spaces or lowercase start", () => {
-    expect(() => validateNoteDraft({ name: "Social Determination", h1: "h", body: "b" })).toThrow();
-    expect(() => validateNoteDraft({ name: "socialDetermination", h1: "h", body: "b" })).toThrow();
+  test("a note draft needs a title", () => {
+    expect(() => validateNoteDraft({ h1: "  ", body: "b" })).toThrow();
+  });
+
+  test("figure context keeps its symbol lines and rejects non-strings", () => {
+    const ctx = { abstract: "a", lines: ["$f$: focal length"], quote: "q", boundaries: "" };
+    expect(validateFigureContext(ctx)).toEqual(ctx);
+    expect(() => validateFigureContext({ ...ctx, lines: [1] })).toThrow();
   });
 
   test("wrong field types, unknown relation, unknown lens, missing fields", () => {

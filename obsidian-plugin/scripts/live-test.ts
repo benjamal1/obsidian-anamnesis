@@ -1,5 +1,5 @@
 // Live test: every reader action in the workflow map, run in the isolated Obsidian on the test vault,
-// with real omp calls and Benjamin's real Anki (Co-reader deck only, tagged coreader).
+// with real omp calls and Benjamin's real Anki (Anamnesis deck only, tagged anamnesis).
 // Run: scripts/reset-testvault.sh && bun scripts/live-test.ts
 // Writes scripts/out/live-test.log and screenshots. Cleans up its Anki cards unless KEEP_CARDS=1.
 import { appendFileSync, existsSync, mkdirSync, writeFileSync } from "fs";
@@ -44,7 +44,7 @@ const fm = (ob: Ob, path: string) => ob.ev<Record<string, unknown>>(`return app.
 const lineWith = (ob: Ob, s: string) => ob.ev<string | null>(`return app.workspace.getLeavesOfType("markdown")[0].view.editor.getValue().split("\\n").find(l => l.includes(arg)) ?? null;`, s);
 const exists = (ob: Ob, path: string) => ob.ev<boolean>(`return !!app.vault.getAbstractFileByPath(arg);`, path);
 const idle = (ob: Ob, ms = 120000) => waitFor(ob, `${P} return !p.store.header.busy;`, ms);
-const panelButton = (ob: Ob, text: string) => ob.page.locator(`.workspace-leaf-content[data-type="coreader-panel"] button`, { hasText: text }).first();
+const panelButton = (ob: Ob, text: string) => ob.page.locator(`.workspace-leaf-content[data-type="anamnesis-panel"] button`, { hasText: text }).first();
 
 /** Select `phrase` (nth match) and type the mark like a reader: `[[`, past the closing `]]`, then `%%label%%`. */
 async function mark(ob: Ob, phrase: string, label: string | null, nth = 0) {
@@ -76,31 +76,27 @@ async function typeAfter(ob: Ob, marker: string, text: string, cps = 40) {
   await ob.page.keyboard.press("ArrowUp");
 }
 
-const coreaderNotes = () => anki<number[]>("findNotes", { query: "tag:coreader -tag:coreader::test" });
-const nonCoreaderBaseline = async () => {
-  const ids = (await anki<number[]>("findNotes", { query: "-tag:coreader" })).slice(0, 300);
+const anamnesisNotes = () => anki<number[]>("findNotes", { query: "tag:anamnesis -tag:anamnesis::test" });
+const nonAnamnesisBaseline = async () => {
+  const ids = (await anki<number[]>("findNotes", { query: "-tag:anamnesis" })).slice(0, 300);
   const info = await anki<{ mod: number }[]>("notesInfo", { notes: ids });
-  return { count: (await anki<number[]>("findNotes", { query: "-tag:coreader" })).length, modSum: info.reduce((a, n) => a + n.mod, 0) };
+  return { count: (await anki<number[]>("findNotes", { query: "-tag:anamnesis" })).length, modSum: info.reduce((a, n) => a + n.mod, 0) };
 };
 
 const ob = await connect();
-const before = await nonCoreaderBaseline();
-const startNotes = new Set(await coreaderNotes());
-log(`baseline: ${before.count} non-coreader notes, mod sum of 300 sampled ${before.modSum}; ${startNotes.size} coreader notes before`);
+const before = await nonAnamnesisBaseline();
+const startNotes = new Set(await anamnesisNotes());
+log(`baseline: ${before.count} non-anamnesis notes, mod sum of 300 sampled ${before.modSum}; ${startNotes.size} anamnesis notes before`);
 ob.page.on("pageerror", (e) => log(`      page error: ${e.message.slice(0, 200)}`));
 
 await ob.ev(`await app.commands.executeCommandById("aieduc-annotate:open-panel"); return 1;`);
 
 // ── Setup ──
-await step("1", "settings tab and packaged skills", async () => {
+await step("1", "settings tab", async () => {
   // Settings open in their own window in Obsidian 1.14, so render the tab directly and read its rows.
   const names = await ob.ev<string[]>(`const tab = app.setting.pluginTabs.find(t => t.id === "aieduc-annotate"); tab.display(); return [...tab.containerEl.querySelectorAll(".setting-item-name")].map(e => e.textContent);`);
   for (const n of ["omp path", "Anki", "Recall status line", "Kind confirm", "Guess-first layout", "Missed ideas"]) assert(names.includes(n), `setting missing: ${n}`);
-  await ob.ev(`await app.commands.executeCommandById("aieduc-annotate:install-skills"); return 1;`);
-  await sleep(500);
-  const skills = ["coreader-cards", "coreader-answer", "coreader-vault-standards", "coreader-recall", "coreader-connections"].filter((s) => existsSync(`${VAULT}/.agents/skills/${s}/SKILL.md`));
-  assert(skills.length === 5, `installed ${skills.length} of 5 skills`);
-  return `settings: ${names.join(", ")}; skills installed: ${skills.length}`;
+  return `settings: ${names.join(", ")}`;
 });
 
 // ── Source ──
@@ -133,14 +129,14 @@ await step("4", "set depth in the panel (stored in plugin data, not the note)", 
 });
 
 // ── Reading ──
-await step("5", "type [[term]]%%definition%%: concept name, atomic note, cards in Co-reader::General", async () => {
+await step("5", "type [[term]]%%definition%%: concept name, atomic note, cards in Anamnesis::General", async () => {
   await mark(ob, "social determination of technology", "definition");
   const note = `${ATOMIC}/SocialDeterminationTechnology.md`;
   await waitFor(ob, `return !!app.vault.getAbstractFileByPath(arg);`, 60000, note);
   await waitFor(ob, `const f = app.metadataCache.getFileCache(app.vault.getAbstractFileByPath(arg))?.frontmatter; return f?.["anki-ids"]?.length ? 1 : 0;`, 90000, note);
   const f = await fm(ob, note);
   const line = await lineWith(ob, "SocialDeterminationTechnology|");
-  const ids = await anki<number[]>("findNotes", { query: `"deck:Co-reader::General" tag:coreader::kind::definition` });
+  const ids = await anki<number[]>("findNotes", { query: `"deck:Anamnesis::General" tag:anamnesis::kind::definition` });
   assert(line?.includes("[[SocialDeterminationTechnology|social determination of technology]]%%definition%%"), `link: ${line}`);
   assert(ids.length >= 1, "no cards in Anki");
   return `link renamed; note kind=${f.kind} source=${JSON.stringify(f.source)} anki-ids=${JSON.stringify(f["anki-ids"])}; ${ids.length} cards in deck`;
@@ -187,10 +183,10 @@ await step("8", "blocked cards and card-less kinds are listed in the panel with 
 
 await step("9", "edge: link to an existing note makes no note and no cards", async () => {
   await idle(ob);
-  const n0 = (await coreaderNotes()).length;
+  const n0 = (await anamnesisNotes()).length;
   await typeAfter(ob, "In what follows I shall offer outlines", " See [[SocialDeterminationTechnology]]%%definition%% again.");
   const it = await waitFor<{ text: string }>(ob, `${P} return p.store.items.find(i => i.type === "info" && /existing note/.test(i.text)) ?? null;`, 10000);
-  assert((await coreaderNotes()).length === n0, "cards were pushed");
+  assert((await anamnesisNotes()).length === n0, "cards were pushed");
   return it.text;
 });
 
@@ -212,7 +208,7 @@ await step("11", "write %% question? %% at Guess first: MCQ in the panel, pick, 
   assert(a.mcq, `no MCQ: status ${a.status} ${a.text?.slice(0, 120)}`);
   await ob.page.screenshot({ path: `${OUT}mcq.png` });
   const wrong = a.mcq!.options.findIndex((o) => !o.correct);
-  await ob.page.locator(`.workspace-leaf-content[data-type="coreader-panel"] .coreader-option`).nth(wrong).click();
+  await ob.page.locator(`.workspace-leaf-content[data-type="anamnesis-panel"] .anamnesis-option`).nth(wrong).click();
   await waitFor(ob, `${P} const i = p.store.items.find(i => i.type === "answer"); return i?.picked !== null ? 1 : 0;`, 5000);
   await ob.page.screenshot({ path: `${OUT}mcq-answer.png` });
   const picks = await ob.ev<Record<string, string[]>>(`${P} return p.data.picks;`);
@@ -272,11 +268,11 @@ await step("14b", "a mark under the cursor acts once the cursor moves away, with
 });
 
 // ── Finish ──
-await step("15", "finish the source: recall card due tomorrow in Co-reader::General", async () => {
+await step("15", "finish the source: recall card due tomorrow in Anamnesis::General", async () => {
   await idle(ob);
   await panelButton(ob, "Finish reading").click();
   await waitFor(ob, `${P} return p.store.header.finished ? 1 : 0;`, 120000);
-  const due = await anki<number[]>("findCards", { query: `tag:coreader::recall "deck:Co-reader::General" prop:due=1` });
+  const due = await anki<number[]>("findCards", { query: `tag:anamnesis::recall "deck:Anamnesis::General" prop:due=1` });
   const f = await fm(ob, WINNER);
   const rec = await ob.ev<Record<string, { ideas: unknown[] }>>(`${P} return p.data.recall;`);
   const r = Object.values(rec)[0];
@@ -296,9 +292,9 @@ await step("18", "stats read on demand (Refresh Anki stats); nothing to show bef
 await step("22", "stats view opens on command and waits for 10 reviews", async () => {
   await ob.ev(`await app.commands.executeCommandById("aieduc-annotate:open-stats"); return 1;`);
   await sleep(1500);
-  const text = await ob.ev<string>(`return document.querySelector('.workspace-leaf-content[data-type="coreader-stats"]')?.textContent ?? "";`);
+  const text = await ob.ev<string>(`return document.querySelector('.workspace-leaf-content[data-type="anamnesis-stats"]')?.textContent ?? "";`);
   await ob.page.screenshot({ path: `${OUT}stats-view.png` });
-  await ob.ev(`app.workspace.getLeavesOfType("coreader-stats").forEach(l => l.detach()); return 1;`);
+  await ob.ev(`app.workspace.getLeavesOfType("anamnesis-stats").forEach(l => l.detach()); return 1;`);
   assert(/10 reviews/.test(text), `stats view text: ${text.slice(0, 120)}`);
   return text.trim().slice(0, 100);
 });
@@ -314,14 +310,14 @@ await step("2b", "video source: media binding, channel/date guesses, Explain dep
 });
 
 // ── Safety ──
-await step("S", "nothing outside the coreader tag changed", async () => {
-  const after = await nonCoreaderBaseline();
-  assert(after.count === before.count && after.modSum === before.modSum, `non-coreader notes ${before.count}/${before.modSum} -> ${after.count}/${after.modSum}`);
-  return `non-coreader notes: ${after.count}, mod sum unchanged`;
+await step("S", "nothing outside the anamnesis tag changed", async () => {
+  const after = await nonAnamnesisBaseline();
+  assert(after.count === before.count && after.modSum === before.modSum, `non-anamnesis notes ${before.count}/${before.modSum} -> ${after.count}/${after.modSum}`);
+  return `non-anamnesis notes: ${after.count}, mod sum unchanged`;
 });
 
-const created = (await coreaderNotes()).filter((id) => !startNotes.has(id));
-log(`created ${created.length} coreader notes in Anki this run`);
+const created = (await anamnesisNotes()).filter((id) => !startNotes.has(id));
+log(`created ${created.length} anamnesis notes in Anki this run`);
 if (!process.env.KEEP_CARDS) {
   const r = await undoPush(anki, created);
   log(`cleanup: deleted ${r.deleted.length}, kept ${r.kept.length} (studied)`);

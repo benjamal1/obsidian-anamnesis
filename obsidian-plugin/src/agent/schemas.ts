@@ -3,6 +3,7 @@ import {
   type CardDraft,
   type CardsReply,
   type ConnectionOption,
+  type FigureContext,
   type GuessReply,
   type Idea,
   type KindGuess,
@@ -36,9 +37,6 @@ export interface NewAngle {
   lens: Lens;
 }
 
-/** Condensed PascalCase parts joined by hyphens, e.g. `Moses-LowBridges`. */
-export const NOTE_NAME = /^[A-Z0-9][A-Za-z0-9]*(-[A-Za-z0-9]+)*$/;
-
 // ── JSON Schemas (passed to omp --output-schema) ─────────────────────────────
 
 type Json = Record<string, unknown>;
@@ -55,7 +53,9 @@ const list = (items: Json): Json => ({ type: "array", items });
 const CARD = obj({ id: STR, text: STR, extra: STR });
 
 export const KIND_GUESS_SCHEMA = obj({ kind: KIND, reason: STR });
-export const NOTE_DRAFT_SCHEMA = obj({ name: STR, h1: STR, body: STR });
+export const NOTE_DRAFT_SCHEMA = obj({ h1: STR, body: STR });
+/** `boundaries` is "" when the source gives no limit. */
+export const FIGURE_CONTEXT_SCHEMA = obj({ abstract: STR, lines: list(STR), quote: STR, boundaries: STR });
 /** `imageOcclusionHint` is "" when there is none. */
 export const CARDS_SCHEMA = obj({ cards: list(CARD), imageOcclusionHint: STR });
 /** Direct answers leave `stem` "" and `options` empty. */
@@ -128,9 +128,18 @@ export function validateKindGuess(x: unknown): KindGuess {
 
 export function validateNoteDraft(x: unknown): NoteDraft {
   const o = record(x, "reply");
-  const name = str(o, "name");
-  if (!NOTE_NAME.test(name)) fail(`name "${name}" is not condensed PascalCase parts joined by hyphens`);
-  return { name, h1: str(o, "h1"), body: str(o, "body") };
+  const h1 = str(o, "h1").trim();
+  if (!h1) fail("h1 is empty");
+  return { h1, body: str(o, "body") };
+}
+
+export function validateFigureContext(x: unknown): FigureContext {
+  const o = record(x, "reply");
+  const lines = items(o, "lines").map((l) => {
+    if (typeof l !== "string") fail("lines holds a value that is not a string");
+    return l;
+  });
+  return { abstract: str(o, "abstract"), lines, quote: str(o, "quote"), boundaries: str(o, "boundaries") };
 }
 
 export function validateCardsReply(x: unknown): CardsReply {

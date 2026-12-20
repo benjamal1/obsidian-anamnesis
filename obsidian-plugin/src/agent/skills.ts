@@ -1,15 +1,13 @@
-import answer from "../../skills/coreader-answer/SKILL.md" with { type: "text" };
-import cards from "../../skills/coreader-cards/SKILL.md" with { type: "text" };
-import connections from "../../skills/coreader-connections/SKILL.md" with { type: "text" };
-import recall from "../../skills/coreader-recall/SKILL.md" with { type: "text" };
-import vaultStandards from "../../skills/coreader-vault-standards/SKILL.md" with { type: "text" };
+import answer from "../../skills/tutor/SKILL.md" with { type: "text" };
+import cards from "../../skills/card-writer/SKILL.md" with { type: "text" };
+import connections from "../../skills/connection-finder/SKILL.md" with { type: "text" };
+import vaultStandards from "../../skills/librarian/SKILL.md" with { type: "text" };
 
 const FULL = {
-  "coreader-answer": answer,
-  "coreader-cards": cards,
-  "coreader-connections": connections,
-  "coreader-recall": recall,
-  "coreader-vault-standards": vaultStandards,
+  "tutor": answer,
+  "card-writer": cards,
+  "connection-finder": connections,
+  "librarian": vaultStandards,
 } as const;
 
 export type SkillName = keyof typeof FULL;
@@ -22,10 +20,3 @@ export function skillBody(text: string): string {
 export const SKILLS = Object.fromEntries(
   Object.entries(FULL).map(([name, text]) => [name, skillBody(text)]),
 ) as Record<SkillName, string>;
-
-/** Files for the "Install packaged skills" command; `path` is relative to the vault root. */
-export const SKILL_FILES: { name: SkillName; path: string; text: string }[] = Object.entries(FULL).map(([name, text]) => ({
-  name: name as SkillName,
-  path: `.agents/skills/${name}/SKILL.md`,
-  text,
-}));

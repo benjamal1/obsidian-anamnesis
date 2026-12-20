@@ -3,7 +3,7 @@ import { ideaListPrompt, newAnglePrompt, recallBack } from "../agent/prompts";
 import { runCall } from "../agent/run";
 import { AnkiClosedError } from "../anki/connect";
 import { gateCards } from "../anki/gate";
-import { isCoreaderDeck } from "../anki/guard";
+import { isAnamnesisDeck } from "../anki/guard";
 import { findById, pushCards, pushRecallCard, undoPush, type RecallInput } from "../anki/push";
 import { readStats, statusLine } from "../anki/stats";
 import { KINDS, normalizeKind } from "../core/kinds";
@@ -225,7 +225,7 @@ async function confirmIdeas(ctx: Ctx, sourcePath: string, ideas: Idea[]): Promis
   return linked;
 }
 
-/** A term card with 2+ lapses or a last Again: offer one card from another angle; the old card is never touched. */
+/** A term card with 2+ lapses: offer one card from another angle, once per card; the old card is never touched. */
 async function offerNewAngles(ctx: Ctx, weak: WeakCard[]) {
   const notesOffered = new Set<string>();
   for (const w of weak) {
@@ -253,7 +253,7 @@ async function offerNewAngles(ctx: Ctx, weak: WeakCard[]) {
       if (!gate.ok.length) continue;
       const id = `angle:${w.ankiId}`;
       // The new card goes where the weak card lives now.
-      const deck = w.deckName && isCoreaderDeck(w.deckName) ? w.deckName : sourceInfo(ctx, note).deck;
+      const deck = w.deckName && isAnamnesisDeck(w.deckName) ? w.deckName : sourceInfo(ctx, note).deck;
       ctx.store.upsert({
         id,
         type: "new-angle",

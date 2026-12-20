@@ -40,7 +40,7 @@ writeFileSync(
   `${DEMO}index.html`,
   `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Co-reader demo review</title>
+<title>Anamnesis demo review</title>
 <style>
   :root { color-scheme: light dark; --ink: #1a1d21; --muted: #5b6270; --line: #e3e5ea; --bg: #faf9f6; --accent: #6b4fd8; }
   @media (prefers-color-scheme: dark) { :root { --ink: #e8e8ec; --muted: #a3a7b3; --line: #33363d; --bg: #1c1d21; --accent: #b8a4ff; } }
@@ -61,12 +61,12 @@ writeFileSync(
   @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
 </style></head>
 <body><main>
-<h1>Co-reader demo</h1>
-<p class="lead">The agent plays the reader in real Obsidian (the test vault), with real agent calls and your real Anki (Co-reader deck only). Recorded ${esc(data.recordedAt.slice(0, 16).replace("T", " "))} UTC${data.dry ? " (dry run: Anki grades were faked)" : ""}. Main video ${mmss(data.main.length)}. Pin a comment on any scene or clip with the panel at the bottom right.</p>
+<h1>Anamnesis demo</h1>
+<p class="lead">The agent plays the reader in real Obsidian (the test vault), with real agent calls and your real Anki (Anamnesis deck only). Recorded ${esc(data.recordedAt.slice(0, 16).replace("T", " "))} UTC${data.dry ? " (dry run: Anki grades were faked)" : ""}. Main video ${mmss(data.main.length)}. Pin a comment on any scene or clip with the panel at the bottom right.</p>
 <div class="player" data-comments-anchor="player" data-comments-label="Main video"><video id="main" controls preload="metadata" src="${data.main.file}"></video></div>
 ${sceneHtml}
 <h3>Versions to pick from</h3>
-<p class="lead">Each pair is a setting under Settings, Co-reader, Versions. Say which one feels right.</p>
+<p class="lead">Each pair is a setting under Settings, Anamnesis, Versions. Say which one feels right.</p>
 ${clipHtml}
 </main>
 <script>

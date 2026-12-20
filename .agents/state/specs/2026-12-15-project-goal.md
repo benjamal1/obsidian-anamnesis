@@ -1,4 +1,4 @@
-# Project goal: Co-reader
+# Project goal: Anamnesis
 
 **Date**: 2026-12-15
 **Status**: Draft for Benjamin's review
@@ -30,12 +30,12 @@ This project has two pairs of roles. Keep them apart.
 
 | Pair | Who | Where it matters |
 |---|---|---|
-| In the tool | The reader and the co-reader agent | What the plugin does. The report's "AI integration" section. |
+| In the tool | The reader and Anamnesis agent | What the plugin does. The report's "AI integration" section. |
 | In building the tool | Benjamin and the coding agent | How specs, code and decisions get made. The reflection and the AI Methods Note. |
 
-### 2a. In the tool: reader and co-reader
+### 2a. In the tool: reader and Anamnesis
 
-|  | Reader (Benjamin) | Co-reader agent |
+|  | Reader (Benjamin) | Anamnesis agent |
 | --- | --- | --- |
 | Owns | What matters: which phrases to link and label, which questions to ask | Setup: checking the vault, classifying, naming, drafting, formatting, writing cards |
 | Never gives away | Choosing what matters, and doing the recall | Control of the vault: the reader can see, redirect or undo what the agent changes |
@@ -73,12 +73,12 @@ The agent cannot take a source all the way to notes and cards on its own: the re
 
 ## 3. How feature specs work
 
-Feature specs will be less constrained than the Dec 2 co-reader spec. Each one gives the coding agent room to work. Each spec has these parts:
+Feature specs will be less constrained than the Dec 2 Anamnesis spec. Each one gives the coding agent room to work. Each spec has these parts:
 
 | Part | Written by | Says |
 | --- | --- | --- |
 | Intent | Benjamin | Why the feature exists and what the reader should experience |
-| Reader and agent roles | Both | What the reader keeps, what the co-reader does (section 2a applied to this feature) |
+| Reader and agent roles | Both | What the reader keeps, what Anamnesis does (section 2a applied to this feature) |
 | Important decisions | Benjamin | The decisions that must hold, each with its reason |
 | Open to the agent | Benjamin | Choices the coding agent makes and records, such as model, prompts, UI layout |
 | Open questions | Agent | The information Benjamin needs to decide; discussed until he rules or hands it back |
@@ -160,7 +160,7 @@ Decided 2026-12-15 (delegated to the agent, revised after Benjamin asked why rec
 - Back: the agent's list of the source's ideas, with my links marked. I check myself against the list, then grade the card.
 - Term cards go to Anki right away, as in 4.4.
 - AnkiConnect sets the recall card due tomorrow with `setDueDate` (`days: "1!"`). The recall card stays in Anki after use, so its review history is kept.
-- Every pushed card is tagged with its source and kind (`coreader::src::<source>`, `coreader::kind::<kind>`), so the agent can read stats per source and per kind with `findCards`, `cardsInfo` and `getReviewsOfCards`.
+- Every pushed card is tagged with its source and kind (`anamnesis::src::<source>`, `anamnesis::kind::<kind>`), so the agent can read stats per source and per kind with `findCards`, `cardsInfo` and `getReviewsOfCards`.
 - Anki stores only the button I pressed, not which idea I missed. If I grade a recall card Again or Hard, the panel lists the ideas from that source I did not link. I confirm or skip each one. Confirm adds the link to the source note and pushes a term card.
 - A term card with 2 or more lapses, or whose last review was Again, flags its Atomic note as weak. The agent offers one new card from another angle, and I confirm it. It never edits the old card.
 - The agent reads stats when Obsidian starts and when I open a source note, at most once per Anki day. If Anki is closed, it stays silent.
@@ -177,7 +177,7 @@ Card plan:
 
 - The packaged card skill is built from rules and scripts I already have: `~/agent-config/skills/active-teaching/references/cards.md` and `~/agent-config/skills/anki/scripts/`. The vault `anki` skill and `cloze_store.py` are not packaged; their quality rules move in.
 - With no confirm step, the push script blocks bad cards in code (two deletions in one card, yes/no answers, prompts over 30 words, missing tags, more cards than the kind allows). Blocked cards show in the panel with the reason.
-- Cards are tagged `coreader::src::<source>`, `coreader::kind::<kind>` and `anki-id::`. A card with reps above 0 is never updated.
+- Cards are tagged `anamnesis::src::<source>`, `anamnesis::kind::<kind>` and `anki-id::`. A card with reps above 0 is never updated.
 - Cards per kind: claim 2 to 4, argument 2 to 3, definition 1 to 3, person 1 to 2, diagram 0 (an Image Occlusion hint only).
 - Code changes the build needs: the push script checks reps before any update, and it supports a Basic card for the source recall card.
 - Research: `.agents/state/research/2026-12-15-anki-card-plan.md`.

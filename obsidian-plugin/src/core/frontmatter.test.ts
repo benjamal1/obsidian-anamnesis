@@ -18,9 +18,9 @@ describe("courseOf and deckFor", () => {
     expect(courseOf({})).toBeNull();
   });
   test("deck: course, else first topic tag, else General", () => {
-    expect(deckFor({ course: "EDUC1485" }, ["sts"])).toBe("Co-reader::EDUC1485");
-    expect(deckFor({}, ["#coreader", "technology/Political Philosophy"])).toBe("Co-reader::political-philosophy");
-    expect(deckFor({}, [])).toBe("Co-reader::General");
+    expect(deckFor({ course: "EDUC1485" }, ["sts"])).toBe("Anamnesis::EDUC1485");
+    expect(deckFor({}, ["#anamnesis", "technology/Political Philosophy"])).toBe("Anamnesis::political-philosophy");
+    expect(deckFor({}, [])).toBe("Anamnesis::General");
   });
 });
 
@@ -114,7 +114,7 @@ describe("atomicFrontmatter", () => {
     const fm = atomicFrontmatter({ ...input, kind: null, heading: null, tags: [] });
     expect("kind" in fm).toBe(false);
     expect(fm.source).toEqual(["[[Winner1980]]"]);
-    expect(fm.tags).toEqual(["coreader"]);
+    expect(fm.tags).toEqual(["anamnesis"]);
   });
 });
 
