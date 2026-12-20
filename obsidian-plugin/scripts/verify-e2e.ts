@@ -8,7 +8,10 @@ import { guarded, isAnamnesisDeck } from "../src/anki/guard";
 import { undoPush } from "../src/anki/push";
 import { tagSlug } from "../src/core/slug";
 import { checkTitles, printTitles } from "./e2e-titles";
-import { connect, focusMain, openNote, PORT, reloadPlugin, sleep, typeLikeReader, VAULT, waitFor } from "./ob";
+import { Database } from "bun:sqlite";
+import { existsSync, readdirSync } from "fs";
+import type { Page } from "playwright-core";
+import { connect, focusMain, openNote, PORT, reloadPlugin, sleep, typeLikeReader, VAULT, waitFor, type Ob } from "./ob";
 
 const rawAnki = makeAnki(async (body) => {
   const r = await fetch("http://127.0.0.1:8765", { method: "POST", body, headers: { "Content-Type": "application/json" } });
@@ -22,6 +25,13 @@ const TMP_DIAG = "ImageProcessingCV/_e2e_diag.md";
 const TMP_BR = "EDUC1485/_e2e_branches.md";
 // No class yet, so opening it does not auto-fill; "transcript" in the name is the rule that picks its role.
 const TMP_PICK = "EDUC1485/_e2e_pick_transcript.md";
+const TMP_MEM_A = "EDUC1485/_e2e_memory_a.md";
+const TMP_MEM_B = "EDUC1485/_e2e_memory_b.md";
+/** A word only the first memory chat sees; the second chat can know it only from Mnemopi. */
+const MEM_WORD = `Quillfern${Date.now() % 100000}`;
+const MEM_BANKS = `${homedir()}/.anamnesis/omp-agent/memories/mnemopi/banks`;
+/** Nothing listens here, so AnkiConnect at this address looks like a closed Anki. */
+const CLOSED_ANKI = "http://127.0.0.1:9";
 
 const createdVaultPaths: string[] = [TMP_SRC, TMP_FILL, TMP_DIAG];
 // Every card the app pushes for a source carries `anamnesis::src::<slug of the file name>`.
@@ -50,6 +60,67 @@ function agentIsolation(): { ok: boolean; detail: string } {
   const cfg = readFileSync(`${agentDir}/config.yml`, "utf8");
   if (!/backend:\s*mnemopi/.test(cfg) || !/scoping:\s*per-project/.test(cfg)) return { ok: false, detail: `config.yml lacks mnemopi per-project: ${cfg}` };
   return { ok: true, detail: `chat omp pid ${chats[0].pid} runs with PI_CODING_AGENT_DIR=${agentDir}; config.yml memory backend mnemopi, scoping per-project` };
+}
+
+/** Mnemopi memories that hold `word`, across every bank of Anamnesis's omp; `forget` deletes them with their embeddings and annotations. */
+function memoriesWith(word: string, forget = false): number {
+  if (!existsSync(MEM_BANKS)) return 0;
+  let n = 0;
+  for (const bank of readdirSync(MEM_BANKS)) {
+    const db = new Database(`${MEM_BANKS}/${bank}/mnemopi.db`, { readonly: !forget });
+    try {
+      db.exec("PRAGMA busy_timeout = 5000");
+      const ids = db.query<{ id: string }, [string]>("SELECT id FROM working_memory WHERE content LIKE ?").all(`%${word}%`).map((r) => r.id);
+      n += ids.length;
+      if (forget) {
+        for (const id of ids) {
+          db.query("DELETE FROM annotations WHERE memory_id = ?").run(id);
+          db.query("DELETE FROM memory_embeddings WHERE memory_id = ?").run(id);
+          db.query("DELETE FROM working_memory WHERE id = ?").run(id);
+        }
+        db.query("DELETE FROM episodic_memory WHERE content LIKE ?").run(`%${word}%`);
+      }
+    } finally {
+      db.close();
+    }
+  }
+  return n;
+}
+
+/** Opens Anamnesis's settings tab the way the reader does; Obsidian shows settings in a popout window, returned here. */
+async function openSettings(ob: Ob): Promise<Page> {
+  await ob.ev(`app.setting.open(); app.setting.openTabById("aieduc-annotate"); return 1;`);
+  for (let i = 0; i < 20; i++) {
+    for (const page of ob.browser.contexts().flatMap((c) => c.pages())) {
+      if (await page.locator(".setting-item-name", { hasText: /^omp path$/ }).isVisible().catch(() => false)) return page;
+    }
+    await sleep(250);
+  }
+  throw new Error("Anamnesis settings tab did not open");
+}
+
+const settingRow = (page: Page, name: string) =>
+  page.locator(".setting-item").filter({ has: page.locator(".setting-item-name", { hasText: new RegExp(`^${name}$`) }) });
+
+/** Clicks the Test button of a settings row and returns the Notice it shows, in the settings window or the main one. */
+async function settingsTest(ob: Ob, page: Page, name: string): Promise<string> {
+  type W = Window & { __settingsNotices?: string[]; __settingsObs?: MutationObserver };
+  await page.evaluate(() => {
+    const w = window as W;
+    w.__settingsNotices = [];
+    w.__settingsObs ??= new MutationObserver((ms) => {
+      for (const m of ms) for (const n of m.addedNodes) if ((n as HTMLElement).classList?.contains("notice")) w.__settingsNotices!.push(n.textContent ?? "");
+    });
+    w.__settingsObs.observe(document.body, { childList: true, subtree: true });
+  });
+  const seen = await ob.ev<number>(`return window.__e2eNotices.length;`);
+  await settingRow(page, name).getByRole("button", { name: "Test" }).click();
+  for (const t0 = Date.now(); Date.now() - t0 < 60000; await sleep(300)) {
+    const here = await page.evaluate(() => (window as W).__settingsNotices?.[0] ?? null);
+    const main = await ob.ev<string | null>(`return window.__e2eNotices.slice(arg)[0] ?? null;`, seen);
+    if (here ?? main) return (here ?? main)!;
+  }
+  throw new Error(`no Notice after the ${name} Test button`);
 }
 
 /** Mod time of every note and card outside the `anamnesis` tag: a review, edit, move or delete changes one. */
@@ -114,6 +185,18 @@ async function main() {
       throw new Error(`1a/1e FAIL: connections command still registered: ${JSON.stringify(setup.cmds)}`);
     }
     console.log(`PASS 1a: plugins loaded (${setup.fcClasses} Fileclasses), ${setup.cmds.length} commands, 0 connection commands`);
+
+    // ── 1a. Settings: each Test button, clicked in the real settings tab, says the part works ──
+    const settings = await openSettings(ob);
+    const tests = { omp: await settingsTest(ob, settings, "omp path"), anki: await settingsTest(ob, settings, "Anki"), fileclass: await settingsTest(ob, settings, "Fileclass") };
+    await ob.ev(`app.setting.close(); return 1;`);
+    const testProblems = [
+      tests.omp !== "omp works (isolated runtime + auth verified)." && `omp: "${tests.omp}"`,
+      !/^AnkiConnect works \(version \d+\)\.$/.test(tests.anki) && `Anki: "${tests.anki}"`,
+      tests.fileclass !== `Fileclass works (${setup.fcClasses} classes loaded).` && `Fileclass: "${tests.fileclass}"`,
+    ].filter(Boolean);
+    if (testProblems.length) throw new Error(`1a settings FAIL: ${testProblems.join("; ")}`);
+    console.log(`PASS 1a settings: Test buttons say "${tests.omp}" / "${tests.anki}" / "${tests.fileclass}"`);
 
     // ── 1b. Fill properties + Reading context brief ──────────────────────────
     await ob.ev(`
@@ -215,7 +298,7 @@ async function main() {
         return JSON.stringify(fm?.source ?? "").includes("_e2e_source");
       }).map(f => f.path);
       return files.length >= 2 ? files : null;
-    `, 40000);
+    `, 60000); // two marks named in turn, each may ask once more for a title that failed its check
     createdVaultPaths.push(...createdAtomics);
 
     // Verify both Atomic notes started EMPTY and NO cards pushed yet
@@ -494,6 +577,38 @@ async function main() {
     await ob.ev(`const p = app.plugins.plugins["aieduc-annotate"]; p.data.settings.maxParallelChats = 3; await p.saveData(p.data); return 1;`);
     console.log(`PASS 1d cap: cap 1 kept 1 chat open and 1 waiting ("${capped.next}"); /exit opened the waiting bare ^{question} chat on "${bare.slice(0, 50)}"; closing the source tab closed it`);
 
+    // ── 1d. Memory across chats: a word only the first chat saw comes back in a later, separate chat on another note ──
+    const memNote = (p: string, line: string) => ob.ev(`
+      const old = app.vault.getAbstractFileByPath(arg.p); if (old) await app.vault.delete(old);
+      await app.vault.create(arg.p, "---\\nfileClass:\\n  - reading\\n  - article\\ntitle: e2e-memory\\ndate: 2026-12-20\\nnote-author:\\n  - me\\ncourse: EDUC1485\\n---\\n# Planetary Motion\\n\\n" + arg.line + "\\n");
+      return 1;
+    `, { p, line });
+    const memChat = async (p: string) => {
+      await sleep(1500);
+      await openNote(ob, p);
+      await ob.ev(`const ed = app.workspace.activeEditor.editor; const i = ed.lastLine() - 1; ed.replaceRange("^{question}", { line: i, ch: ed.getLine(i).length }); ed.setCursor({ line: 0, ch: 0 }); return 1;`);
+      await waitFor(ob, `const v = app.workspace.getLeavesOfType("anamnesis-chat")[0]?.view; return v?.turns?.length >= 1 && !v.busy;`, 90000);
+    };
+    const memExit = async () => {
+      await ob.ev(`void app.workspace.getLeavesOfType("anamnesis-chat")[0].view.handleInput("/exit"); return 1;`);
+      await waitFor(ob, `return app.workspace.getLeavesOfType("anamnesis-chat").length === 0;`, 10000);
+    };
+    createdVaultPaths.push(TMP_MEM_A, TMP_MEM_B);
+    await memNote(TMP_MEM_A, `Kepler called the equal-areas pattern the ${MEM_WORD} rule.`);
+    await memNote(TMP_MEM_B, "Kepler showed that a planet moves faster when it is closer to the sun.");
+    await memChat(TMP_MEM_A);
+    await memExit();
+    const t0 = Date.now();
+    while (!memoriesWith(MEM_WORD) && Date.now() - t0 < 60000) await sleep(2000);
+    if (!memoriesWith(MEM_WORD)) throw new Error(`1d memory FAIL: the first chat's turn with ${MEM_WORD} was not saved in Mnemopi within 60 s`);
+    await memChat(TMP_MEM_B);
+    const memTurns = await ob.ev<number>(`return app.workspace.getLeavesOfType("anamnesis-chat")[0].view.turns.length;`);
+    await ob.ev(`void app.workspace.getLeavesOfType("anamnesis-chat")[0].view.handleInput("In an earlier session we discussed Kepler. What name did Kepler give the equal-areas pattern?"); return 1;`);
+    const recalled = await waitFor<string>(ob, `const v = app.workspace.getLeavesOfType("anamnesis-chat")[0]?.view; return v && v.turns.length >= arg + 2 && !v.busy ? v.turns[v.turns.length - 1].text : null;`, 90000, memTurns);
+    await memExit();
+    if (!recalled.includes(MEM_WORD)) throw new Error(`1d memory FAIL: the second chat did not recall ${MEM_WORD}: ${recalled.slice(0, 300)}`);
+    console.log(`PASS 1d memory across chats: chat 1 on ${TMP_MEM_A} saw ${MEM_WORD}; Mnemopi saved it; chat 2 on ${TMP_MEM_B} answered "${recalled.slice(0, 90).replace(/\n/g, " ")}…"`);
+
     // ── 1f. Finish reading -> judge -> keep-by-default list -> Anki push ─────
     await openNote(ob, TMP_SRC);
     await ob.ev(`app.commands.executeCommandById("aieduc-annotate:open-panel"); return 1;`);
@@ -534,7 +649,34 @@ async function main() {
     const panel = ob.page.locator(`.workspace-leaf-content[data-type="anamnesis-panel"]`);
     await panel.locator(".anamnesis-wrapup-card").nth(wrapup.cards.indexOf(skipped)).getByRole("button", { name: "Skip" }).click();
     const keptCount = wrapup.cards.length - 1;
+    // Spec 1f "Anki open? no: cards wait, nothing is lost". Anki stays open; the plugin's AnkiConnect address points at a closed port.
+    const closedSettings = await openSettings(ob);
+    await settingRow(closedSettings, "Anki").locator("input[type=text]").fill(CLOSED_ANKI);
+    const closedNotice = await settingsTest(ob, closedSettings, "Anki");
+    await ob.ev(`app.setting.close(); return 1;`);
     await panel.getByRole("button", { name: `Push ${keptCount} card${keptCount === 1 ? "" : "s"} to Anki` }).click();
+    const waiting = await waitFor<{ cards: number; recall: number; told: string }>(ob, `
+      const p = app.plugins.plugins["aieduc-annotate"];
+      if (p.store.header.busy || !p.data.pendingRecall.length) return null;
+      return { cards: p.data.pending.reduce((n, j) => n + j.cards.length, 0), recall: p.data.pendingRecall.length, told: p.store.items.filter(i => i.id === "anki-closed" || i.id === "finish-err").map(i => i.text).join(" | ") };
+    `, 30000);
+    const inAnkiWhileClosed = (await anki<number[]>("findNotes", { query: `tag:${SRC_TAG}` })).length;
+    const waitProblems = [
+      closedNotice !== "Anki is closed. Open Anki with AnkiConnect installed." && `Anki Test said "${closedNotice}"`,
+      waiting.cards !== keptCount - 1 && `${waiting.cards} of ${keptCount - 1} cards waiting`,
+      waiting.recall !== 1 && `${waiting.recall} recall cards waiting`,
+      !waiting.told.includes("Anki is closed") && `reader not told: "${waiting.told}"`,
+      inAnkiWhileClosed && `${inAnkiWhileClosed} notes reached Anki while it looked closed`,
+    ].filter(Boolean);
+    if (waitProblems.length) throw new Error(`1f cards wait FAIL: ${waitProblems.join("; ")}`);
+    // Anki "opens again": restore the address, then a stats refresh pushes what waited.
+    const openSettingsPage = await openSettings(ob);
+    await settingRow(openSettingsPage, "Anki").locator("input[type=text]").fill("http://127.0.0.1:8765");
+    const openNotice = await settingsTest(ob, openSettingsPage, "Anki");
+    await ob.ev(`app.setting.close(); return 1;`);
+    await ob.ev(`app.commands.executeCommandById("aieduc-annotate:refresh-stats"); return 1;`);
+    await waitFor<boolean>(ob, `const p = app.plugins.plugins["aieduc-annotate"]; return !p.data.pending.length && !p.data.pendingRecall.length;`, 60000);
+    console.log(`PASS 1f cards wait: with AnkiConnect unreachable ("${closedNotice}") ${waiting.cards} cards and ${waiting.recall} recall card waited, 0 reached Anki, panel said "${waiting.told}"; address restored ("${openNotice}"), Refresh Anki stats pushed them`);
     // Every kept card reaches Anki, the reading's Revisit card included; the skipped one does not.
     const anamnesisIds = await waitFor<number[]>(ob, `
       const anki = app.plugins.plugins["aieduc-annotate"].ctx.anki;
@@ -574,10 +716,79 @@ async function main() {
     const eduRevCfg = await anki<{ id: number; name: string }>("getDeckConfig", { deck: "Anamnesis::EDUC1485::Revisit" });
     if (cvRevCfg.id !== eduRevCfg.id) throw new Error(`1f FAIL: Revisit presets differ by course: ${cvRevCfg.name}#${cvRevCfg.id} vs ${eduRevCfg.name}#${eduRevCfg.id}`);
     console.log(`PASS 1f shared preset: diagram note gave no card ("${diagList.hints[0].slice(0, 60)}"); ImageProcessingCV and EDUC1485 Revisit decks share preset #${cvRevCfg.id} "${cvRevCfg.name}"`);
+
+    // ── 1f. Reviews: a missed reading Revisit card opens the misses list; a Memorize card with 2 lapses gets one new-angle card ──
+    // Real answers on cards this run pushed (their review-log rows outlive the cards; approved).
+    const [recallCard] = await anki<number[]>("findCards", { query: `tag:${SRC_TAG} tag:anamnesis::recall` });
+    await rawAnki("answerCards", { answers: [{ cardId: recallCard, ease: 1 }] });
+    const memorizeCards = await anki<{ cardId: number; tags?: string[] }[]>("cardsInfo", {
+      cards: await anki<number[]>("findCards", { query: `tag:${SRC_TAG} "deck:Anamnesis::EDUC1485" -"deck:Anamnesis::EDUC1485::*" -tag:anamnesis::recall` }),
+    });
+    const weak = memorizeCards[0];
+    if (!weak) throw new Error("1f reviews FAIL: no Memorize card from this run in Anamnesis::EDUC1485");
+    // Easy graduates the new card to review; Again from review is a lapse; Easy brings it back from relearning.
+    for (const ease of [4, 1, 4, 1]) await rawAnki("answerCards", { answers: [{ cardId: weak.cardId, ease }] });
+    const [weakInfo] = await anki<{ lapses: number; note: number }[]>("cardsInfo", { cards: [weak.cardId] });
+    const weakTags = (await anki<{ tags: string[] }[]>("notesInfo", { notes: [weakInfo.note] }))[0].tags;
+    const weakAnkiId = weakTags.find((t) => t.startsWith("anki-id::"))!.slice("anki-id::".length);
+    if (weakInfo.lapses !== 2) throw new Error(`1f reviews FAIL: the Memorize card has ${weakInfo.lapses} lapses after Easy, Again, Easy, Again`);
+    await openNote(ob, TMP_SRC);
+    await ob.ev(`app.commands.executeCommandById("aieduc-annotate:open-panel"); return 1;`);
+    await ob.ev(`app.commands.executeCommandById("aieduc-annotate:refresh-stats"); return 1;`);
+    type Miss = { term: string; kind: string; linked: boolean };
+    const misses = await waitFor<{ grade: number; ideas: Miss[]; links: string[] }>(ob, `
+      const item = app.plugins.plugins["aieduc-annotate"].store.items.find(i => i.id === "misses:" + arg);
+      const f = app.vault.getAbstractFileByPath(arg);
+      return item ? { grade: item.grade, ideas: item.ideas.map(x => ({ term: x.term, kind: x.kind, linked: !!x.linked })), links: (app.metadataCache.getFileCache(f)?.links ?? []).map(l => (l.displayText ?? l.link).toLowerCase()) } : null;
+    `, 60000, TMP_SRC);
+    const linkedMiss = misses.ideas.filter((i) => i.linked || misses.links.includes(i.term.toLowerCase()));
+    if (misses.grade !== 1 || !misses.ideas.length || linkedMiss.length) throw new Error(`1f misses FAIL: ${JSON.stringify(misses)}`);
+    // Confirm the first idea: it becomes a [[term]]^{kind} mark in the source; skip the rest.
+    const first = misses.ideas[0];
+    const missesEl = panel.locator(".anamnesis-misses");
+    await missesEl.getByRole("button", { name: "Add link and card" }).click();
+    for (let i = 1; i < misses.ideas.length; i++) await missesEl.getByRole("button", { name: "Skip" }).click();
+    const esc = first.term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const marked = await waitFor<string>(ob, `
+      const t = await app.vault.read(app.vault.getAbstractFileByPath(arg.p));
+      const m = t.match(new RegExp("\\\\[\\\\[[^\\\\]]*" + arg.term + "\\\\]\\\\]\\\\^\\\\{" + arg.kind + "\\\\}", "i"));
+      return m ? m[0] : null;
+    `, 60000, { p: TMP_SRC, term: esc, kind: first.kind });
+    const missesGone = await waitFor<boolean>(ob, `return !app.plugins.plugins["aieduc-annotate"].store.items.some(i => i.id === "misses:" + arg);`, 10000, TMP_SRC);
+    console.log(`PASS 1f misses: Again on the reading's Revisit card -> ${misses.ideas.length} unlinked idea(s); confirmed "${first.term}" became ${marked}; skipped the rest (list closed: ${missesGone})`);
+
+    // The plugin decides once per weak card: it offers a card, or its card fails the code gate and nothing is offered.
+    const angleState = await waitFor<{ text: string | null }>(ob, `
+      const p = app.plugins.plugins["aieduc-annotate"];
+      const item = p.store.items.find(i => i.id === "angle:" + arg);
+      return item || p.data.offeredWeak.includes(arg) ? { text: item ? item.card.text : null } : null;
+    `, 120000, weakAnkiId);
+    if (!angleState.text) throw new Error(`1f new angle FAIL: the plugin handled ${weakAnkiId} but offered no card (its card failed the code gate)`);
+    const angle = { text: angleState.text };
+    const notesBeforeAngle = await anki<number[]>("findNotes", { query: `tag:${SRC_TAG}` });
+    await panel.locator(".anamnesis-new-angle").getByRole("button", { name: "Add card" }).click();
+    const angleNote = await waitFor<number>(ob, `
+      const r = await app.plugins.plugins["aieduc-annotate"].ctx.anki("findNotes", { query: "tag:" + arg.tag });
+      return r.find(id => !arg.before.includes(id)) ?? null;
+    `, 30000, { tag: SRC_TAG, before: notesBeforeAngle });
+    const angleDeck = (await anki<{ deckName: string }[]>("cardsInfo", { cards: await anki<number[]>("findCards", { query: `nid:${angleNote}` }) }))[0].deckName;
+    const weakStill = (await anki<{ lapses: number }[]>("cardsInfo", { cards: [weak.cardId] }))[0];
+    // Once per weak card: the next stats read offers nothing new for it.
+    await ob.ev(`app.commands.executeCommandById("aieduc-annotate:refresh-stats"); return 1;`);
+    await sleep(8000);
+    const offeredAgain = await ob.ev<boolean>(`return app.plugins.plugins["aieduc-annotate"].store.items.some(i => i.id === "angle:" + arg);`, weakAnkiId);
+    if (angleDeck !== "Anamnesis::EDUC1485" || !weakStill || offeredAgain) throw new Error(`1f new angle FAIL: deck ${angleDeck}, old card kept ${!!weakStill}, offered again ${offeredAgain}`);
+    console.log(`PASS 1f new angle: 2 lapses on ${weakAnkiId} -> one card offered ("${angle.text.slice(0, 70)}"); Add card pushed note ${angleNote} to ${angleDeck}; the old card stays; not offered again`);
   } catch (e) {
     if (consoleErrors.length) console.error(`Obsidian console errors during the run:\n${consoleErrors.join("\n---\n")}`);
     const panel = await ob.ev<string[]>(`return app.plugins.plugins["aieduc-annotate"].store.items.map(i => i.type + ": " + (i.text ?? ""));`).catch(() => []);
     if (panel.length) console.error(`Panel items:\n${panel.join("\n")}`);
+    const state = await ob.ev(`
+      const p = app.plugins.plugins["aieduc-annotate"];
+      const notes = app.vault.getMarkdownFiles().filter(f => f.path.startsWith("Atomic Notes/") && JSON.stringify(app.metadataCache.getFileCache(f)?.frontmatter?.source ?? "").includes("_e2e_")).map(f => f.path);
+      return { busy: p.store.header.busy, active: app.workspace.getActiveFile()?.path, e2eNotes: notes, editorMarks: (app.workspace.activeEditor?.editor?.getValue() ?? "").match(/\\[\\[[^\\]]+\\]\\]\\^\\{\\w+\\}/g) };
+    `).catch(() => null);
+    console.error(`State: ${JSON.stringify(state)}`);
     const notices = await ob.ev<string[]>(`return window.__e2eNotices ?? [];`).catch(() => []);
     if (notices.length) console.error(`Notices:\n${notices.join("\n")}`);
     const chats = await ob.ev<string[]>(`return app.workspace.getLeavesOfType("anamnesis-chat").flatMap(l => (l.view.turns ?? []).map(t => t.role + ": " + t.text.slice(0, 200)));`).catch(() => []);
@@ -590,7 +801,8 @@ async function main() {
     const toUndo = [...new Set([...createdAnkiNoteIds, ...leftover])];
     if (toUndo.length) {
       const { kept } = await undoPush(anki, toUndo, { tries: 2, waitMs: 500 });
-      if (kept.length) console.error(`cleanup kept ${kept.length} e2e note(s) in Anki: ${kept.join(", ")}`);
+      // undoPush keeps studied notes, as the app must; the notes this run reviewed are its own, found by its tags.
+      if (kept.length) await rawAnki("deleteNotes", { notes: kept });
     }
     // Deepest first, so a parent deck is checked after its subdecks are gone.
     const newDecks = (await rawAnki<string[]>("deckNames"))
@@ -599,13 +811,18 @@ async function main() {
     for (const deck of newDecks) {
       if (!(await rawAnki<number[]>("findCards", { query: `deck:"${deck}"` })).length) await rawAnki("deleteDecks", { decks: [deck], cardsToo: true });
     }
+    // Atomic notes the run made later (a confirmed miss) carry an e2e source.
     await ob.ev(`
       for (const p of arg.paths) {
         const f = app.vault.getAbstractFileByPath(p);
         if (f) await app.vault.delete(f);
       }
+      for (const f of app.vault.getMarkdownFiles()) {
+        if (f.path.startsWith("Atomic Notes/") && JSON.stringify(app.metadataCache.getFileCache(f)?.frontmatter?.source ?? "").includes("_e2e_")) await app.vault.delete(f);
+      }
       return 1;
     `, { paths: createdVaultPaths });
+    memoriesWith(MEM_WORD, true);
     await ob.close();
   }
 
@@ -613,11 +830,12 @@ async function main() {
   const after = await nonAnamnesisState();
   const leftoverE2e = (await Promise.all(E2E_TAGS.map((t) => anki<number[]>("findNotes", { query: `tag:${t}` })))).flat();
   const leftoverDecks = (await rawAnki<string[]>("deckNames")).filter((d) => !decksBefore.has(d));
+  const leftoverMemories = memoriesWith(MEM_WORD);
   const changed = [...after.mods].filter(([k, v]) => before.mods.get(k) !== v).length + [...before.mods.keys()].filter((k) => !after.mods.has(k)).length;
-  if (changed || leftoverE2e.length !== 0 || leftoverDecks.length) {
-    throw new Error(`SAFETY FAIL: ${changed} non-anamnesis note/card mod time(s) changed, appeared or vanished; leftover e2e notes=${leftoverE2e.length}; decks the run created and left: ${JSON.stringify(leftoverDecks)}`);
+  if (changed || leftoverE2e.length !== 0 || leftoverDecks.length || leftoverMemories) {
+    throw new Error(`SAFETY FAIL: ${changed} non-anamnesis note/card mod time(s) changed, appeared or vanished; leftover e2e notes=${leftoverE2e.length}; decks the run created and left: ${JSON.stringify(leftoverDecks)}; memories with ${MEM_WORD}: ${leftoverMemories}`);
   }
-  console.log(`PASS SAFETY: 0 leftover e2e notes; every deck the run created is gone again; all ${after.notes} non-anamnesis notes and ${after.cards} cards have the same mod times as before.`);
+  console.log(`PASS SAFETY: 0 leftover e2e notes; every deck the run created is gone again; 0 memories hold the test word; all ${after.notes} non-anamnesis notes and ${after.cards} cards have the same mod times as before.`);
 }
 
 main().catch((e) => {
