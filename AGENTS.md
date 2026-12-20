@@ -2,6 +2,10 @@
 
 Agent skills that take a source through Benjamin's annotations and atomic notes into Anki cards, inside his Obsidian vault (`~/BJsObsidianVault`). This repo is also the record of how he used Claude, for the presentation and reflection.
 
+## pstack principles
+
+pstack principles are the main way this app is built. They live in `~/agent-config-v2/harnesses/pstack/skills/principle-*/SKILL.md`, and `poteto-mode/SKILL.md` lists when each one applies. Read a principle's file before you apply it. Name the principle behind each decision in your reply and in the `why` column of `.agents/state/build/decisions.tsv`. Every subagent kickoff and handoff names the principles its work needs.
+
 ## Domain modeling
 
 Run the `domain-modeling` skill in every working session here. The annotation system, its key, note kinds, and each pipeline stage need precise terms. Record each resolved term in `GLOSSARY.md` the moment it settles. Offer an ADR only when the skill's three tests pass, and write it after Benjamin says yes.
