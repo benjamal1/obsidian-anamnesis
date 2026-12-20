@@ -688,14 +688,25 @@ flowchart LR
 - AI (subagent): fixed 9 plugin bugs the live check found. One example: the plugin asked Fileclass for allowed kinds before the note existed, so no Atomic note was ever made, which was the 1c failure. It also fixed 6 places where the check itself was wrong, for example a wrong tag and test text too thin to earn any cards. Run 11 passed every step of 1a to 1f, and no Anki note or card outside the `anamnesis` tag changed (17206 notes, 18285 cards compared).
 - AI: landed the 14 commits, reran check, tests (276 pass) and build on the main checkout, pushed `feat/anamnesis-full-build`, and opened [PR #4](https://github.com/benjamal1/obsidian-anamnesis/pull/4).
 
+#### 15:02 [tooling] The frozen agy session
+
+- Me: "Check the session, I think it's been frozen. And it says it's been running a task for 15 hours". Then: "Why did you kill it?"
+- AI: it had paused agy, not killed it, and agy had stayed frozen for 12 hours. The "15 hours" was the age of the process. The task shown as running was a check that had finished long before, but agy was frozen before it could record the result.
+- AI: owned two mistakes. I had asked for a takeover when agy ran out of tokens, but agy had only stalled, and the AI took over without asking. It also mentioned the pause only in the Inbox and one line of a reply.
+
+#### 15:05 [plugin] Five gaps closed
+
+- Me: asked "Okay, so did you finish all the work?" The AI said mostly, and listed 5 gaps against the brief. Me: "do 1-5".
+- AI: one subagent worked on all 5 in order, because only one test run can touch Anki at a time. It added live checks for the settings Test buttons, memory across chats, cards waiting while Anki is unreachable (a dead port in a new setting, so Anki stayed open), the misses list and the new-angle card. Fill properties now writes known facts before the class pick. Titles now reject "How to + -ing", a repeated subject and more than 8 words. The new checks fail on the old build. It deleted `live-test.ts`, which `verify-e2e` covers. Test runs now delete the empty decks they make. All 21 live steps pass, and 281 unit tests pass.
+- Found along the way: the app's omp had lost its login. Both omp copies seem to share one refresh token. The subagent restored the login and did not fix the cause.
+- AI fix: the changes arrived as flat edits, not commits. The AI checked that they matched the 9 commits line for line, then landed the commits instead, so each fix stays separate in PR #4.
+
 ## Open threads
 - Agy is paused (`kill -STOP 40891`). Resume it with `kill -CONT 40891`, or end that session now that the build has moved on.
 - Review and merge PR #4.
-- Branches with no live check: the 1f misses list and new-angle card (they need real review history), "Anki closed: cards wait", Mnemopi recall across turns, and the settings Test buttons.
-- Titles that pass the pattern but read badly, such as "How to Bringing an Object into Focus".
-- Fill properties writes the rule facts after the class pick, not "at once" as spec 1b says.
-- Two empty decks the test run left in Anki: `Anamnesis::ImageProcessingCV` and its `::Revisit`.
-- `scripts/live-test.ts` still uses the old `%%kind%%` marker.
+- The app's omp and the host omp may share one OAuth refresh token, so one can log the other out.
+- A "RangeError: Position … out of range" from mark tracking shows in the console. No step fails on it.
+- Some titles still read weakly but pass, such as "Blur Circle?".
 - Old cards in Anki: cards pushed before the rename keep the `coreader` tag and the `Co-reader` deck. The guard no longer treats them as the app's cards. Move them or delete them?
 - Formulas and diagrams: mark placement, the artifact copied into the note, images sent to the model, and the image-after-its-paragraph convention.
 - Distill Laya on `judge` labels (about $3 to label the vault) for local, sub-second sorting? Not started.
