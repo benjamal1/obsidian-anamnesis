@@ -1,10 +1,12 @@
 ---
+fileClass:
+  - note
+  - paper
+  - class
 title: educ1485-whole-text-vs-section-recall-desirable-difficulty-and-recall-organization-in-adhd
 date: 2026-11-28
-type: note
 note-author:
   - agent
-subtype: paper
 source:
   - "[[SternHalamish2023FreeRecallADHD.pdf]]"
   - https://pmc.ncbi.nlm.nih.gov/articles/PMC10715433/
@@ -21,10 +23,8 @@ authors:
   - Pnina Stern
   - Vered Halamish
 published-on: 2023-11-27
-fileClass:
-  - global
-  - note
-  - paper
+course: EDUC1485
+term: Fall 2026
 ---
 # EDUC1485: Whole-Text vs Section Recall, Desirable Difficulty, and Recall Organization in ADHD
 

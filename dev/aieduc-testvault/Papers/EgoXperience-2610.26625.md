@@ -1,10 +1,11 @@
 ---
+fileClass:
+  - reading
+  - paper
 title: egoxperience
 date: 2026-12-15
-type: reading
 note-author:
   - agent
-subtype: paper
 status: to-read
 source:
   - https://arxiv.org/abs/2610.26625
@@ -12,10 +13,6 @@ authors:
   - Xinhao Ji
   - Ziwei Liu
 published-on: 2026-10
-fileClass:
-  - global
-  - reading
-  - paper
 tags: []
 ---
 # EgoXperience: Learning World-Grounded Egocentric Representations from Human Experience

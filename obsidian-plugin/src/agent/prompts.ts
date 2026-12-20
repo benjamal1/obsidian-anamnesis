@@ -2,6 +2,7 @@ import type { CardsReply, ConnectionOption, FigureContext, GuessReply, Idea, Kin
 import type { JsonCall } from "./run";
 import {
   CARDS_SCHEMA,
+  CLASS_PICK_SCHEMA,
   CONNECTIONS_SCHEMA,
   FIGURE_CONTEXT_SCHEMA,
   GUESS_SCHEMA,
@@ -11,6 +12,7 @@ import {
   NOTE_DRAFT_SCHEMA,
   PROPERTIES_SCHEMA,
   validateCardsReply,
+  validateClassPick,
   validateConnections,
   validateFigureContext,
   validateGuessReply,
@@ -19,6 +21,7 @@ import {
   validateNewAngle,
   validateNoteDraft,
   validatePropertyReply,
+  type ClassPick,
   type Lens,
   type NewAngle,
   type PropertyReply,
@@ -220,6 +223,45 @@ Give 3 to 6 options from these candidates only, best first.`,
         .filter((o) => paths.has(o.path))
         .slice(0, 6)
         .map((o) => (p.selection.includes(o.anchor) ? o : { ...o, anchor: "" })),
+  };
+}
+
+export function classPickPrompt(p: {
+  basename: string;
+  head500: string;
+  allowedRoles: readonly string[];
+  allowedFamilies: readonly string[];
+  knownRole: string | null;
+  knownFamilies: string[];
+}): JsonCall<ClassPick> {
+  const roleSet = new Set(p.allowedRoles);
+  const famSet = new Set(p.allowedFamilies);
+  return {
+    system: SKILLS["librarian"],
+    prompt: `Pick the Fileclass role and family classes for "${p.basename}" from its filename and first 500 characters.
+Allowed role classes (pick exactly one): ${p.allowedRoles.join(", ")}
+Allowed family classes (pick zero or more): ${p.allowedFamilies.join(", ")}
+${p.knownRole ? `Rule-detected role (keep unless clearly wrong): ${p.knownRole}\n` : ""}${p.knownFamilies.length ? `Rule-detected families (keep and add any missing): ${p.knownFamilies.join(", ")}\n` : ""}
+${block("note-head-500", p.head500.slice(0, 500))}`,
+    schema: CLASS_PICK_SCHEMA,
+    validate: (x) => {
+      const r = validateClassPick(x);
+      return {
+        role: roleSet.has(r.role) ? r.role : (p.knownRole ?? "note"),
+        families: [...new Set([...p.knownFamilies, ...r.families.filter((f) => famSet.has(f))])],
+      };
+    },
+  };
+}
+
+export function readingBriefPrompt(p: { sourceTitle: string; author: string; head: string }): StreamCall {
+  return {
+    system: SKILLS["tutor"],
+    prompt: `Write a concise 4 to 6 line reading context brief for "${p.sourceTitle}" by ${p.author || "unknown author"}.
+Cover: who wrote it and in what historical or scientific context, the central claim or question, and 2 or 3 key terms or tensions to watch for while reading.
+Plain text only, short sentences, no headings, no filler.
+
+${block("opening", p.head.slice(0, 4000))}`,
   };
 }
 

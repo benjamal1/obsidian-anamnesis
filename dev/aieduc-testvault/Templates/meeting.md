@@ -1,8 +1,9 @@
 ---
+extends: talk
 fields:
-  - name: speakers
-    id: meeting_speakers
-    type: MultiInput
+  - name: meeting-type
+    id: meeting_type
+    type: Input
     options: {}
     path: ""
 ---

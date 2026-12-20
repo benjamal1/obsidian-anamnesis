@@ -1,10 +1,12 @@
 ---
+fileClass:
+  - note
+  - youtube
+  - class
 title: pinhole-and-perspective-projection
 date: 2026-11-28
-type: note
 note-author:
   - agent
-subtype: youtube
 source:
   - https://www.youtube.com/watch?v=_EhY31MSbNM
 status:
@@ -16,10 +18,8 @@ channel: First Principles of Computer Vision
 release-date:
 date-watched:
 media-status: to-watch
-fileClass:
-  - global
-  - note
-  - media
+course: ImageProcessingCV
+term: Fall 2026
 ---
 # Pinhole and Perspective Projection
 

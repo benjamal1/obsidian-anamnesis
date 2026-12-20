@@ -1,10 +1,12 @@
 ---
+fileClass:
+  - note
+  - podcast
+  - class
 title: educ1485-scaffolding-vs-substituting-cognitive-debt-and-ai-as-adhd-training-wheels
 date: 2026-06-02
-type: note
 note-author:
   - agent
-subtype: podcast
 source:
   - "[[EstlingAINotFixADHDTrainingWheels-transcript.txt]]"
   - https://api.riverside.fm/hosting/XwwUpjXE.rss
@@ -20,10 +22,8 @@ channel: The ADHD Dopamine Collective
 release-date: 2026-06-02
 date-watched:
 media-status: to-watch
-fileClass:
-  - global
-  - note
-  - media
+course: EDUC1485
+term: Fall 2026
 ---
 # EDUC1485: Scaffolding vs Substituting, Cognitive Debt, and AI as ADHD Training Wheels
 

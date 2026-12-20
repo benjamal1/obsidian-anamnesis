@@ -1,12 +1,9 @@
 ---
 fileClass:
-  - "note"
-  - "atomic"
-  - "Anki"
+  - atomic
+  - Anki
 title: "practical-necessity-politics-of-technology"
 date: "2026-12-19"
-type: "note"
-subtype: "atomic"
 kind: "definition"
 source:
   - "[[111026-Winner1980-DoArtifactsHavePolitics-FullText#Inherently Political Technologies]]"

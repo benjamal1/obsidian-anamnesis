@@ -65,6 +65,26 @@ export const GUESS_SCHEMA = obj({
   options: list(obj({ text: STR, correct: BOOL, why: STR })),
   answer: STR,
 });
+export interface ClassPick {
+  role: string;
+  families: string[];
+}
+
+export const CLASS_PICK_SCHEMA = obj({
+  role: STR,
+  families: list(STR),
+});
+
+export function validateClassPick(x: unknown): ClassPick {
+  const o = record(x, "reply");
+  const role = str(o, "role").trim();
+  const families = items(o, "families").map((f) => {
+    if (typeof f !== "string") fail("families holds a non-string");
+    return f.trim();
+  }).filter(Boolean);
+  return { role, families };
+}
+
 export const CONNECTIONS_SCHEMA = obj({
   options: list(obj({ path: STR, title: STR, relation: { type: "string", enum: [...RELATIONS] }, reason: STR, anchor: STR })),
 });

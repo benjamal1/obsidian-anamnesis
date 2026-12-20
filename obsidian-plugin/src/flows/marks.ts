@@ -13,7 +13,7 @@ import type { Kind, LinkMark, Mark, NoteDraft } from "../types";
 import { undoNotice } from "../ui/undo";
 import { showKindMenu } from "../ui/kindmenu";
 import { todayIso, type Ctx, type PendingPush } from "./ctx";
-import { fileclassApi, sourceInfo, type SourceInfo } from "./source";
+import { classFolder, fileclassApi, sourceInfo, type SourceInfo } from "./source";
 
 /** A document the editor reports: CodeMirror's `Text`. */
 export interface Doc {
@@ -407,7 +407,10 @@ export async function flushPending(ctx: Ctx) {
 }
 
 async function addKindAndPush(ctx: Ctx, note: TFile, kind: string, s: SourceInfo, sentence: string) {
-  const classFile = ctx.app.vault.getFiles().find((f) => f.path.endsWith("Fileclasses/atomic.md"));
+  const dir = classFolder(ctx);
+  const classFile =
+    ctx.app.vault.getFiles().find((f) => f.path === `${dir}atomic.md`) ??
+    ctx.app.vault.getFiles().find((f) => f.path.endsWith("/atomic.md") || f.path === "atomic.md");
   if (!classFile) return;
   await ctx.app.fileManager.processFrontMatter(classFile, (f) => {
     const field = (f.fields as { name: string; options: { valuesList: Record<string, string> } }[]).find((x) => x.name === "kind");
