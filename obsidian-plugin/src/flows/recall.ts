@@ -156,11 +156,18 @@ async function draftAndCheckCardsForNote(
       const gate2 = gateCards(rewritten.cards.map(decorate), { purpose, notePath: item.file.path, sourceSlug: s.slug, kind: item.kind });
       passing.push(...gate2.ok);
       dropped += gate2.blocked.length + Math.max(0, failed.length - rewritten.cards.length);
-    } catch {
+      logDropped(item.file.path, gate2.blocked);
+    } catch (e) {
       dropped += failed.length;
+      logDropped(item.file.path, failed.map((f) => ({ ...f, reason: `${f.reason} (rewrite failed: ${(e as Error).message})` })));
     }
   }
   return { cards: passing, hint: reply.imageOcclusionHint, dropped };
+}
+
+/** Spec 1f: a card that still fails after its rewrite is dropped and logged; the reader never sees it. */
+function logDropped(notePath: string, cards: { card: CardDraft; reason: string }[]) {
+  for (const { card, reason } of cards) console.warn(`anamnesis: dropped card from ${notePath}: ${reason} | ${card.text}`);
 }
 
 /** Choose a valid post-Finish `status` value for the source's Fileclass role. */
