@@ -211,7 +211,7 @@ describe("stats reads", () => {
 describe("new angles for weak cards", () => {
   const weakTags = (id: string) => ["anamnesis", "anamnesis::src::reading", "anamnesis::kind::definition", `anki-id::${id}`];
   const angle = { lens: "contrast", card: { id: "concept.stub", text: "A typical case illustrates {{c1::classification}}.", extra: "See the source." } };
-  const setup = (reply: () => object | Error, ...ids: string[]) => {
+  const setup = (reply: NonNullable<Parameters<typeof makeCtx>[0]["reply"]>, ...ids: string[]) => {
     const t = makeCtx({ files: { "Atomic/Concept.md": `---\nanki-ids: ${JSON.stringify(ids)}\n---\n# Concept` }, reply });
     for (const id of ids) t.anki.add({ deckName: "Anamnesis::EDUC1485", modelName: "Cloze", fields: { Text: id }, tags: weakTags(id) }, { lapses: 2, reps: 5, queue: 2 });
     return t;
@@ -228,6 +228,15 @@ describe("new angles for weak cards", () => {
     const added = t.anki.byTag("anki-id::concept.contrast-n");
     expect(added.map((n) => n.deckName)).toEqual(["Anamnesis::EDUC1485"]);
     expect(t.files.get("Atomic/Concept.md")).toContain('anki-ids: ["concept.old-1","concept.old-2","concept.contrast-n"]');
+  });
+
+  test("a new-angle card that fails the code gate is rewritten once, then offered", async () => {
+    const noCloze = { lens: "contrast", card: { id: "concept.stub", text: "How does a lens differ from a window?", extra: "" } };
+    const fixed = { cards: [{ id: "concept.stub", text: "A frame that bends what you see is a {{c1::lens}}.", extra: "" }], imageOcclusionHint: "" };
+    const t = setup((kind) => (kind === "cards" ? fixed : noCloze), "concept.old-1");
+    await checkStats(t.ctx, true);
+    const offers = t.store.items.filter((i) => i.type === "new-angle");
+    expect(offers.map((o) => (o.type === "new-angle" ? o.card.text : ""))).toEqual(["A frame that bends what you see is a {{c1::lens}}."]);
   });
 
   test("a failed draft is retried on a later stats read (B39)", async () => {
