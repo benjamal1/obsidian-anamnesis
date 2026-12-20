@@ -63,6 +63,16 @@ ${block("sentence", p.sentence)}`,
   };
 }
 
+/** What each title part means; every call that returns `TitleParts` gets it, or the model leaves `subject` blank. */
+const TITLE_PARTS_GUIDE = `Code will assemble the final pattern (adding "How to", "vs", "as", "Diagram", "Formula", "Thoughts on", "?").
+
+Title parts (Title Case, concise 2 to 6 words):
+- subject (never empty): the main subject, claim statement, goal (for procedure, without "How to"), first item (for comparison), case (for example), question stem (for question), role/contribution (for person), or reaction target (for thoughts).
+- secondSubject: second item ONLY for comparison ("A vs B"); else "".
+- concept: concept name ONLY for example ("<case> as <concept>"); else "".
+- person: person's name ONLY for argument (the person arguing it) or person (the named person); else "".
+- context: optional field or short work title (1 to 3 words, NEVER the author's name) only when needed for the standalone test; else "".`;
+
 /** Structured title parts; code assembles the exact pattern for each of the 11 kinds (`assembleTitle`). */
 export function titlePartsPrompt(p: {
   term: string;
@@ -77,14 +87,7 @@ export function titlePartsPrompt(p: {
     system: SKILLS["librarian"],
     prompt: `Fill the structured title parts for a standalone atomic note of kind "${p.kind}" for the marked words "${p.term}".
 Source: "${p.sourceTitle}" by ${p.sourceAuthor || "unknown author"}.${p.imageAttached ? `\nThe marked words are the image's file name. The image is attached: the subject names what the figure shows.` : ""}
-Code will assemble the final pattern (adding "How to", "vs", "as", "Diagram", "Formula", "Thoughts on", "?").
-
-Fields (Title Case, concise 2 to 6 words):
-- subject: the main subject, claim statement, goal (for procedure, without "How to"), first item (for comparison), case (for example), question stem (for question), role/contribution (for person), or reaction target (for thoughts).
-- secondSubject: second item ONLY for comparison ("A vs B"); else "".
-- concept: concept name ONLY for example ("<case> as <concept>"); else "".
-- person: person's name ONLY for argument (the person arguing it) or person (the named person); else "".
-- context: optional field or short work title (1 to 3 words, NEVER the author's name) only when needed for the standalone test; else "".
+${TITLE_PARTS_GUIDE}
 
 ${block("sentence", p.sentence)}
 
@@ -112,8 +115,10 @@ export function saveChatPrompt(p: {
 ${p.focus ? `Reader's requested focus: ${p.focus}\n` : ""}
 Create one standalone Atomic note capturing what the reader wants to remember.
 - kind: pick the best matching kind; use "question" if no specific kind fits clearly or if it is an open question.
-- parts: fill structured TitleParts for that kind (never use author name in context except for argument or person).
+- parts: the title parts for that kind, as described below.
 - body: concise plain Markdown starting with > [!abstract] <Kind>, followed by > [!quote] Source quoting the key passage and ${link}, plus optional ## Boundaries.
+
+${TITLE_PARTS_GUIDE}
 
 ${block("passage", p.passage)}
 
