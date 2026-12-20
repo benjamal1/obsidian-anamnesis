@@ -57,7 +57,26 @@ describe("ChatPool resource cap and lifecycle", () => {
     expect(pool.queuedCount).toBe(0);
 
     // Closing the source tab closes all chats for that source
-    pool.closeForSource("EDUC1485/Winner.md");
+    pool.closeForTab("EDUC1485/Winner.md");
+    expect(pool.activeCount).toBe(0);
+  });
+
+  test("a Discuss-first chat belongs to its Atomic note's tab, not to the source's", () => {
+    const pool = new ChatPool(
+      () => 3,
+      (req, onClosed) => ({ id: req.id, req, close: onClosed }),
+    );
+    pool.request({
+      id: "discuss",
+      sourceFile: { path: "EDUC1485/Winner.md" } as never,
+      targetAtomicFile: { path: "Atomic Notes/Lens.md" } as never,
+      passage: "Lens",
+      paragraph: "Lens",
+      heading: null,
+    });
+    pool.closeForTab("EDUC1485/Winner.md");
+    expect(pool.activeCount).toBe(1);
+    pool.closeForTab("Atomic Notes/Lens.md");
     expect(pool.activeCount).toBe(0);
   });
 });

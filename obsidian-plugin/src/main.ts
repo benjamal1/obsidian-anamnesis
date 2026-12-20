@@ -40,7 +40,7 @@ export default class AnamnesisPlugin extends Plugin {
   ctx!: Ctx;
   private statusLine!: StatusLine;
   private chats!: ChatPool;
-  private openChatSources = new Set<string>();
+  private openChatTabs = new Set<string>();
   private markQueue: Promise<void> = Promise.resolve();
   private aborts = new Set<AbortController>();
 
@@ -372,7 +372,7 @@ export default class AnamnesisPlugin extends Plugin {
 
   private openUnderstandChat(sourceFile: TFile, passage: string, paragraph: string, heading: string | null, targetAtomicFile?: TFile) {
     const id = `chat:${sourceFile.path}:${Date.now()}:${Math.random().toString(36).slice(2, 6)}`;
-    this.openChatSources.add(sourceFile.path);
+    this.openChatTabs.add((targetAtomicFile ?? sourceFile).path);
     const state = this.chats.request({ id, sourceFile, passage, paragraph, heading, targetAtomicFile });
     if (state === "queued") {
       new Notice(`Chat queued (${this.chats.activeCount}/${this.data.settings.maxParallelChats} active). It will open when a chat ends.`, 5000);
@@ -403,17 +403,17 @@ export default class AnamnesisPlugin extends Plugin {
 
   /** Spec 1d: closing the source note's tab ends its active Chat sessions. */
   private syncOpenChatTabs() {
-    if (!this.openChatSources.size) return;
+    if (!this.openChatTabs.size) return;
     const openPaths = new Set(
       this.app.workspace
         .getLeavesOfType("markdown")
         .map((l) => (l.view as { file?: TFile }).file?.path)
         .filter((p): p is string => !!p),
     );
-    for (const path of [...this.openChatSources]) {
+    for (const path of [...this.openChatTabs]) {
       if (!openPaths.has(path)) {
-        this.openChatSources.delete(path);
-        this.chats.closeForSource(path);
+        this.openChatTabs.delete(path);
+        this.chats.closeForTab(path);
       }
     }
   }
