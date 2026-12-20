@@ -8,6 +8,7 @@ export interface PanelActions {
   setDepth(d: Depth): void;
   finish(): void;
   cancel(): void;
+  brief?(): void;
 }
 
 type ItemOf<T extends PanelItem["type"]> = Extract<PanelItem, { type: T }>;
@@ -127,13 +128,9 @@ export class AnamnesisView extends ItemView {
     const el = this.headerEl;
     el.empty();
     el.createEl("h4", { cls: "anamnesis-source", text: h.sourcePath ? h.sourceTitle : "Open a source note" });
-    if (h.sourcePath) {
-      const group = el.createDiv({ cls: "anamnesis-segmented", attr: { role: "group", "aria-label": "Answer depth" } });
-      for (const d of DEPTHS) {
-        const b = button(group, d.label, "plain", () => this.actions.setDepth(d.value));
-        b.setAttr("aria-pressed", String(h.depth === d.value));
-        b.toggleClass("is-active", h.depth === d.value);
-      }
+    if (h.sourcePath && this.actions.brief) {
+      const actions = el.createDiv({ cls: "anamnesis-actions" });
+      button(actions, "Reading context brief", "plain", () => this.actions.brief?.());
     }
     if (h.busy) {
       const busy = el.createDiv({ cls: "anamnesis-busy", attr: { role: "status" } });
@@ -147,7 +144,7 @@ export class AnamnesisView extends ItemView {
     const el = this.footerEl;
     el.empty();
     if (!h.sourcePath) return;
-    if (h.finished) el.createDiv({ cls: "anamnesis-muted", text: "Recall card is in Anki for tomorrow." });
+    if (h.finished) el.createDiv({ cls: "anamnesis-muted", text: "Reading wrapped up. Revisit card is due tomorrow." });
     else button(el, "Finish reading", "plain", () => this.actions.finish());
   }
 
@@ -157,8 +154,8 @@ export class AnamnesisView extends ItemView {
       p.createSpan({ text: `${label} ` });
       p.createEl("code", { text: syntax });
     };
-    line("Mark a phrase:", "[[phrase]]%%kind%%");
-    line("Ask:", "%% your question? %%");
+    line("Mark a phrase:", "[[phrase]]^{kind}");
+    line("Pause to understand:", "==passage==^{question}");
   }
 
   // ── Items ──────────────────────────────────────────────────────────────────
@@ -255,10 +252,12 @@ export class AnamnesisView extends ItemView {
         return this.renderKindConfirm(item, el);
       case "add-kind":
         return this.renderAddKind(item, el);
+      case "wrapup-cards":
+        return this.renderWrapupCards(item, el);
       case "answer":
         return this.renderAnswer(item, el, comp, pending);
       case "connections":
-        return this.renderConnections(item, el);
+        return; // Connections removed from UI per spec 1e.
       case "blocked-cards":
         return this.renderBlocked(item, el);
       case "misses":
@@ -298,6 +297,40 @@ export class AnamnesisView extends ItemView {
       if (k !== item.guess) button(others, k, "plain", () => this.decide(item.id, () => item.onPick(k)));
     }
     button(el, "Later", "text", () => this.decide(item.id, item.onDismiss));
+  }
+
+  private renderWrapupCards(item: ItemOf<"wrapup-cards">, el: HTMLElement): void {
+    const st = this.state(item.id);
+    // Keep-by-default: `st.handled` stores skipped card ids.
+    const kept = () => item.cards.filter((c) => !st.handled.has(c.id));
+    el.createDiv({ cls: "anamnesis-item-title", text: `Wrap-up cards for ${item.sourceTitle}` });
+    const sub = `${kept().length} of ${item.cards.length} kept by default${item.droppedCount ? ` (${item.droppedCount} failed checks and dropped)` : ""}. Skip any card you do not want.`;
+    el.createDiv({ cls: "anamnesis-muted anamnesis-small", text: sub });
+
+    for (const h of item.hints) {
+      el.createDiv({ cls: "anamnesis-muted anamnesis-small", text: `${h.noteTitle}: ${h.hint}` });
+    }
+
+    const list = el.createDiv({ cls: "anamnesis-wrapup-list" });
+    for (const c of item.cards) {
+      const skipped = st.handled.has(c.id);
+      const row = list.createDiv({ cls: skipped ? "anamnesis-wrapup-card is-skipped" : "anamnesis-wrapup-card" });
+      const head = row.createDiv({ cls: "anamnesis-review-head" });
+      head.createSpan({ cls: "anamnesis-tag", text: `${c.purpose === "revisit" ? "Revisit" : "Memorize"}${c.noteTitle ? ` · ${c.noteTitle}` : ""}` });
+      button(head, skipped ? "Keep" : "Skip", "text", () => {
+        if (st.handled.has(c.id)) st.handled.delete(c.id);
+        else st.handled.add(c.id);
+        this.rerender(item.id);
+      });
+      row.createDiv({ cls: "anamnesis-card-text", text: c.text });
+      if (c.extra) row.createDiv({ cls: "anamnesis-muted anamnesis-small", text: c.extra });
+    }
+
+    const actions = el.createDiv({ cls: "anamnesis-actions" });
+    button(actions, `Push ${kept().length} card${kept().length === 1 ? "" : "s"} to Anki`, "cta", () =>
+      this.decide(item.id, () => item.onPush(kept())),
+    );
+    button(actions, "Cancel", "plain", () => this.decide(item.id, item.onCancel));
   }
 
   private renderAddKind(item: ItemOf<"add-kind">, el: HTMLElement): void {

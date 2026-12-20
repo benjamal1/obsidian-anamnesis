@@ -6,16 +6,18 @@ interface CodeMirrorView {
   dom: HTMLElement;
 }
 
-/** Menu at the link: the guess first, then every other kind. Esc or a click away counts as "Later". */
+/**
+ * Kind picker menu at the link (spec 1c): optional agent guess on top, all 11 kinds, and "Later" (`^{null}`).
+ * Esc or clicking away also picks "Later".
+ */
 export function showKindMenu(
   editor: Editor,
   at: { line: number; ch: number },
-  guess: Kind,
+  guess: Kind | null,
   reason: string,
   onPick: (k: Kind) => void,
-  onDismiss: () => void,
+  onLater: () => void,
 ): void {
-  // Obsidian's Editor wraps a CodeMirror 6 view that its typings do not expose.
   const withCm = editor as unknown as { cm: CodeMirrorView };
   const cm = withCm.cm;
   const hadFocus = editor.hasFocus();
@@ -24,23 +26,30 @@ export function showKindMenu(
     picked = true;
     onPick(k);
   };
+  const later = () => {
+    picked = true;
+    onLater();
+  };
 
   const menu = new Menu();
-  menu.addItem((i) => i.setTitle(`${guess} (guess)`).setIcon("check").setSection("guess").onClick(() => pick(guess)));
-  menu.addItem((i) => i.setTitle(reason).setDisabled(true).setSection("guess"));
-  menu.addSeparator();
-  for (const k of KIND_NAMES) {
-    if (k !== guess) menu.addItem((i) => i.setTitle(k).setSection("other").onClick(() => pick(k)));
+  if (guess) {
+    menu.addItem((i) => i.setTitle(`${guess} (guess)`).setIcon("check").setSection("guess").onClick(() => pick(guess)));
+    if (reason) menu.addItem((i) => i.setTitle(reason).setDisabled(true).setSection("guess"));
+    menu.addSeparator();
   }
-  // Item clicks may run after the menu hides, so the dismiss check waits a tick.
+  for (const k of KIND_NAMES) {
+    if (k !== guess) menu.addItem((i) => i.setTitle(k).setSection("kinds").onClick(() => pick(k)));
+  }
+  menu.addSeparator();
+  menu.addItem((i) => i.setTitle("Later (no note yet)").setIcon("clock").setSection("later").onClick(later));
+
   menu.onHide(() =>
     window.setTimeout(() => {
       if (hadFocus) editor.focus();
-      if (!picked) onDismiss();
+      if (!picked) onLater();
     }, 0),
   );
 
-  // coordsAtPos is null when the position is scrolled out of view; then the menu opens at the editor's top.
   const rect = cm.dom.getBoundingClientRect();
   const box = cm.coordsAtPos(editor.posToOffset(at)) ?? { left: rect.left, bottom: rect.top };
   menu.showAtPosition({ x: box.left, y: box.bottom });

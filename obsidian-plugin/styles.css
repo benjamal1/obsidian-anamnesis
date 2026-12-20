@@ -325,3 +325,135 @@
 .anamnesis-info button {
   flex-shrink: 0;
 }
+
+/* Spec 1c: superscript kind marker and hidden ^{null} */
+.anamnesis-kind-sup {
+  font-family: var(--font-monospace);
+  font-size: 0.7em;
+  color: var(--text-accent);
+  margin-left: 1px;
+  vertical-align: super;
+  user-select: none;
+}
+
+.anamnesis-kind-question {
+  color: var(--color-orange, var(--text-accent));
+}
+
+.anamnesis-hidden-null {
+  display: none;
+}
+
+/* Spec 1c: live agent cursor while working on a mark or passage */
+.anamnesis-agent-cursor {
+  background-color: hsla(var(--accent-h), var(--accent-s), var(--accent-l), 0.16);
+  border-bottom: 2px solid var(--interactive-accent);
+  border-radius: 2px;
+}
+
+/* Spec 1c: calm inline banner on opened empty Atomic notes */
+.anamnesis-empty-atomic-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--size-4-2);
+  padding: var(--size-4-2) var(--size-4-4);
+  margin-bottom: var(--size-4-2);
+  background-color: var(--background-secondary);
+  border-bottom: 1px solid var(--background-modifier-border);
+}
+
+.anamnesis-empty-atomic-banner button {
+  min-height: 28px;
+}
+
+/* Spec 1f: keep-by-default wrap-up card review list */
+.anamnesis-wrapup-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-4-2);
+  width: 100%;
+}
+
+.anamnesis-wrapup-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-2-1);
+  padding: var(--size-4-2);
+  border-radius: var(--radius-s);
+  background-color: var(--background-primary);
+  border: 1px solid var(--background-modifier-border);
+}
+
+.anamnesis-wrapup-card.is-skipped {
+  opacity: 0.45;
+  text-decoration: line-through;
+}
+
+/* Spec 1d: popup Understand chat window */
+.anamnesis-chat {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  gap: var(--size-4-2);
+  padding: var(--size-4-3);
+}
+
+.anamnesis-chat-passage {
+  padding: var(--size-4-2) var(--size-4-3);
+  border-left: 3px solid var(--interactive-accent);
+  background-color: var(--background-secondary);
+  font-size: var(--font-ui-small);
+  max-width: 65ch;
+}
+
+.anamnesis-chat-log {
+  flex: 1;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-4-2);
+}
+
+.anamnesis-chat-turn {
+  padding: var(--size-4-2) var(--size-4-3);
+  border-radius: var(--radius-m);
+  max-width: 65ch;
+}
+
+.anamnesis-chat-turn.is-user {
+  background-color: var(--background-secondary);
+  align-self: flex-end;
+}
+
+.anamnesis-chat-turn.is-agent {
+  background-color: var(--background-primary-alt);
+  align-self: flex-start;
+}
+
+.anamnesis-chat-commands {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--size-2-2);
+}
+
+.anamnesis-chat-input-row {
+  display: flex;
+  gap: var(--size-4-2);
+  align-items: flex-end;
+}
+
+.anamnesis-chat-input-row textarea {
+  flex: 1;
+  min-height: 44px;
+  resize: vertical;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .anamnesis-agent-cursor,
+  .anamnesis-chat * {
+    transition: none !important;
+    animation: none !important;
+  }
+}

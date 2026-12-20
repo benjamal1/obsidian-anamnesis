@@ -238,7 +238,6 @@ async function offerNewAngles(ctx: Ctx, weak: WeakCard[]) {
     if (!note || !kind) continue;
     const fm = ctx.app.metadataCache.getFileCache(note)?.frontmatter ?? {};
     const existing: string[] = Array.isArray(fm["anki-ids"]) ? fm["anki-ids"] : [];
-    if (existing.length >= KINDS[kind].maxCards + 1) continue;
     notesOffered.add(noteSlug);
     const body = (await ctx.app.vault.read(note)).replace(/^---\n[\s\S]*?\n---\n/, "");
     const work = ctx.busy(`New angle for ${note.basename}…`);

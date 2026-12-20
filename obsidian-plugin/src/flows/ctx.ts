@@ -4,7 +4,7 @@ import type { AgentOpts } from "../agent/run";
 import type { Bm25Index } from "../connect/bm25";
 import type { PanelStore } from "../ui/store";
 import type { RecallInput } from "../anki/push";
-import type { CardDraft, Depth, Idea, StatsSnapshot, Versions } from "../types";
+import type { CardDraft, CardPurpose, Depth, Idea, StatsSnapshot, Versions } from "../types";
 
 export interface Settings {
   ompPath: string;
@@ -36,6 +36,7 @@ export interface PendingPush {
   deck: string;
   sourceSlug: string;
   kind: string;
+  purpose?: CardPurpose;
   cards: CardDraft[];
 }
 
