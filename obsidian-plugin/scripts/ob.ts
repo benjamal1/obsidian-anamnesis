@@ -30,7 +30,7 @@ export async function launch(): Promise<void> {
   mkdirSync(DATA_DIR, { recursive: true });
   const reg = `${DATA_DIR}/obsidian.json`;
   if (!existsSync(reg)) {
-    writeFileSync(reg, JSON.stringify({ vaults: { c0reader0testvlt: { path: VAULT, ts: Date.now(), open: true } } }));
+    writeFileSync(reg, JSON.stringify({ vaults: { anamnesis0testvlt: { path: VAULT, ts: Date.now(), open: true } } }));
   }
   const child = spawn(APP, [`--user-data-dir=${DATA_DIR}`, `--remote-debugging-port=${PORT}`], { detached: true, stdio: "ignore" });
   child.unref();
@@ -66,7 +66,7 @@ export async function connect(): Promise<Ob> {
 
 /** Reload the Anamnesis plugin after a build was copied into the vault. */
 export async function reloadPlugin(ob: Ob, id = "aieduc-annotate") {
-  await ob.ev(`await app.plugins.disablePlugin(${JSON.stringify(id)}); await app.plugins.enablePlugin(${JSON.stringify(id)}); return 1;`);
+  await ob.ev(`if (!app.plugins.isEnabled()) await app.plugins.setEnable(true); await app.plugins.disablePlugin(${JSON.stringify(id)}); await app.plugins.enablePlugin(${JSON.stringify(id)}); return 1;`);
   await sleep(800);
 }
 

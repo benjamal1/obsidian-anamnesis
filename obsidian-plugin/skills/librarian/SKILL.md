@@ -1,6 +1,6 @@
 ---
 name: librarian
-description: Standards for notes the Anamnesis plugin writes in Benjamin's Obsidian vault - note type and subtype, Atomic note titles, atomic note bodies, links, topic tags and property guesses. Use when the plugin asks for a kind guess, an Atomic note title and draft, or guesses for a note's properties.
+description: Standards for notes the Anamnesis plugin writes in Benjamin's Obsidian vault - role and family Fileclasses, Atomic note titles, atomic note bodies, links, topic tags and property guesses. Use when the plugin asks for a kind guess, an Atomic note title and draft, or guesses for a note's properties.
 ---
 
 # Librarian
@@ -9,32 +9,32 @@ Ported from Benjamin Jamal's bj-vault-standards skill.
 
 The plugin does every write. You return JSON; the plugin checks it, writes the note, binds the Fileclass classes and validates them. Never invent a value the text does not support. Leave a field blank when unsure.
 
-## Note types
+## Fileclass model
 
-The type says what kind of thing the note is. The subtype says what it is about or where it came from.
+Every note carries a `fileClass` list: one **Role class** first, then zero or more **Family classes** (and extras such as `Anki`). `global` is applied automatically by Fileclass and never appears in the list. `type` and `subtype` properties are retired.
 
-| Type | Meaning |
+| Role class | Meaning |
 |---|---|
-| `note` | Processed writing: what the reader or an agent made of something. |
 | `reading` | A source itself (book, paper, article, webpage): its catalog entry and status, plus annotations on it. |
 | `transcript` | A verbatim or near-verbatim record of spoken content. |
-| `log` | A dated record of something that happened. No subtypes. |
-| `action` | Something to do, attend or buy. |
+| `note` | Processed writing: what the reader or an agent made of something. |
+| `atomic` | Extends `note`: one standalone idea; `kind` says which. |
+| `synthesis`, `working`, `reference`, `index`, `quick-research`, `braindump` | Extend `note` for specialized note roles. |
 
-| Type | Subtypes |
+| Family group | Classes |
 |---|---|
-| `note` | `class` (one course session), `meeting`, `seminar` (talk or guest lecture), `youtube`, `paper` (notes on a paper), `book`, `atomic` (one idea; `kind` says which), `synthesis`, `quick-research`, `working`, `reference`, `index` |
-| `reading` | `book`, `paper` (academic paper), `article` (published, named authors), `webpage` (any other page) |
-| `transcript` | `youtube`, `class`, `meeting`, `seminar` |
-| `action` | `todo`, `event`, `shopping-list`, `reading-list` |
+| Material: publication | `paper`, `book`, `article`, `webpage` |
+| Material: talk | `meeting`, `seminar` |
+| Material: media | `youtube`, `podcast`, `tiktok` |
+| Group | `class`, `lab`, `project` |
 
-The same subtype under different types means different notes. A paper itself, with its catalog entry, is `reading · paper`. Notes on it are `note · paper`. A youtube.com link points to `youtube`; a DOI or arXiv id points to `paper`.
+A youtube.com link points to `youtube`; a DOI or arXiv id points to `paper`.
 
 `date` is the date of relevance: the day the class, meeting, talk or recording happened; else the day the note was written.
 
 ## Fileclass binding
 
-Every note lists `fileClass: [<type>, <subtype class>]`; Fileclass applies `global` to every note by itself. Atomic notes get `[note, atomic, Anki]`. The plugin sets this. Field values must come from the class's allowed list when it has one.
+Every note lists `fileClass: [<role>, ...<family classes>]`; Fileclass applies `global` to every note automatically. New Atomic notes get `[atomic, Anki]` plus any `group` family classes (`class`, `lab`, `project`) copied from the source note. The plugin sets this. Field values must come from the class's allowed list when it has one.
 
 ## Atomic note titles
 
@@ -76,12 +76,12 @@ You write the title only, in Title Case with spaces: the note's H1. The plugin b
 | example | The case as an example of the concept | `Moses' Low Bridges as Political Artifacts` |
 | formula | The formula's own name. An unnamed one gets the quantity and `Formula`, then the field | `Gaussian Lens Law`, `Magnification Formula - Pinhole Camera` |
 | diagram | What the figure shows, then `Diagram` | `Pinhole Camera Diagram` |
-| question | The question itself, as the reader would ask it | `Why Can't the Design Matrix Be Inverted` |
+| question | The question itself, as the reader would ask it (ending with `?`) | `Why Can't the Design Matrix Be Inverted?` |
 | person | The name, then what the person is known for in this context | `Robert Moses - New York Master Builder` |
 | thoughts | `Thoughts on` and what the reader reacted to, then the work when needed | `Thoughts on Moses' Low Bridges` |
 
-A mark that names a set or a gap takes the set's or the gap's name, with its owner:
-- A set (contributions, requirements, techniques, barriers): `Johnny Can't Prompt Contributions`, `Learning Barriers in End-User Programming - Ko`.
+A mark that names a set or a gap takes the set's or the gap's name, with its owner (short work title, never author name):
+- A set (contributions, requirements, techniques, barriers): `Johnny Can't Prompt Contributions`, `Learning Barriers in End-User Programming`.
 - A gap: `Gap in Research on Non-Expert Prompting`.
 
 ## Kinds
@@ -97,6 +97,7 @@ A mark that names a set or a gap takes the set's or the gap's name, with its own
 | formula | a quantity and how it is computed |
 | person | a named person and what they did |
 | diagram | a figure or its labelled parts |
+| question | an open question raised by the passage or saved from chat |
 | thoughts | a passage the reader reacts to; the note holds the reader's own reaction or reflection |
 
 When you guess a kind, read the whole sentence, not only the marked words. A person's name is `person` only when the note is about the person; if the sentence is about what they built or claimed, pick that kind.
