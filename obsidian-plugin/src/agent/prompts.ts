@@ -12,6 +12,7 @@ import {
   NEW_ANGLE_SCHEMA,
   NOTE_DRAFT_SCHEMA,
   PROPERTIES_SCHEMA,
+  SAVE_CHAT_SCHEMA,
   TITLE_PARTS_SCHEMA,
   validateCardJudge,
   validateCardsReply,
@@ -24,11 +25,13 @@ import {
   validateNewAngle,
   validateNoteDraft,
   validatePropertyReply,
+  validateSaveChat,
   validateTitleParts,
   type ClassPick,
   type Lens,
   type NewAngle,
   type PropertyReply,
+  type SaveChatDraft,
 } from "./schemas";
 import { SKILLS } from "./skills";
 import { tagSlug } from "../core/slug";
@@ -87,6 +90,35 @@ ${block("sentence", p.sentence)}
 ${block("paragraph", p.paragraph)}`,
     schema: TITLE_PARTS_SCHEMA,
     validate: validateTitleParts,
+  };
+}
+
+/** Turn what the reader wants to remember from a Chat session (`/save [...]`) into an Atomic note draft (1d). */
+export function saveChatPrompt(p: {
+  focus: string;
+  passage: string;
+  transcript: { role: "user" | "agent"; text: string }[];
+  sourceTitle: string;
+  sourceAuthor: string;
+  sourceBasename: string;
+  heading: string | null;
+}): JsonCall<SaveChatDraft> {
+  const link = `[[${p.sourceBasename}${p.heading ? `#${p.heading}` : ""}]]`;
+  const chatLog = p.transcript.map((t) => `${t.role === "user" ? "Reader" : "Tutor"}: ${t.text}`).join("\n\n");
+  return {
+    system: SKILLS["librarian"],
+    prompt: `The reader ran /save inside an Understand chat on "${p.sourceTitle}" by ${p.sourceAuthor || "unknown author"}.
+${p.focus ? `Reader's requested focus: ${p.focus}\n` : ""}
+Create one standalone Atomic note capturing what the reader wants to remember.
+- kind: pick the best matching kind; use "question" if no specific kind fits clearly or if it is an open question.
+- parts: fill structured TitleParts for that kind (never use author name in context except for argument or person).
+- body: concise plain Markdown starting with > [!abstract] <Kind>, followed by > [!quote] Source quoting the key passage and ${link}, plus optional ## Boundaries.
+
+${block("passage", p.passage)}
+
+${block("chat-transcript", chatLog)}`,
+    schema: SAVE_CHAT_SCHEMA,
+    validate: validateSaveChat,
   };
 }
 
