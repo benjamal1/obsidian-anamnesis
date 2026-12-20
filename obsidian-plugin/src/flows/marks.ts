@@ -261,15 +261,17 @@ export async function processLabelled(
   let h1 = "";
   let initialBody = "";
   try {
+    // A diagram mark's words are the image's file name: the namer has to see the image to say what it shows.
     const titleCall = runCall(
-      ctx.agent("fast", work.signal),
+      { ...ctx.agent("fast", work.signal), images: diagramAbs ? [diagramAbs] : undefined },
       titlePartsPrompt({
         term: mark.target,
         kind: kind ?? "definition",
         sentence,
-        paragraph,
+        paragraph: diagram ? `${diagram.embed}\n${paragraph}` : paragraph,
         sourceTitle: s.title,
         sourceAuthor: s.author,
+        imageAttached: !!diagramAbs,
       }),
     );
 
