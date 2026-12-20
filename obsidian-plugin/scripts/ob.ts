@@ -56,6 +56,9 @@ export async function connect(): Promise<Ob> {
   if (!page) throw new Error("Obsidian window not found");
   type Win = { app?: { workspace?: { layoutReady?: boolean } } };
   await page.waitForFunction(() => (window as unknown as Win).app?.workspace?.layoutReady === true, null, { timeout: 30000 });
+  // A fresh data dir asks once whether to trust the vault's plugins; the modal blocks every click until answered.
+  const trust = page.getByRole("button", { name: "Trust author and enable plugins" });
+  if (await trust.isVisible()) await trust.click();
   const ev = <T>(body: string, arg?: unknown) =>
     page!.evaluate(
       ({ body, arg }) => new Function("arg", `return (async () => { ${body} })()`)(arg),
