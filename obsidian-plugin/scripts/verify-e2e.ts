@@ -1,13 +1,14 @@
 // End-to-end live verification of Anamnesis specs 1a through 1f in dev/aieduc-testvault/
-// using the isolated Obsidian (CDP 9333), real Fileclass v0.2.15, real omp, and real AnkiConnect.
+// using the isolated Obsidian (CDP port OB_PORT, default 9333), real Fileclass v0.2.15, real omp, and real AnkiConnect.
 // Creates only temporary test notes/cards and cleans every one of them up at the end.
-import { writeFileSync } from "fs";
+import { readFileSync, writeFileSync } from "fs";
+import { homedir } from "os";
 import { makeAnki } from "../src/anki/connect";
 import { guarded } from "../src/anki/guard";
 import { undoPush } from "../src/anki/push";
 import { tagSlug } from "../src/core/slug";
 import { checkTitles } from "./e2e-titles";
-import { connect, focusMain, openNote, reloadPlugin, sleep, typeLikeReader, VAULT, waitFor } from "./ob";
+import { connect, focusMain, openNote, PORT, reloadPlugin, sleep, typeLikeReader, VAULT, waitFor } from "./ob";
 
 const rawAnki = makeAnki(async (body) => {
   const r = await fetch("http://127.0.0.1:8765", { method: "POST", body, headers: { "Content-Type": "application/json" } });
@@ -23,6 +24,31 @@ const TMP_BR = "EDUC1485/_e2e_branches.md";
 const createdVaultPaths: string[] = [TMP_SRC, TMP_FILL, TMP_DIAG];
 // Every card the app pushes for a source carries `anamnesis::src::<slug of the file name>`.
 const SRC_TAG = `anamnesis::src::${tagSlug("_e2e_source")}`;
+const DIAG_TAG = `anamnesis::src::${tagSlug("_e2e_diag")}`;
+const E2E_TAGS = [SRC_TAG, DIAG_TAG];
+
+/** The omp chat processes under this run's Obsidian: their environment and Anamnesis's agent folder config. */
+function agentIsolation(): { ok: boolean; detail: string } {
+  const ps = Bun.spawnSync(["ps", "-Ao", "pid=,ppid=,command="]).stdout.toString().trim().split("\n").map((l) => {
+    const m = l.trim().match(/^(\d+)\s+(\d+)\s+(.*)$/)!;
+    return { pid: Number(m[1]), ppid: Number(m[2]), cmd: m[3] };
+  });
+  const root = ps.find((p) => p.cmd.includes(`--remote-debugging-port=${PORT}`) && !p.cmd.includes("Helper"));
+  if (!root) return { ok: false, detail: `no Obsidian on port ${PORT}` };
+  const ours = new Set([root.pid]);
+  for (let grew = true; grew; ) {
+    grew = false;
+    for (const p of ps) if (ours.has(p.ppid) && !ours.has(p.pid)) (ours.add(p.pid), (grew = true));
+  }
+  const chats = ps.filter((p) => ours.has(p.pid) && /\bomp\b/.test(p.cmd) && p.cmd.includes("--mode rpc"));
+  if (!chats.length) return { ok: false, detail: "no omp --mode rpc process under this Obsidian" };
+  const agentDir = `${homedir()}/.anamnesis/omp-agent`;
+  const env = Bun.spawnSync(["ps", "eww", "-o", "command=", "-p", String(chats[0].pid)]).stdout.toString();
+  if (!env.includes(`PI_CODING_AGENT_DIR=${agentDir}`)) return { ok: false, detail: `chat omp env lacks PI_CODING_AGENT_DIR=${agentDir}` };
+  const cfg = readFileSync(`${agentDir}/config.yml`, "utf8");
+  if (!/backend:\s*mnemopi/.test(cfg) || !/scoping:\s*per-project/.test(cfg)) return { ok: false, detail: `config.yml lacks mnemopi per-project: ${cfg}` };
+  return { ok: true, detail: `chat omp pid ${chats[0].pid} runs with PI_CODING_AGENT_DIR=${agentDir}; config.yml memory backend mnemopi, scoping per-project` };
+}
 
 /** Mod time of every note and card outside the `anamnesis` tag: a review, edit, move or delete changes one. */
 async function nonAnamnesisState() {
@@ -341,6 +367,9 @@ async function main() {
     // Spec 1d: "A chat opens in a popup window", explains first (no quiz before the answer).
     const inPopup = await ob.ev<boolean>(`const leaf = app.workspace.getLeavesOfType("anamnesis-chat")[0]; return leaf.view.containerEl.ownerDocument !== document;`);
     if (!inPopup) throw new Error("1d FAIL: the chat did not open in a popup window");
+    // Spec 1d memory: the chat runs Anamnesis's own omp (its own PI_CODING_AGENT_DIR) with Mnemopi per project.
+    const iso = agentIsolation();
+    if (!iso.ok) throw new Error(`1d FAIL: agent isolation: ${iso.detail}`);
 
     // Run /feynman inside chat
     await ob.ev(`
@@ -359,6 +388,15 @@ async function main() {
       const v = app.workspace.getLeavesOfType("anamnesis-chat")[0]?.view;
       return v && v.turns.length >= 5 && v.turns[4].text.length > 40 && !v.busy;
     `, 60000);
+    // The other teaching commands each answer in the chat.
+    for (const cmd of ["/example", "/simpler", "/analogy", "/why"]) {
+      const before = await ob.ev<number>(`return app.workspace.getLeavesOfType("anamnesis-chat")[0].view.turns.length;`);
+      await ob.ev(`void app.workspace.getLeavesOfType("anamnesis-chat")[0].view.handleInput(arg); return 1;`, cmd);
+      await waitFor<boolean>(ob, `
+        const v = app.workspace.getLeavesOfType("anamnesis-chat")[0]?.view;
+        return v && v.turns.length >= arg + 2 && v.turns[arg + 1].text.length > 40 && !v.busy;
+      `, 60000, before);
+    }
 
     // Run /save inside chat
     await ob.ev(`
@@ -384,7 +422,8 @@ async function main() {
       return 1;
     `);
     await sleep(500);
-    console.log(`PASS 1d: popup chat explain-first + /feynman + /check-understanding + /save ([[${savedFromChat}]], ${savedFm.kind}, tags ${JSON.stringify(savedFm.tags)}) + /exit`);
+    console.log(`PASS 1d memory: ${iso.detail}`);
+    console.log(`PASS 1d: popup chat explain-first + /feynman + /check-understanding + /example /simpler /analogy /why + /save ([[${savedFromChat}]], ${savedFm.kind}, tags ${JSON.stringify(savedFm.tags)}) + /exit`);
 
     // ── 1d. One resource cap for the whole app; bare ^{question}; closing the source tab ends its chats ──
     await ob.ev(`const p = app.plugins.plugins["aieduc-annotate"]; p.data.settings.maxParallelChats = 1; await p.saveData(p.data); return 1;`);
@@ -478,6 +517,22 @@ async function main() {
       throw new Error(`1f FAIL: presets Memorize=${memCfg.name}(${memCfg.desiredRetention}) Revisit=${revCfg.name}(${revCfg.desiredRetention})`);
     }
     console.log(`PASS 1f Anki push: ${anamnesisIds.length} notes in ${JSON.stringify(pushedDecks)}; Memorize=${memCfg.name}(${memCfg.desiredRetention}), Revisit=${revCfg.name}(${revCfg.desiredRetention})`);
+
+    // A second course shares the one "Anamnesis Revisit" preset: finish the diagram source (ImageProcessingCV).
+    // Its diagram note gets no card (an Image Occlusion hint), so the list holds only the reading's Revisit card.
+    await openNote(ob, TMP_DIAG);
+    await ob.ev(`app.commands.executeCommandById("aieduc-annotate:finish-reading"); return 1;`);
+    const diagList = await waitFor<{ kinds: string[]; hints: string[] }>(ob, `
+      const item = app.plugins.plugins["aieduc-annotate"].store.items.find(i => i.type === "wrapup-cards" && i.id === "wrapup:" + arg);
+      return item ? { kinds: item.cards.map(c => c.kind), hints: item.hints.map(h => h.hint) } : null;
+    `, 120000, TMP_DIAG);
+    if (diagList.kinds.join() !== "recall" || !diagList.hints.length) throw new Error(`1f FAIL: diagram source list ${JSON.stringify(diagList)}`);
+    await ob.ev(`const item = app.plugins.plugins["aieduc-annotate"].store.items.find(i => i.id === "wrapup:" + arg); item.onPush(item.cards); return 1;`, TMP_DIAG);
+    await waitFor<number[]>(ob, `const r = await app.plugins.plugins["aieduc-annotate"].ctx.anki("findNotes", { query: "tag:" + arg }); return r.length ? r : null;`, 30000, DIAG_TAG);
+    const cvRevCfg = await anki<{ id: number; name: string }>("getDeckConfig", { deck: "Anamnesis::ImageProcessingCV::Revisit" });
+    const eduRevCfg = await anki<{ id: number; name: string }>("getDeckConfig", { deck: "Anamnesis::EDUC1485::Revisit" });
+    if (cvRevCfg.id !== eduRevCfg.id) throw new Error(`1f FAIL: Revisit presets differ by course: ${cvRevCfg.name}#${cvRevCfg.id} vs ${eduRevCfg.name}#${eduRevCfg.id}`);
+    console.log(`PASS 1f shared preset: diagram note gave no card ("${diagList.hints[0].slice(0, 60)}"); ImageProcessingCV and EDUC1485 Revisit decks share preset #${cvRevCfg.id} "${cvRevCfg.name}"`);
   } catch (e) {
     if (consoleErrors.length) console.error(`Obsidian console errors during the run:\n${consoleErrors.join("\n---\n")}`);
     const panel = await ob.ev<string[]>(`return app.plugins.plugins["aieduc-annotate"].store.items.map(i => i.type + ": " + (i.text ?? ""));`).catch(() => []);
@@ -490,7 +545,7 @@ async function main() {
   } finally {
     // Clean up all temporary Anki cards and temporary vault files
     // By tag, not by the ids a step collected: a step that fails after a push must not leave cards behind.
-    const leftover = await anki<number[]>("findNotes", { query: `tag:${SRC_TAG}` });
+    const leftover = (await Promise.all(E2E_TAGS.map((t) => anki<number[]>("findNotes", { query: `tag:${t}` })))).flat();
     const toUndo = [...new Set([...createdAnkiNoteIds, ...leftover])];
     if (toUndo.length) {
       const { kept } = await undoPush(anki, toUndo, { tries: 2, waitMs: 500 });
@@ -508,7 +563,7 @@ async function main() {
 
   // Verify non-Anamnesis collection is 100% untouched
   const after = await nonAnamnesisState();
-  const leftoverE2e = await anki<number[]>("findNotes", { query: `tag:${SRC_TAG}` });
+  const leftoverE2e = (await Promise.all(E2E_TAGS.map((t) => anki<number[]>("findNotes", { query: `tag:${t}` })))).flat();
   const changed = [...after.mods].filter(([k, v]) => before.mods.get(k) !== v).length + [...before.mods.keys()].filter((k) => !after.mods.has(k)).length;
   if (changed || leftoverE2e.length !== 0) {
     throw new Error(`SAFETY FAIL: ${changed} non-anamnesis note/card mod time(s) changed, appeared or vanished; leftover e2e notes=${leftoverE2e.length}`);
