@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import type { CardDraft, PushContext } from "../types";
 import type { AnkiCall } from "./connect";
 import { GuardError, guarded } from "./guard";
-import { AnkiBusyError, ankiHtml, pushCards, pushRecallCard, undoPush, updateIfUnstudied } from "./push";
+import { AnkiBusyError, ankiHtml, ensureDeckPreset, pushCards, pushRecallCard, undoPush, updateIfUnstudied } from "./push";
 import { AnkiError } from "./connect";
 
 interface FakeNote {
@@ -306,4 +306,56 @@ describe("updateIfUnstudied", () => {
 
 test("ankiHtml keeps list tags, so the recall card back renders as a list", () => {
   expect(ankiHtml("<ol><li>a &lt;b</li></ol>")).toBe("<ol><li>a &lt;b</li></ol>");
+});
+
+describe("ensureDeckPreset", () => {
+  /** Anki's deck presets: every deck starts on Default (id 1); cloning makes a new preset with a fresh id. */
+  function presetAnki() {
+    const configs = new Map<number, { id: number; name: string; desiredRetention: number }>([[1, { id: 1, name: "Default", desiredRetention: 0.9 }]]);
+    const deckConf = new Map<string, number>([["Default", 1]]);
+    let nextId = 2;
+    const call: AnkiCall = async <T>(action: string, p: Record<string, unknown> = {}) => {
+      const r = (() => {
+        switch (action) {
+          case "createDeck":
+            if (!deckConf.has(p.deck as string)) deckConf.set(p.deck as string, 1);
+            return 1;
+          case "deckNames":
+            return [...deckConf.keys()];
+          case "getDeckConfig":
+            return { ...configs.get(deckConf.get(p.deck as string)!)! };
+          case "cloneDeckConfigId": {
+            const id = nextId++;
+            configs.set(id, { ...configs.get(p.cloneFrom as number)!, id, name: p.name as string });
+            return id;
+          }
+          case "setDeckConfigId":
+            for (const d of p.decks as string[]) deckConf.set(d, p.configId as number);
+            return true;
+          case "saveDeckConfig": {
+            const c = p.config as { id: number; name: string; desiredRetention: number };
+            configs.set(c.id, { ...c });
+            return true;
+          }
+        }
+        throw new Error(`unexpected ${action}`);
+      })();
+      return r as T;
+    };
+    return { call, configs, deckConf };
+  }
+
+  test("Revisit decks of two courses share one Anamnesis Revisit preset at 0.75, and Default is untouched", async () => {
+    const a = presetAnki();
+    await ensureDeckPreset(a.call, "Anamnesis::EDUC1485::Revisit", "revisit");
+    await ensureDeckPreset(a.call, "Anamnesis::ImageProcessingCV::Revisit", "revisit");
+    await ensureDeckPreset(a.call, "Anamnesis::EDUC1485", "memorize");
+    const revisit = [...a.configs.values()].filter((c) => c.name === "Anamnesis Revisit");
+    expect(revisit).toHaveLength(1);
+    expect(revisit[0].desiredRetention).toBe(0.75);
+    expect(a.deckConf.get("Anamnesis::EDUC1485::Revisit")).toBe(revisit[0].id);
+    expect(a.deckConf.get("Anamnesis::ImageProcessingCV::Revisit")).toBe(revisit[0].id);
+    expect(a.configs.get(a.deckConf.get("Anamnesis::EDUC1485")!)?.name).toBe("Anamnesis Memorize");
+    expect(a.configs.get(1)).toEqual({ id: 1, name: "Default", desiredRetention: 0.9 });
+  });
 });

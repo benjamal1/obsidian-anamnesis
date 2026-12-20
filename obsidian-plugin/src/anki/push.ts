@@ -46,8 +46,24 @@ export function anamnesisTags(sourceSlug: string, kind: string, id: string, purp
   return tags;
 }
 
+interface DeckConfig {
+  id?: number;
+  name?: string;
+  desiredRetention?: number;
+}
+
+/** The preset named `name` that a deck under the root already uses, so every course shares one preset per purpose. */
+async function findPreset(call: AnkiCall, root: string, name: string): Promise<DeckConfig | null> {
+  const decks = (await call<string[]>("deckNames")).filter((d) => d === root || d.startsWith(`${root}::`));
+  for (const deck of decks) {
+    const cfg = await call<DeckConfig | null>("getDeckConfig", { deck });
+    if (cfg?.name === name) return cfg;
+  }
+  return null;
+}
+
 /**
- * Ensure an Anamnesis deck uses its own dedicated preset:
+ * Ensure an Anamnesis deck uses the shared preset for its purpose (spec 1f), creating it once:
  * - Memorize: `<root> Memorize`, desiredRetention 0.90
  * - Revisit:  `<root> Revisit`,  desiredRetention 0.75
  * Never touches non-Anamnesis presets or decks (enforced by guard.ts).
@@ -63,20 +79,19 @@ export async function ensureDeckPreset(
   const presetName = `${root} ${purpose === "revisit" ? "Revisit" : "Memorize"}`;
   const targetRetention = purpose === "revisit" ? 0.75 : 0.9;
   try {
-    const current = await call<{ id?: number; name?: string; desiredRetention?: number }>("getDeckConfig", { deck });
+    const current = await call<DeckConfig | null>("getDeckConfig", { deck });
     if (!current || typeof current !== "object") return;
-    if (current.name === presetName) {
-      if (current.desiredRetention !== targetRetention) {
-        await call("saveDeckConfig", { config: { ...current, name: presetName, desiredRetention: targetRetention } });
-      }
-      return;
+    let preset = current.name === presetName ? current : await findPreset(call, root, presetName);
+    if (preset?.id !== undefined && preset.id !== current.id) {
+      await call("setDeckConfigId", { decks: [deck], configId: preset.id });
+    } else if (!preset) {
+      const clonedId = await call<number | false>("cloneDeckConfigId", { name: presetName, cloneFrom: current.id ?? 1 });
+      if (!clonedId) return;
+      await call("setDeckConfigId", { decks: [deck], configId: clonedId });
+      preset = await call<DeckConfig | null>("getDeckConfig", { deck });
     }
-    const clonedId = await call<number | false>("cloneDeckConfigId", { name: presetName, cloneFrom: current.id ?? 1 });
-    if (!clonedId) return;
-    await call("setDeckConfigId", { decks: [deck], configId: clonedId });
-    const fresh = await call<Record<string, unknown>>("getDeckConfig", { deck });
-    if (fresh && typeof fresh === "object") {
-      await call("saveDeckConfig", { config: { ...fresh, name: presetName, desiredRetention: targetRetention } });
+    if (preset && preset.desiredRetention !== targetRetention) {
+      await call("saveDeckConfig", { config: { ...preset, name: presetName, desiredRetention: targetRetention } });
     }
   } catch {
     // Gracefully skip preset configuration if Anki version or test fake lacks deck-config actions.
