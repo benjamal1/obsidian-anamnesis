@@ -145,7 +145,7 @@ describe("handleLink: spec 1c caret markers, empty Atomic notes, and race safety
 describe("kinds the atomic Fileclass does not list", () => {
   test("a known kind missing from atomic.md stays blank and is offered for approval (B21)", async () => {
     const S = "Class/EDUC1485/Six.md";
-    const t = makeCtx({ files: { [S]: "A [[lens]]^{definition} bends light." }, reply: () => parts(), plugins: { fileclass: { api: { allowedValues: () => ["claim"] } } } });
+    const t = makeCtx({ files: { [S]: "A [[lens]]^{definition} bends light." }, reply: () => parts(), plugins: { fileclass: { api: { getSchema: async () => ({ fields: [{ name: "kind", options: { valuesList: { "1": "claim" } } }] }) } } } });
     const editor = t.open(S);
     await handleLink(t.ctx, t.tf(S), editor as never, firstLink(editor.text));
     expect(t.files.get("Atomic/OpticalLens.md")).not.toContain("kind:");

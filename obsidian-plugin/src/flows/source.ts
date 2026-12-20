@@ -245,6 +245,7 @@ export interface FileclassApi {
   insertMissing?(path: string): Promise<{ ok: boolean; message?: string }>;
   setValue?(path: string, field: string, value: unknown): Promise<{ ok: boolean; message?: string }>;
   getFields?(path: string): Promise<{ name: string; type: string }[]>;
+  getSchema?(fileClass: string): Promise<{ fields: { name: string; options?: { valuesList?: Record<string, string> } }[] } | null>;
   listFileClasses?(): Promise<{ name: string; extends?: string }[]> | { name: string; extends?: string }[];
 }
 
