@@ -607,14 +607,14 @@ class AnamnesisSettingTab extends PluginSettingTab {
     new Setting(el)
       .setName("Fileclass")
       .setDesc("Checks that Fileclass is active and role/family classes are loaded.")
-      .addButton((b) => b.setButtonText("Test").onClick(() => {
-        const fc = (this.app as unknown as { plugins?: { plugins?: Record<string, { api?: { listFileClasses?: () => unknown[] } }> } }).plugins?.plugins?.fileclass?.api;
+      .addButton((b) => b.setButtonText("Test").onClick(async () => {
+        const fc = (this.app as unknown as { plugins?: { plugins?: Record<string, { api?: { listFileClasses?: () => Promise<unknown[]> | unknown[] } }> } }).plugins?.plugins?.fileclass?.api;
         if (!fc?.listFileClasses) {
           new Notice("Fileclass plugin API is unavailable. Enable Fileclass in Community plugins.", 8000);
           return;
         }
-        const n = fc.listFileClasses().length;
-        new Notice(`Fileclass works (${n} classes loaded).`);
+        const list = await fc.listFileClasses();
+        new Notice(`Fileclass works (${list.length} classes loaded).`);
       }));
   }
 }
