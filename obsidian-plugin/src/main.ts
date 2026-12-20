@@ -14,14 +14,15 @@ import { resolveLinkTarget, validateSelection } from "./annotate";
 import { Bm25Index } from "./connect/bm25";
 import { KINDS } from "./core/kinds";
 import { tagSlug } from "./core/slug";
-import { markAt, parseMarks, passageAround } from "./core/marks";
+import { headingAbove, markAt, parseMarks, passageAround } from "./core/marks";
+import { ChatPool, type ChatRequest, type ManagedChat } from "./flows/chat";
 import { DEFAULT_SETTINGS, EMPTY_DATA, type Ctx, type PluginData, type RecallRecord } from "./flows/ctx";
 import { fillAtomicNote, handleLink, insertDiagramMark, isAtomicNote, noteChanged, openNote, promptKindForLink, takeNewMarks } from "./flows/marks";
-import { QuestionQueue } from "./flows/questions";
 import { checkStats, finishSource, flushWaiting, statusFor } from "./flows/recall";
 import { fillSourceProperties, generateReadingBrief, isSourceNote, sourceInfo, depthOf } from "./flows/source";
 import { KIND_NAMES, type Depth, type Kind, type LinkMark, type StatsSnapshot } from "./types";
 import { isEmptyAtomicBody, syncAtomicBanner } from "./ui/atomic-banner";
+import { UnderstandChatView, VIEW_TYPE_CHAT } from "./ui/chat-view";
 import { anamnesisEditorExtensions } from "./ui/editor-ext";
 import { KindSuggest } from "./ui/kindsuggest";
 import { AnamnesisView, VIEW_TYPE_ANAMNESIS } from "./ui/panel";
@@ -38,7 +39,8 @@ export default class AnamnesisPlugin extends Plugin {
   index = new Bm25Index();
   ctx!: Ctx;
   private statusLine!: StatusLine;
-  private questions!: QuestionQueue;
+  private chats!: ChatPool;
+  private openChatSources = new Set<string>();
   private markQueue: Promise<void> = Promise.resolve();
   private aborts = new Set<AbortController>();
 
@@ -49,7 +51,13 @@ export default class AnamnesisPlugin extends Plugin {
     this.data.recall = Object.fromEntries(Object.values(this.data.recall).map((r: RecallRecord) => [r.sourcePath, r]));
     if (!this.data.settings.ompPath) this.data.settings.ompPath = defaultOmpPath();
     this.ctx = this.makeCtx();
-    this.questions = new QuestionQueue(this.ctx);
+    this.chats = new ChatPool(
+      () => this.data.settings.maxParallelChats,
+      (req, onClosed) => this.spawnChatWindow(req, onClosed),
+      (queued, active) => {
+        this.store.setHeader({ next: queued.length ? `${queued.length} chat(s) waiting (${active}/${this.data.settings.maxParallelChats} active)` : null });
+      },
+    );
     this.statusLine = new StatusLine(this);
 
     this.registerView(VIEW_TYPE_ANAMNESIS, (leaf) => new AnamnesisView(leaf, this.store, () => this.data.settings.versions, {
@@ -61,6 +69,7 @@ export default class AnamnesisPlugin extends Plugin {
         if (isSourceNote(this.ctx, f)) void this.app.vault.read(f).then((c) => generateReadingBrief(this.ctx, f, c));
       },
     }));
+    this.registerView(VIEW_TYPE_CHAT, (leaf) => new UnderstandChatView(leaf));
     this.registerView(VIEW_TYPE_STATS, (leaf) => new StatsView(leaf));
     this.registerEditorSuggest(new KindSuggest(this.app, Object.fromEntries(KIND_NAMES.map((k) => [k, KINDS[k].hint])) as Record<Kind, string>));
     this.registerEditorExtension(anamnesisEditorExtensions());
@@ -82,6 +91,7 @@ export default class AnamnesisPlugin extends Plugin {
       }),
     );
     this.registerEvent(this.app.workspace.on("file-open", (file) => void this.onOpen(file)));
+    this.registerEvent(this.app.workspace.on("layout-change", () => this.syncOpenChatTabs()));
     this.registerEvent(this.app.workspace.on("editor-menu", (menu, editor, view) => this.editorMenu(menu, editor, view)));
     const index = (f: unknown) => f instanceof TFile && f.extension === "md" && void this.app.vault.cachedRead(f).then((c) => this.index.upsertNote(f.path, c));
     this.registerEvent(this.app.vault.on("modify", index));
@@ -99,6 +109,7 @@ export default class AnamnesisPlugin extends Plugin {
   }
 
   onunload() {
+    this.chats?.closeAll();
     this.cancelAll();
     killAll();
     this.statusLine.destroy();
@@ -350,10 +361,59 @@ export default class AnamnesisPlugin extends Plugin {
     }
     const lines = content.split("\n");
     for (const m of fresh) {
-      if (m.type === "question") this.questions.ask({ file, q: m, paragraph: passageAround(lines, m.line) });
-      // An unlabelled link waits on the reader's kind choice; it runs on its own so later marks are not held up.
-      else if (m.type === "link" && m.label === null) void handleLink(this.ctx, file, editor, m).catch((e) => console.error("anamnesis", e));
-      else if (m.type === "link") this.markQueue = this.markQueue.then(() => handleLink(this.ctx, file, editor, m)).catch((e) => console.error("anamnesis", e));
+      if (m.type === "question") {
+        this.openUnderstandChat(file, m.text, passageAround(lines, m.line), headingAbove(lines, m.line));
+      } else if (m.type === "link" && m.label !== null && !m.deferred) {
+        this.markQueue = this.markQueue.then(() => handleLink(this.ctx, file, editor, m)).catch((e) => console.error("anamnesis", e));
+      }
+    }
+  }
+
+  private openUnderstandChat(sourceFile: TFile, passage: string, paragraph: string, heading: string | null, targetAtomicFile?: TFile) {
+    const id = `chat:${sourceFile.path}:${Date.now()}:${Math.random().toString(36).slice(2, 6)}`;
+    this.openChatSources.add(sourceFile.path);
+    const state = this.chats.request({ id, sourceFile, passage, paragraph, heading, targetAtomicFile });
+    if (state === "queued") {
+      new Notice(`Chat queued (${this.chats.activeCount}/${this.data.settings.maxParallelChats} active). It will open when a chat ends.`, 5000);
+    }
+  }
+
+  private spawnChatWindow(req: ChatRequest, onClosed: () => void): ManagedChat {
+    let leaf: WorkspaceLeaf;
+    try {
+      leaf = this.app.workspace.getLeaf("window");
+    } catch {
+      leaf = this.app.workspace.getLeaf("split");
+    }
+    void leaf.setViewState({ type: VIEW_TYPE_CHAT, active: true }).then(() => {
+      const view = leaf.view;
+      if (view instanceof UnderstandChatView) {
+        view.startSession(this.ctx, req, onClosed);
+      } else {
+        onClosed();
+      }
+    });
+    return {
+      id: req.id,
+      req,
+      close: () => leaf.detach(),
+    };
+  }
+
+  /** Spec 1d: closing the source note's tab ends its active Chat sessions. */
+  private syncOpenChatTabs() {
+    if (!this.openChatSources.size) return;
+    const openPaths = new Set(
+      this.app.workspace
+        .getLeavesOfType("markdown")
+        .map((l) => (l.view as { file?: TFile }).file?.path)
+        .filter((p): p is string => !!p),
+    );
+    for (const path of [...this.openChatSources]) {
+      if (!openPaths.has(path)) {
+        this.openChatSources.delete(path);
+        this.chats.closeForSource(path);
+      }
     }
   }
 
@@ -369,9 +429,17 @@ export default class AnamnesisPlugin extends Plugin {
   }
 
   private async openDiscussForAtomic(file: TFile) {
-    // Wired to Understand popup chat in Unit 4; for now opens panel or fills after brief note.
-    new Notice(`Opening discussion for ${file.basename}…`);
-    await this.openPanel();
+    const fm = this.app.metadataCache.getFileCache(file)?.frontmatter ?? {};
+    const rawSrc = Array.isArray(fm.source) ? String(fm.source[0] ?? "") : String(fm.source ?? "");
+    const m = rawSrc.match(/\[\[([^\]|#]+)(?:#([^\]|]+))?\]\]/);
+    const srcFile = (m ? this.app.metadataCache.getFirstLinkpathDest(m[1], file.path) : null) ?? file;
+    let paragraph = file.basename;
+    if (srcFile !== file) {
+      const txt = await this.app.vault.read(srcFile);
+      const line = txt.split("\n").find((l) => l.includes(`[[${file.basename}|`) || l.includes(`[[${file.basename}]]`));
+      if (line) paragraph = line;
+    }
+    this.openUnderstandChat(srcFile, file.basename, paragraph, m?.[2] ?? null, file);
   }
 
   private async onOpen(file: TFile | null) {

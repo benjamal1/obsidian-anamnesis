@@ -7,6 +7,7 @@ import {
   type GuessReply,
   type Idea,
   type JudgeVerdict,
+  type Kind,
   type KindGuess,
   type McqOption,
   type NoteDraft,
@@ -63,6 +64,27 @@ export const TITLE_PARTS_SCHEMA = obj({
   person: STR,
   context: STR,
 });
+export interface SaveChatDraft {
+  kind: Kind;
+  parts: TitleParts;
+  body: string;
+}
+
+export const SAVE_CHAT_SCHEMA = obj({
+  kind: KIND,
+  parts: TITLE_PARTS_SCHEMA,
+  body: STR,
+});
+
+export function validateSaveChat(x: unknown): SaveChatDraft {
+  const o = record(x, "reply");
+  return {
+    kind: oneOf(o, "kind", KIND_NAMES),
+    parts: validateTitleParts(o.parts),
+    body: str(o, "body").trim(),
+  };
+}
+
 export const CARD_JUDGE_SCHEMA = obj({
   verdicts: list(
     obj({
