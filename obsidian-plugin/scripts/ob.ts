@@ -74,7 +74,8 @@ export async function reloadPlugin(ob: Ob, id = "aieduc-annotate") {
 }
 
 export async function openNote(ob: Ob, path: string) {
-  await ob.ev(`await app.workspace.openLinkText(arg, "", false); return 1;`, path);
+  // The note opens in the active window; after a popup chat or settings window closes, that may not be the main one.
+  await ob.ev(`window.dispatchEvent(new FocusEvent("focus")); await app.workspace.openLinkText(arg, "", false); return 1;`, path);
   await sleep(600);
 }
 
