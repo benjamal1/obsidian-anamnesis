@@ -22,11 +22,19 @@ const createdVaultPaths: string[] = [TMP_SRC, TMP_FILL, TMP_DIAG];
 // Every card the app pushes for a source carries `anamnesis::src::<slug of the file name>`.
 const SRC_TAG = `anamnesis::src::${tagSlug("_e2e_source")}`;
 
+/** Mod time of every note and card outside the `anamnesis` tag: a review, edit, move or delete changes one. */
+async function nonAnamnesisState() {
+  const notes = await anki<number[]>("findNotes", { query: "-tag:anamnesis" });
+  const cards = await anki<number[]>("findCards", { query: "-tag:anamnesis" });
+  const noteMods = await anki<{ noteId: number; mod: number }[]>("notesModTime", { notes });
+  const cardMods = await anki<{ cardId: number; mod: number }[]>("cardsModTime", { cards });
+  const mods = new Map<string, number>([...noteMods.map((n) => [`n${n.noteId}`, n.mod] as const), ...cardMods.map((c) => [`c${c.cardId}`, c.mod] as const)]);
+  return { notes: notes.length, cards: cards.length, mods };
+}
+
 async function main() {
   // Capture Anki baseline before anything runs
-  const beforeNon = await anki<number[]>("findNotes", { query: "-tag:anamnesis" });
-  const beforeMods = await anki<{ id: number; mod: number }[]>("notesModTime", { notes: beforeNon.slice(0, 200) });
-  const beforeModSum = beforeMods.reduce((a, b) => a + b.mod, 0);
+  const before = await nonAnamnesisState();
 
   // Reset plugin data.json in test vault so settings use clean defaults (atomicFolder: "Atomic Notes")
   writeFileSync(`${VAULT}/.obsidian/plugins/aieduc-annotate/data.json`, JSON.stringify({
@@ -247,11 +255,11 @@ async function main() {
     await sleep(400);
     await ob.ev(`app.commands.executeCommandById("aieduc-annotate:finish-reading"); return 1;`);
 
-    type ListedCard = { notePath: string; deck: string; purpose: string; kind: string };
+    type ListedCard = { id: string; notePath: string; deck: string; purpose: string; kind: string };
     const wrapup = await waitFor<{ cards: ListedCard[]; dropped: number }>(ob, `
       const item = app.plugins.plugins["aieduc-annotate"].store.items.find(i => i.type === "wrapup-cards");
       if (!item) return null;
-      return { cards: item.cards.map(c => ({ notePath: c.notePath, deck: c.deck, purpose: c.purpose, kind: c.kind })), dropped: item.droppedCount };
+      return { cards: item.cards.map(c => ({ id: c.id, notePath: c.notePath, deck: c.deck, purpose: c.purpose, kind: c.kind })), dropped: item.droppedCount };
     `, 180000);
     const cardsOf = (p: string) => wrapup.cards.filter((c) => c.notePath === p);
     const [filledAtomic, emptyAtomic] = [firstAtomic, createdAtomics[1]];
@@ -265,23 +273,29 @@ async function main() {
       cardsOf(emptyAtomic).length && `${cardsOf(emptyAtomic).length} card(s) from the untouched empty note ${emptyAtomic}`,
       !cardsOf(savedPath).length && `no card from the /save note ${savedPath}`,
       cardsOf(savedPath).some((c) => c.deck !== savedDeck) && `/save note (${savedKind}) cards not in ${savedDeck}`,
+      // "...plus the reading's Revisit card", in the same list.
+      cardsOf(TMP_SRC).length !== 1 && `${cardsOf(TMP_SRC).length} reading Revisit card(s) in the list`,
+      cardsOf(TMP_SRC).some((c) => c.deck !== "Anamnesis::EDUC1485::Revisit") && `reading's Revisit card not in Anamnesis::EDUC1485::Revisit`,
     ].filter(Boolean);
     if (problems.length) throw new Error(`1f FAIL: ${problems.join("; ")}. List: ${JSON.stringify(wrapup)}`);
     console.log(`PASS 1f draft+judge: ${wrapup.cards.length} card(s) kept by default (${wrapup.dropped} dropped): filled ${cardsOf(filledAtomic).length}, /save ${savedKind} ${cardsOf(savedPath).length}, empty 0`);
 
-    // Push all kept cards from the keep-by-default list
-    await ob.ev(`
-      const item = app.plugins.plugins["aieduc-annotate"].store.items.find(i => i.type === "wrapup-cards");
-      item.onPush(item.cards);
-      return 1;
-    `);
-    // Kept cards plus the reading's Revisit (recall) card reach Anki.
+    // In the panel: skip one card (spec 1f "skip any; a skipped card is gone"), then push the rest.
+    const skipped = cardsOf(filledAtomic)[0];
+    const panel = ob.page.locator(`.workspace-leaf-content[data-type="anamnesis-panel"]`);
+    await panel.locator(".anamnesis-wrapup-card").nth(wrapup.cards.indexOf(skipped)).getByRole("button", { name: "Skip" }).click();
+    const keptCount = wrapup.cards.length - 1;
+    await panel.getByRole("button", { name: `Push ${keptCount} card${keptCount === 1 ? "" : "s"} to Anki` }).click();
+    // Every kept card reaches Anki, the reading's Revisit card included; the skipped one does not.
     const anamnesisIds = await waitFor<number[]>(ob, `
       const anki = app.plugins.plugins["aieduc-annotate"].ctx.anki;
       const r = await anki("findNotes", { query: "tag:" + arg.tag });
-      const recall = await anki("findNotes", { query: "tag:" + arg.tag + " tag:anamnesis::recall" });
-      return r.length >= arg.n + 1 && recall.length === 1 ? r : null;
-    `, 60000, { tag: SRC_TAG, n: wrapup.cards.length });
+      return r.length >= arg.n ? r : null;
+    `, 60000, { tag: SRC_TAG, n: keptCount });
+    await sleep(3000); // a late extra push would show up here
+    const pushedIds = await anki<number[]>("findNotes", { query: `tag:${SRC_TAG}` });
+    const skippedInAnki = await anki<number[]>("findNotes", { query: `"tag:anki-id::${skipped.id.replace(/_/g, "\\_")}"` });
+    if (pushedIds.length !== keptCount || skippedInAnki.length) throw new Error(`1f FAIL: ${pushedIds.length} notes pushed for ${keptCount} kept; skipped card in Anki: ${skippedInAnki.length}`);
     createdAnkiNoteIds.push(...anamnesisIds);
     const pushedCards = await anki<{ deckName: string }[]>("cardsInfo", { cards: await anki<number[]>("findCards", { query: `tag:${SRC_TAG}` }) });
     const pushedDecks = [...new Set(pushedCards.map((c) => c.deckName))].sort();
@@ -324,14 +338,13 @@ async function main() {
   }
 
   // Verify non-Anamnesis collection is 100% untouched
-  const afterNon = await anki<number[]>("findNotes", { query: "-tag:anamnesis" });
-  const afterMods = await anki<{ id: number; mod: number }[]>("notesModTime", { notes: afterNon.slice(0, 200) });
-  const afterModSum = afterMods.reduce((a, b) => a + b.mod, 0);
+  const after = await nonAnamnesisState();
   const leftoverE2e = await anki<number[]>("findNotes", { query: `tag:${SRC_TAG}` });
-  if (beforeNon.length !== afterNon.length || beforeModSum !== afterModSum || leftoverE2e.length !== 0) {
-    throw new Error(`SAFETY FAIL: before=${beforeNon.length}/${beforeModSum}, after=${afterNon.length}/${afterModSum}, leftover=${leftoverE2e.length}`);
+  const changed = [...after.mods].filter(([k, v]) => before.mods.get(k) !== v).length + [...before.mods.keys()].filter((k) => !after.mods.has(k)).length;
+  if (changed || leftoverE2e.length !== 0) {
+    throw new Error(`SAFETY FAIL: ${changed} non-anamnesis note/card mod time(s) changed, appeared or vanished; leftover e2e notes=${leftoverE2e.length}`);
   }
-  console.log(`PASS SAFETY: 0 leftover e2e notes, ${afterNon.length} non-anamnesis notes and mod sum unchanged.`);
+  console.log(`PASS SAFETY: 0 leftover e2e notes; all ${after.notes} non-anamnesis notes and ${after.cards} cards have the same mod times as before.`);
 }
 
 main().catch((e) => {
