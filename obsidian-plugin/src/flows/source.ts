@@ -141,8 +141,9 @@ export async function fillSourceProperties(
   const fill = { ...(stackChanged && computedStack ? { fileClass: computedStack } : {}), ...exact };
   if (Object.keys(fill).length) {
     await ctx.app.fileManager.processFrontMatter(file, (fm) => Object.assign(fm, fill));
-    await sleep(300);
+    await waitForCache(ctx, file);
     await api?.insertMissing?.(file.path);
+    await waitForCache(ctx, file);
   }
 
   const activeClasses = computedStack ?? currentStack;
@@ -186,6 +187,7 @@ export async function fillSourceProperties(
       }
     }
 
+    await waitForCache(ctx, file);
     const validation = (await api?.validate?.({ path: file.path })) ?? [];
     const summary = `Filled ${written.map((w) => w.field).join(", ")}${validation.length ? ` (${validation.length} property issue(s) left in Properties)` : ""}.`;
     ctx.store.upsert({ id: `props-done:${file.path}`, type: "info", text: summary });
@@ -243,10 +245,31 @@ export interface FileclassApi {
   insertMissing?(path: string): Promise<{ ok: boolean; message?: string }>;
   setValue?(path: string, field: string, value: unknown): Promise<{ ok: boolean; message?: string }>;
   getFields?(path: string): Promise<{ name: string; type: string }[]>;
-  listFileClasses?(): { name: string; extends?: string }[];
+  listFileClasses?(): Promise<{ name: string; extends?: string }[]> | { name: string; extends?: string }[];
 }
 
-const sleep = (ms: number) => new Promise<void>((r) => window.setTimeout(r, ms));
+/** Wait for Obsidian's metadataCache to index a recent frontmatter write (no-op in unit tests without `on`). */
+function waitForCache(ctx: Ctx, file: TFile, timeoutMs = 1500): Promise<void> {
+  const mc = ctx.app.metadataCache as unknown as {
+    on?: (ev: string, cb: (f: TFile) => void) => unknown;
+    offref?: (ref: unknown) => void;
+  };
+  if (typeof mc?.on !== "function") return Promise.resolve();
+  return new Promise<void>((resolve) => {
+    let done = false;
+    const finish = () => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      if (ref && typeof mc.offref === "function") mc.offref(ref);
+      resolve();
+    };
+    const ref = mc.on!("changed", (f: TFile) => {
+      if (f?.path === file.path) finish();
+    });
+    const timer = window.setTimeout(finish, timeoutMs);
+  });
+}
 
 interface FileclassPlugin {
   api?: FileclassApi;
