@@ -5,6 +5,7 @@ import { writeFileSync } from "fs";
 import { makeAnki } from "../src/anki/connect";
 import { guarded } from "../src/anki/guard";
 import { undoPush } from "../src/anki/push";
+import { tagSlug } from "../src/core/slug";
 import { connect, openNote, reloadPlugin, sleep, VAULT, waitFor } from "./ob";
 
 const rawAnki = makeAnki(async (body) => {
@@ -18,6 +19,8 @@ const TMP_FILL = "EDUC1485/_e2e_fill.md";
 const TMP_DIAG = "ImageProcessingCV/_e2e_diag.md";
 
 const createdVaultPaths: string[] = [TMP_SRC, TMP_FILL, TMP_DIAG];
+// Every card the app pushes for a source carries `anamnesis::src::<slug of the file name>`.
+const SRC_TAG = `anamnesis::src::${tagSlug("_e2e_source")}`;
 
 async function main() {
   // Capture Anki baseline before anything runs
@@ -41,12 +44,22 @@ async function main() {
   // Plugin flows catch their errors and log them to the console; a timeout alone does not say why a step stalled.
   const consoleErrors: string[] = [];
   ob.page.on("console", (m) => {
-    if (m.type() === "error") consoleErrors.push(m.text().slice(0, 800));
+    if (m.type() === "error" || (m.type() === "warning" && m.text().startsWith("anamnesis"))) consoleErrors.push(m.text().slice(0, 800));
   });
   const createdAnkiNoteIds: number[] = [];
 
   try {
     await reloadPlugin(ob);
+    // Notices vanish after a few seconds; keep every one so a failed step can show what the reader was told.
+    await ob.ev(`
+      window.__e2eNotices = [];
+      window.__e2eNoticeObs?.disconnect();
+      window.__e2eNoticeObs = new MutationObserver((ms) => { for (const m of ms) for (const n of m.addedNodes) if (n.classList?.contains("notice")) window.__e2eNotices.push(n.textContent); });
+      window.__e2eNoticeObs.observe(document.body, { childList: true, subtree: true });
+      // Chats open in popup windows, which have their own document.
+      if (!window.__e2eNoticeWin) window.__e2eNoticeWin = app.workspace.on("window-open", (w) => window.__e2eNoticeObs.observe(w.doc.body, { childList: true, subtree: true }));
+      return 1;
+    `);
 
     // ── 1a. Setup & Connections removed from UI ──────────────────────────────
     const setup = await ob.ev<{ loaded: string[]; cmds: string[]; fcClasses: number }>(`
@@ -65,6 +78,10 @@ async function main() {
     // ── 1b. Fill properties + Reading context brief ──────────────────────────
     await ob.ev(`
       for (const p of arg.paths) { const f = app.vault.getAbstractFileByPath(p); if (f) await app.vault.delete(f); }
+      // Atomic notes an interrupted earlier run made from the e2e sources would count as this run's.
+      for (const f of app.vault.getMarkdownFiles()) {
+        if (f.path.startsWith("Atomic Notes/") && JSON.stringify(app.metadataCache.getFileCache(f)?.frontmatter?.source ?? "").includes("_e2e_")) await app.vault.delete(f);
+      }
       await app.vault.create(arg.fill, "# Why Johnny Cannot Prompt\\n\\nBy J.D. Zamfirescu-Pereira, Richmond Wong, Bjoern Hartmann, Qian Yang. Published 2023-04-23. https://arxiv.org/abs/2304.00001\\n\\nNon-AI-experts struggle to design effective LLM prompts.");
       return 1;
     `, { paths: [TMP_SRC, TMP_FILL, TMP_DIAG], fill: TMP_FILL });
@@ -85,19 +102,22 @@ async function main() {
 
     // ── 1c. Links (empty Atomic note + banner + Fill), diagram @image ────────
     await ob.ev(`
-      await app.vault.create(arg.src, "---\\nfileClass:\\n  - reading\\n  - article\\n  - class\\n  - Anki\\ntitle: e2e-source\\ndate: 2026-12-20\\nnote-author:\\n  - me\\nauthors:\\n  - Langdon Winner\\ncourse: EDUC1485\\nterm: Fall 2026\\n---\\n# E2E Politics of Artifacts\\n\\nWinner argues that bridges can encode social bias.\\n\\nSecond paragraph on untouched ideas.\\n");
+      await app.vault.create(arg.src, "---\\nfileClass:\\n  - reading\\n  - article\\n  - class\\n  - Anki\\ntitle: e2e-source\\ndate: 2026-12-20\\nnote-author:\\n  - me\\nauthors:\\n  - Langdon Winner\\ncourse: EDUC1485\\nterm: Fall 2026\\n---\\n# E2E Politics of Artifacts\\n\\nWinner argues that the low overpasses on Long Island parkways encode social bias: Robert Moses had them built so that twelve-foot buses could not pass, which kept poorer riders, many of them Black, off the road to Jones Beach.\\n\\nWinner calls nuclear power and other inherently political technologies systems that require, or fit strongly with, particular patterns of power and authority.\\n");
       return 1;
     `, { src: TMP_SRC });
     await openNote(ob, TMP_SRC);
     await sleep(600);
 
-    // Insert a ^{claim} mark and an untouched empty ^{definition} mark
+    // Insert a ^{claim} mark and an untouched empty ^{definition} mark, each as a local edit the way a reader makes it
+    // (setValue would replace the whole document and lose track of every mark already handled).
     await ob.ev(`
       const ed = app.workspace.activeEditor.editor;
-      const t = ed.getValue()
-        .replace("encode social bias", "[[encode social bias]]^{claim}")
-        .replace("untouched ideas", "[[untouched ideas]]^{definition}");
-      ed.setValue(t);
+      for (const [term, kind] of [["encode social bias", "claim"], ["inherently political technologies", "definition"]]) {
+        const lines = ed.getValue().split("\\n");
+        const line = lines.findIndex(l => l.includes(term));
+        const ch = lines[line].indexOf(term);
+        ed.replaceRange("[[" + term + "]]^{" + kind + "}", { line, ch }, { line, ch: ch + term.length });
+      }
       ed.setCursor({ line: 0, ch: 0 });
       return 1;
     `);
@@ -176,7 +196,8 @@ async function main() {
     await sleep(400);
     await ob.ev(`
       const ed = app.workspace.activeEditor.editor;
-      ed.setValue(ed.getValue() + "\\n==Overpasses blocked twelve-foot buses from parkways==^{question}\\n");
+      const end = { line: ed.lastLine(), ch: ed.getLine(ed.lastLine()).length };
+      ed.replaceRange("\\n==Overpasses blocked twelve-foot buses from parkways==^{question}\\n", end, end);
       ed.setCursor({ line: 0, ch: 0 });
       return 1;
     `);
@@ -226,12 +247,27 @@ async function main() {
     await sleep(400);
     await ob.ev(`app.commands.executeCommandById("aieduc-annotate:finish-reading"); return 1;`);
 
-    const wrapup = await waitFor<{ cards: number; decks: string[] }>(ob, `
+    type ListedCard = { notePath: string; deck: string; purpose: string; kind: string };
+    const wrapup = await waitFor<{ cards: ListedCard[]; dropped: number }>(ob, `
       const item = app.plugins.plugins["aieduc-annotate"].store.items.find(i => i.type === "wrapup-cards");
       if (!item) return null;
-      return { cards: item.cards.length, decks: [...new Set(item.cards.map(c => c.deck))] };
-    `, 90000);
-    console.log(`PASS 1f draft+judge: ${wrapup.cards} card(s) in keep-by-default list across ${JSON.stringify(wrapup.decks)}`);
+      return { cards: item.cards.map(c => ({ notePath: c.notePath, deck: c.deck, purpose: c.purpose, kind: c.kind })), dropped: item.droppedCount };
+    `, 180000);
+    const cardsOf = (p: string) => wrapup.cards.filter((c) => c.notePath === p);
+    const [filledAtomic, emptyAtomic] = [firstAtomic, createdAtomics[1]];
+    const savedPath = `Atomic Notes/${savedFromChat}.md`;
+    const savedKind = await ob.ev<string>(`return String(app.metadataCache.getFileCache(app.vault.getAbstractFileByPath(arg))?.frontmatter?.kind ?? "");`, savedPath);
+    const savedDeck = ["example", "question", "thoughts"].includes(savedKind) ? "Anamnesis::EDUC1485::Revisit" : "Anamnesis::EDUC1485";
+    const problems = [
+      // Spec 1f: cards come from every non-empty Atomic note from this source (filled, saved); untouched empty notes get none.
+      !cardsOf(filledAtomic).length && `no card from the filled note ${filledAtomic}`,
+      cardsOf(filledAtomic).some((c) => c.deck !== "Anamnesis::EDUC1485" || c.purpose !== "memorize") && `filled ${filledAtomic} cards not Memorize in Anamnesis::EDUC1485`,
+      cardsOf(emptyAtomic).length && `${cardsOf(emptyAtomic).length} card(s) from the untouched empty note ${emptyAtomic}`,
+      !cardsOf(savedPath).length && `no card from the /save note ${savedPath}`,
+      cardsOf(savedPath).some((c) => c.deck !== savedDeck) && `/save note (${savedKind}) cards not in ${savedDeck}`,
+    ].filter(Boolean);
+    if (problems.length) throw new Error(`1f FAIL: ${problems.join("; ")}. List: ${JSON.stringify(wrapup)}`);
+    console.log(`PASS 1f draft+judge: ${wrapup.cards.length} card(s) kept by default (${wrapup.dropped} dropped): filled ${cardsOf(filledAtomic).length}, /save ${savedKind} ${cardsOf(savedPath).length}, empty 0`);
 
     // Push all kept cards from the keep-by-default list
     await ob.ev(`
@@ -239,24 +275,43 @@ async function main() {
       item.onPush(item.cards);
       return 1;
     `);
+    // Kept cards plus the reading's Revisit (recall) card reach Anki.
     const anamnesisIds = await waitFor<number[]>(ob, `
-      const r = await app.plugins.plugins["aieduc-annotate"].ctx.anki("findNotes", { query: "tag:anamnesis::src::_e2e_source" });
-      return r.length >= 2 ? r : null;
-    `, 25000);
+      const anki = app.plugins.plugins["aieduc-annotate"].ctx.anki;
+      const r = await anki("findNotes", { query: "tag:" + arg.tag });
+      const recall = await anki("findNotes", { query: "tag:" + arg.tag + " tag:anamnesis::recall" });
+      return r.length >= arg.n + 1 && recall.length === 1 ? r : null;
+    `, 60000, { tag: SRC_TAG, n: wrapup.cards.length });
     createdAnkiNoteIds.push(...anamnesisIds);
+    const pushedCards = await anki<{ deckName: string }[]>("cardsInfo", { cards: await anki<number[]>("findCards", { query: `tag:${SRC_TAG}` }) });
+    const pushedDecks = [...new Set(pushedCards.map((c) => c.deckName))].sort();
+    const recallDeck = (await anki<{ deckName: string }[]>("cardsInfo", { cards: await anki<number[]>("findCards", { query: `tag:${SRC_TAG} tag:anamnesis::recall` }) }))[0]?.deckName;
+    if (recallDeck !== "Anamnesis::EDUC1485::Revisit") throw new Error(`1f FAIL: reading's Revisit card is in ${recallDeck}`);
 
+    // Spec 1f: Memorize -> Anamnesis::<course> at retention 0.90; Revisit -> its subdeck with the shared preset "Anamnesis Revisit" at 0.75.
     const memCfg = await anki<{ name: string; desiredRetention: number }>("getDeckConfig", { deck: "Anamnesis::EDUC1485" });
     const revCfg = await anki<{ name: string; desiredRetention: number }>("getDeckConfig", { deck: "Anamnesis::EDUC1485::Revisit" });
-    console.log(`PASS 1f Anki push: ${anamnesisIds.length} notes pushed; Memorize=${memCfg.name}(${memCfg.desiredRetention}), Revisit=${revCfg.name}(${revCfg.desiredRetention})`);
+    if (memCfg.desiredRetention !== 0.9 || revCfg.name !== "Anamnesis Revisit" || revCfg.desiredRetention !== 0.75 || memCfg.name === revCfg.name) {
+      throw new Error(`1f FAIL: presets Memorize=${memCfg.name}(${memCfg.desiredRetention}) Revisit=${revCfg.name}(${revCfg.desiredRetention})`);
+    }
+    console.log(`PASS 1f Anki push: ${anamnesisIds.length} notes in ${JSON.stringify(pushedDecks)}; Memorize=${memCfg.name}(${memCfg.desiredRetention}), Revisit=${revCfg.name}(${revCfg.desiredRetention})`);
   } catch (e) {
     if (consoleErrors.length) console.error(`Obsidian console errors during the run:\n${consoleErrors.join("\n---\n")}`);
     const panel = await ob.ev<string[]>(`return app.plugins.plugins["aieduc-annotate"].store.items.map(i => i.type + ": " + (i.text ?? ""));`).catch(() => []);
     if (panel.length) console.error(`Panel items:\n${panel.join("\n")}`);
+    const notices = await ob.ev<string[]>(`return window.__e2eNotices ?? [];`).catch(() => []);
+    if (notices.length) console.error(`Notices:\n${notices.join("\n")}`);
+    const chats = await ob.ev<string[]>(`return app.workspace.getLeavesOfType("anamnesis-chat").flatMap(l => (l.view.turns ?? []).map(t => t.role + ": " + t.text.slice(0, 200)));`).catch(() => []);
+    if (chats.length) console.error(`Chat turns:\n${chats.join("\n")}`);
     throw e;
   } finally {
     // Clean up all temporary Anki cards and temporary vault files
-    if (createdAnkiNoteIds.length) {
-      await undoPush(anki, createdAnkiNoteIds, { tries: 2, waitMs: 500 });
+    // By tag, not by the ids a step collected: a step that fails after a push must not leave cards behind.
+    const leftover = await anki<number[]>("findNotes", { query: `tag:${SRC_TAG}` });
+    const toUndo = [...new Set([...createdAnkiNoteIds, ...leftover])];
+    if (toUndo.length) {
+      const { kept } = await undoPush(anki, toUndo, { tries: 2, waitMs: 500 });
+      if (kept.length) console.error(`cleanup kept ${kept.length} e2e note(s) in Anki: ${kept.join(", ")}`);
     }
     await ob.ev(`
       for (const p of arg.paths) {
@@ -272,7 +327,7 @@ async function main() {
   const afterNon = await anki<number[]>("findNotes", { query: "-tag:anamnesis" });
   const afterMods = await anki<{ id: number; mod: number }[]>("notesModTime", { notes: afterNon.slice(0, 200) });
   const afterModSum = afterMods.reduce((a, b) => a + b.mod, 0);
-  const leftoverE2e = await anki<number[]>("findNotes", { query: "tag:anamnesis::src::_e2e_source" });
+  const leftoverE2e = await anki<number[]>("findNotes", { query: `tag:${SRC_TAG}` });
   if (beforeNon.length !== afterNon.length || beforeModSum !== afterModSum || leftoverE2e.length !== 0) {
     throw new Error(`SAFETY FAIL: before=${beforeNon.length}/${beforeModSum}, after=${afterNon.length}/${afterModSum}, leftover=${leftoverE2e.length}`);
   }
