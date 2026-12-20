@@ -71,11 +71,12 @@ export function titlePartsPrompt(p: {
   paragraph: string;
   sourceTitle: string;
   sourceAuthor: string;
+  imageAttached?: boolean;
 }): JsonCall<TitleParts> {
   return {
     system: SKILLS["librarian"],
     prompt: `Fill the structured title parts for a standalone atomic note of kind "${p.kind}" for the marked words "${p.term}".
-Source: "${p.sourceTitle}" by ${p.sourceAuthor || "unknown author"}.
+Source: "${p.sourceTitle}" by ${p.sourceAuthor || "unknown author"}.${p.imageAttached ? `\nThe marked words are the image's file name. The image is attached: the subject names what the figure shows.` : ""}
 Code will assemble the final pattern (adding "How to", "vs", "as", "Diagram", "Formula", "Thoughts on", "?").
 
 Fields (Title Case, concise 2 to 6 words):
