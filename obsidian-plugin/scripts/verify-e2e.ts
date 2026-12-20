@@ -115,7 +115,8 @@ async function settingsTest(ob: Ob, page: Page, name: string): Promise<string> {
   });
   const seen = await ob.ev<number>(`return window.__e2eNotices.length;`);
   await settingRow(page, name).getByRole("button", { name: "Test" }).click();
-  for (const t0 = Date.now(); Date.now() - t0 < 60000; await sleep(300)) {
+  // Longer than the app's 60 s omp timeout, so a slow call still ends in the app's own Notice.
+  for (const t0 = Date.now(); Date.now() - t0 < 90000; await sleep(300)) {
     const here = await page.evaluate(() => (window as W).__settingsNotices?.[0] ?? null);
     const main = await ob.ev<string | null>(`return window.__e2eNotices.slice(arg)[0] ?? null;`, seen);
     if (here ?? main) return (here ?? main)!;
@@ -442,6 +443,10 @@ async function main() {
     console.log(`PASS 1c branches: plain link untouched, existing note linked (superscript), typed ^ + Later -> ^{null} with no note, hotkey -> ^{null} then picker (${menu[0]}) -> ${engels}; 1e footnote: no agent action`);
 
     // ── 1a. Every agent step shows a busy line with Cancel, which stops the call and writes nothing ──
+    // The titles step leaves a stack of Undo notices over the panel; the reader's click waits until they fade.
+    // Obsidian holds a notice while the pointer rests on it, so the pointer moves away first.
+    await ob.page.mouse.move(5, 5);
+    await waitFor<boolean>(ob, `return document.querySelectorAll(".notice").length === 0;`, 60000);
     await openNote(ob, engels);
     await ob.ev(`app.commands.executeCommandById("aieduc-annotate:open-panel"); return 1;`);
     await waitFor<boolean>(ob, `return !!document.querySelector(".anamnesis-empty-atomic-banner button.mod-cta");`, 5000);
