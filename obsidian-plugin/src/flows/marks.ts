@@ -46,8 +46,10 @@ export function openNote(path: string, content: string) {
 }
 
 export function noteChanged(path: string, from: Doc, to: Doc, map: (pos: number) => number | null) {
-  const st = notes.get(path);
-  if (!st) return;
+  // A note first seen in an edit (it was not a source when it opened, before its frontmatter was indexed or filled):
+  // the marks it had before this edit are the handled ones, so the marks the edit adds count as new.
+  if (!notes.has(path)) snapshotMarks(path, from.toString());
+  const st = notes.get(path)!;
   if (st.doc && st.doc !== from && !st.doc.eq(from)) return;
   st.known = st.known.flatMap((k) => {
     const pos = map(k.pos);
