@@ -92,14 +92,33 @@ export async function fillSourceProperties(
   const classExists = (name: string) => !!ctx.app.vault.getAbstractFileByPath(`${classDir}${name}.md`);
   const api = fileclassApi(ctx);
 
-  // Step 1: Fill known facts at once
   const exact = sourceExactFill({ basename: file.basename, h1, fm: s.fm, today: todayIso(), firstUrl, hasLabel });
-
-  // Step 2: Pick classes (rules first, then decision model on 500 chars if explicit or missing role)
   const rules = inferClassesByRules({ basename: file.basename, firstUrl, body, fm: s.fm });
   let role = rules.role;
   let families = [...rules.families];
+  const existingExtras = s.fileClasses.filter((c) => !ROLE_CLASSES.includes(c as never) && !FAMILY_CLASSES.includes(c as never) && c !== "global");
+  let currentStack = s.fileClasses;
+  const written: Record<string, unknown> = {};
+  /** Writes the class list for the current role and families when it differs from the note's, plus `facts`, then lets Fileclass insert the classes' fields. */
+  const write = async (facts: Record<string, unknown>) => {
+    const stack = role ? orderFileClasses([role, ...families, ...existingExtras]) : bindingFor(s.fm, classExists);
+    const changed =
+      !!stack &&
+      (currentStack.includes("global") || stack.length !== currentStack.length || stack.some((c, i) => c !== currentStack[i]));
+    const fill = { ...(changed ? { fileClass: stack } : {}), ...facts };
+    if (!Object.keys(fill).length) return;
+    await ctx.app.fileManager.processFrontMatter(file, (fm) => Object.assign(fm, fill));
+    await waitForCache(ctx, file);
+    await api?.insertMissing?.(file.path);
+    await waitForCache(ctx, file);
+    Object.assign(written, fill);
+    if (changed) currentStack = stack;
+  };
 
+  // Step 1: the known facts and the rule-picked classes, at once, so a Cancel during the pick keeps them.
+  await write(exact);
+
+  // Step 2: the decision model picks the rest on 500 chars when explicit or the role is missing.
   const needClassPick = !role || (opts.explicit && !families.length);
   if (needClassPick && (opts.explicit || !ctx.data.askedProps[file.path])) {
     const work = ctx.busy(`Picking classes for ${file.basename}…`);
@@ -120,7 +139,9 @@ export async function fillSourceProperties(
       role = pick.role;
       families = pick.families;
     } catch (e) {
-      if (!work.signal.aborted && opts.explicit) {
+      // Cancel stops the flow: the facts above stay, nothing more is written.
+      if (work.signal.aborted) return;
+      if (opts.explicit) {
         ctx.store.upsert({ id: `cls-err:${file.path}`, type: "info", text: `Could not pick classes: ${(e as Error).message}` });
       }
     } finally {
@@ -128,27 +149,11 @@ export async function fillSourceProperties(
     }
   }
 
-  // Step 3: Write ordered fileClass list + exact facts
-  const existingExtras = s.fileClasses.filter((c) => !ROLE_CLASSES.includes(c as never) && !FAMILY_CLASSES.includes(c as never) && c !== "global");
-  const computedStack = role ? orderFileClasses([role, ...families, ...existingExtras]) : bindingFor(s.fm, classExists);
-  const currentStack = s.fileClasses;
-  const stackChanged =
-    !!computedStack &&
-    (currentStack.includes("global") ||
-      computedStack.length !== currentStack.length ||
-      computedStack.some((c, i) => c !== currentStack[i]));
+  // Step 3: the ordered fileClass list, role first.
+  await write({});
 
-  const fill = { ...(stackChanged && computedStack ? { fileClass: computedStack } : {}), ...exact };
-  if (Object.keys(fill).length) {
-    await ctx.app.fileManager.processFrontMatter(file, (fm) => Object.assign(fm, fill));
-    await waitForCache(ctx, file);
-    await api?.insertMissing?.(file.path);
-    await waitForCache(ctx, file);
-  }
-
-  const activeClasses = computedStack ?? currentStack;
   if (!opts.explicit && ctx.data.askedProps[file.path]) return;
-  const fields = guessFieldsFor(activeClasses, { ...s.fm, ...fill });
+  const fields = guessFieldsFor(currentStack, { ...s.fm, ...written });
   if (!fields.length) return;
   ctx.data.askedProps[file.path] = true;
   await ctx.save();

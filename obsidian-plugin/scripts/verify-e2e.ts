@@ -20,6 +20,8 @@ const TMP_SRC = "EDUC1485/_e2e_source.md";
 const TMP_FILL = "EDUC1485/_e2e_fill.md";
 const TMP_DIAG = "ImageProcessingCV/_e2e_diag.md";
 const TMP_BR = "EDUC1485/_e2e_branches.md";
+// No class yet, so opening it does not auto-fill; "transcript" in the name is the rule that picks its role.
+const TMP_PICK = "EDUC1485/_e2e_pick_transcript.md";
 
 const createdVaultPaths: string[] = [TMP_SRC, TMP_FILL, TMP_DIAG];
 // Every card the app pushes for a source carries `anamnesis::src::<slug of the file name>`.
@@ -144,6 +146,43 @@ async function main() {
     await ob.ev(`app.commands.executeCommandById("aieduc-annotate:reading-context-brief"); return 1;`);
     const brief = await waitFor<string>(ob, `return app.plugins.plugins["aieduc-annotate"].data.briefs[arg.p] || null;`, 35000, { p: TMP_FILL });
     console.log(`PASS 1b: Fill properties -> ${JSON.stringify(filledFm.fileClass)}, validate=[], brief=${brief.length} chars`);
+
+    // ── 1b. The known facts and the rule-picked classes are written at once, before the class pick, and stay after a Cancel ──
+    await ob.ev(`
+      const old = app.vault.getAbstractFileByPath(arg); if (old) await app.vault.delete(old);
+      await app.vault.create(arg, "# Seminar on Legibility\\n\\n[00:01] James Scott on legibility and high modernism.\\n");
+      return 1;
+    `, TMP_PICK);
+    createdVaultPaths.push(TMP_PICK);
+    await sleep(1000);
+    await openNote(ob, TMP_PICK);
+    await ob.ev(`app.commands.executeCommandById("aieduc-annotate:open-panel"); return 1;`);
+    await sleep(400);
+    await ob.ev(`app.commands.executeCommandById("aieduc-annotate:fill-properties"); return 1;`);
+    const pickBusy = ob.page.locator(`.workspace-leaf-content[data-type="anamnesis-panel"] .anamnesis-busy`);
+    await pickBusy.filter({ hasText: "Picking classes" }).waitFor({ timeout: 10000 });
+    const pickFm = (() => ob.ev<Record<string, unknown>>(`return { ...(app.metadataCache.getFileCache(app.vault.getAbstractFileByPath(arg))?.frontmatter ?? {}) };`, TMP_PICK));
+    const duringPick = await pickFm();
+    await pickBusy.getByRole("button", { name: "Cancel" }).click();
+    await sleep(10000); // longer than the pick and a property fill take
+    const afterPickCancel = await pickFm();
+    const pickBusyAfter = await ob.ev<string | null>(`return app.plugins.plugins["aieduc-annotate"].store.header.busy;`);
+    const factsOf = (fm: Record<string, unknown>) => [
+      !fm.title && "title",
+      !fm.date && "date",
+      !(fm["note-author"] as unknown[] | undefined)?.length && "note-author",
+      [].concat((fm.fileClass as never) ?? []).join() !== "transcript" && `rule class [transcript] (got ${JSON.stringify(fm.fileClass)})`,
+    ].filter(Boolean);
+    const pickProblems = [
+      ...factsOf(duringPick).map((m) => `${m} missing while the pick ran`),
+      ...factsOf(afterPickCancel).map((m) => `${m} missing after Cancel`),
+      pickBusyAfter && `still busy after Cancel: ${pickBusyAfter}`,
+      ...Object.entries(afterPickCancel)
+        .filter(([k, v]) => !["title", "date", "note-author", "fileClass"].includes(k) && [].concat((v as never) ?? []).some((x) => String(x).trim()))
+        .map(([k, v]) => `field guessed after Cancel: ${k}=${JSON.stringify(v)}`),
+    ].filter(Boolean);
+    if (pickProblems.length) throw new Error(`1b at once FAIL: ${pickProblems.join("; ")}: ${JSON.stringify(afterPickCancel)}`);
+    console.log(`PASS 1b at once: title, date, note-author and the rule class [transcript] were in the note while the class pick ran; Cancel kept them and guessed nothing (${JSON.stringify(afterPickCancel)})`);
 
     // ── 1c. Links (empty Atomic note + banner + Fill), diagram @image ────────
     await ob.ev(`
