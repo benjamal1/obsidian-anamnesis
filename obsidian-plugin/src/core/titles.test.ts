@@ -35,6 +35,28 @@ describe("assembleTitle and checkTitlePattern", () => {
     expect(checkTitlePattern("person", "Langdon Winner - STS Scholar", "Langdon Winner").ok).toBe(true);
   });
 
+  // Titles the e2e run made on Winner 1980 and FPCV03 that passed the old patterns but read badly.
+  test("rejects a gerund after How to, a subject repeated after the dash, and more than 8 words", () => {
+    expect(checkTitlePattern("procedure", "How to Bringing an Object into Focus", "").ok).toBe(false);
+    expect(checkTitlePattern("procedure", "How to Bring an Object into Focus", "").ok).toBe(true);
+    expect(checkTitlePattern("procedure", "How to String a Lens Mount", "").ok).toBe(true);
+    expect(checkTitlePattern("person", "Cyrus McCormick - Cyrus McCormick's Role in Reaper Manufacturing", "Langdon Winner").ok).toBe(false);
+    expect(checkTitlePattern("person", "Cyrus McCormick - Reaper Manufacturing", "Langdon Winner").ok).toBe(true);
+    expect(checkTitlePattern("example", "Distant Street Lamp as Measuring Focal Length with a Distant Light Source - Image Formation", "").ok).toBe(false);
+    expect(checkTitlePattern("example", "Distant Street Lamp as Point Light Source", "").ok).toBe(true);
+  });
+
+  test("leaves the optional context off when it would break the 8-word cap", () => {
+    const parts = { ...empty, subject: "Plane of Focus in a Thin Lens", context: "Image Formation" };
+    expect(assembleTitle("definition", parts, "")).toBe("Plane of Focus in a Thin Lens");
+    expect(assembleTitle("definition", { ...parts, subject: "Plane of Focus" }, "")).toBe("Plane of Focus - Image Formation");
+  });
+
+  test("a person's role never repeats the name", () => {
+    const parts = { ...empty, person: "Cyrus McCormick", subject: "Cyrus McCormick's role in reaper manufacturing" };
+    expect(assembleTitle("person", parts, "Langdon Winner")).toBe("Cyrus McCormick - Role in reaper manufacturing");
+  });
+
   test("keeps named laws without duplicating Formula", () => {
     expect(assembleTitle("formula", { ...empty, subject: "Gaussian Lens Law" }, "Shree Nayar")).toBe("Gaussian Lens Law");
   });

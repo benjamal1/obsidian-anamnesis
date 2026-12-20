@@ -7,7 +7,7 @@ import { makeAnki } from "../src/anki/connect";
 import { guarded } from "../src/anki/guard";
 import { undoPush } from "../src/anki/push";
 import { tagSlug } from "../src/core/slug";
-import { checkTitles } from "./e2e-titles";
+import { checkTitles, printTitles } from "./e2e-titles";
 import { connect, focusMain, openNote, PORT, reloadPlugin, sleep, typeLikeReader, VAULT, waitFor } from "./ob";
 
 const rawAnki = makeAnki(async (body) => {
@@ -280,7 +280,7 @@ async function main() {
     // ── 1c. Titles: every kind's code pattern on copies of the Winner 1980 and FPCV03 sources ──
     const titles = await checkTitles(ob, createdVaultPaths);
     const badTitles = titles.filter((r) => r.problem);
-    for (const r of titles) console.log(`      ${r.problem ? "FAIL" : "ok  "} ${r.source.split("/").pop()!.slice(0, 18).padEnd(18)} ${r.kind.padEnd(10)} ${r.title}${r.problem ? `  <- ${r.problem}` : ""}`);
+    printTitles(titles);
     if (badTitles.length) throw new Error(`1c titles FAIL: ${badTitles.length} of ${titles.length}`);
     console.log(`PASS 1c titles: ${titles.length} notes across ${new Set(titles.map((r) => r.kind)).size} kinds pass checkTitlePattern; formula and diagram notes carry their artifact`);
 
