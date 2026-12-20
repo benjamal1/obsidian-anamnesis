@@ -2,6 +2,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync, readdirSync } from "fs";
 import { join, relative } from "path";
+import { filenameFromTitle } from "../core/slug";
 import {
   cardsPrompt,
   connectionsPrompt,
@@ -74,8 +75,6 @@ describe.skipIf(process.env.AGENT_LIVE !== "1")("live agent calls", () => {
         sourceAuthor: AUTHOR,
         heading: "",
         missedPicks: [],
-        titleFormat: "<Term>",
-        titleExample: "SocialDeterminationTechnology",
       }),
     );
     expect(draft.body).toContain("[!quote]");
@@ -83,7 +82,7 @@ describe.skipIf(process.env.AGENT_LIVE !== "1")("live agent calls", () => {
       "cards",
       SONNET,
       cardsPrompt({
-        noteName: draft.name,
+        noteName: filenameFromTitle(draft.h1),
         kind: "definition",
         minCards: 1,
         maxCards: 3,

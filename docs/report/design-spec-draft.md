@@ -2,7 +2,7 @@
 
 Status: draft for discussion. `[YOU]` = needs Benjamin's answer or wording. `[CHECK]` = verify before citing (source notes are agent-written, status needs-review).
 
-Working title: **Co-reader: an AI that reads beside you, not for you**
+Working title: **Anamnesis: an AI that reads beside you, not for you**
 
 ---
 
@@ -37,7 +37,7 @@ Working title: **Co-reader: an AI that reads beside you, not for you**
 - Meaningful engagement can't be standardized (memo, section 5). So the tool follows the reader's own marks and questions, not a fixed script.
 
 ### Two sentences
-- Co-reader is an Obsidian plugin that turns reading into a conversation with the text. You annotate and ask questions inside the document, and an AI agent answers them in place and turns your annotations into atomic notes and Anki cards.
+- Anamnesis is an Obsidian plugin that turns reading into a conversation with the text. You annotate and ask questions inside the document, and an AI agent answers them in place and turns your annotations into atomic notes and Anki cards.
 
 * You decide what matters and you do the remembering; the agent does the setup, shows its cursor while it works, and changes nothing without your Confirm.
 
@@ -90,7 +90,7 @@ Working title: **Co-reader: an AI that reads beside you, not for you**
 Nov 17 memo        Quiz agent: asks me questions about a note, varies them, tracks stats
 Nov 28 brainstorm  Pipeline: source -> my annotations -> atomic notes -> Anki
 Dec 1              Skills + right-click plugin (highlight -> empty link -> agent rename)
-Dec 2              Live co-reader: agent watches edits, floating suggestion box, visible cursor
+Dec 2              Live anamnesis: agent watches edits, floating suggestion box, visible cursor
 ```
 - Driver 1: the tutor idea assumed the problem was review. Writing it out showed the problem was the setup before review.
 - Driver 2: right-click is still a command, and every command is a start-up cost (Barkley: help at the point of performance). So the agent moved from "call it" to "it notices".

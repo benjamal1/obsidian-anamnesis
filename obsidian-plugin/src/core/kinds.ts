@@ -1,18 +1,14 @@
 import { KIND_NAMES, type Kind } from "../types";
 
 export interface KindSpec {
-  titleFormat: string;
-  titleExample: string;
   minCards: number;
   maxCards: number;
   shapes: string[];
 }
 
-/** Title format and card plan per kind (card plan, "Cards per kind"). Counts are maximums; start at the low end. */
+/** Card plan per kind (card plan, "Cards per kind"). Counts are maximums; start at the low end. */
 export const KINDS: Record<Kind, KindSpec> = {
   definition: {
-    titleFormat: "<Term>",
-    titleExample: "SocialDeterminationTechnology",
     minCards: 1,
     maxCards: 3,
     shapes: [
@@ -22,8 +18,6 @@ export const KINDS: Record<Kind, KindSpec> = {
     ],
   },
   claim: {
-    titleFormat: "<Subject>-<Predicate>",
-    titleExample: "LowBridges-EncodeClassBias",
     minCards: 2,
     maxCards: 4,
     shapes: [
@@ -33,8 +27,6 @@ export const KINDS: Record<Kind, KindSpec> = {
     ],
   },
   argument: {
-    titleFormat: "<Author>-<Conclusion>",
-    titleExample: "Winner-ArtifactsHavePolitics",
     minCards: 2,
     maxCards: 3,
     shapes: [
@@ -44,29 +36,21 @@ export const KINDS: Record<Kind, KindSpec> = {
     ],
   },
   procedure: {
-    titleFormat: "<Goal>-Steps",
-    titleExample: "FocusLens-Steps",
     minCards: 1,
     maxCards: 4,
     shapes: ["Next step or trigger condition per decision point", "One why this step exists card"],
   },
   comparison: {
-    titleFormat: "<A>-vs-<B>",
-    titleExample: "PinholeCamera-vs-LensCamera",
     minCards: 2,
     maxCards: 2,
     shapes: ["One card per contrasting attribute"],
   },
   example: {
-    titleFormat: "<Concept>-<Case>",
-    titleExample: "PoliticalArtifact-MosesBridges",
     minCards: 0,
     maxCards: 1,
     shapes: ["X is an example of {{c1::Y}}, only when the example carries the idea"],
   },
   formula: {
-    titleFormat: "<Quantity>-Formula",
-    titleExample: "ThinLens-Formula",
     minCards: 1,
     maxCards: 3,
     shapes: [
@@ -76,18 +60,21 @@ export const KINDS: Record<Kind, KindSpec> = {
     ],
   },
   person: {
-    titleFormat: "<FirstLast>",
-    titleExample: "RobertMoses",
     minCards: 1,
     maxCards: 2,
     shapes: ["Contribution with role in the prompt: <field> idea <person> is known for: {{c1::...}}. Never name only"],
   },
   diagram: {
-    titleFormat: "<Subject>-Diagram",
-    titleExample: "PinholeCamera-Diagram",
     minCards: 0,
     maxCards: 0,
     shapes: ["No card. Image Occlusion recommended: occlude <labels>"],
+  },
+  thoughts: {
+    minCards: 1,
+    maxCards: 1,
+    shapes: [
+      "One Cloze card that brings back the reader's own reaction in his words, naming the passage it reacts to and the source. Never a fact quiz",
+    ],
   },
 };
 
@@ -108,9 +95,12 @@ const ALIASES: Record<string, Kind> = {
   equation: "formula",
   fig: "diagram",
   figure: "diagram",
+  thought: "thoughts",
+  reflection: "thoughts",
+  reaction: "thoughts",
 };
 
-/** Card plan for a kind: a kind the reader added to atomic.md that Co-reader has no rules for gets the definition plan. */
+/** Card plan for a kind: a kind the reader added to atomic.md that Anamnesis has no rules for gets the definition plan. */
 export const specFor = (kind: string): KindSpec => KINDS[normalizeKind(kind) ?? "definition"];
 
 /** The kind a label names, or null for an unknown label. */

@@ -70,7 +70,7 @@ Laya option lists share a token budget, so they stay short. It cannot pick from 
 - Selecting a span and asking in chat can share one pipeline. Only the query text differs.
 - Multiple options are cheap at step 1. Reasons for each option need step 3.
 - A local index costs a one-time 2 to 5 minute build, about 26 MB, and a model download. Without it, the LLM sees titles only (about 18,000 tokens per call, about $0.002).
-- Reading Smart Connections' index is possible ([smart-connections-mcp](https://github.com/cusster/smart-connections-mcp)) but ties Co-reader to its format.
+- Reading Smart Connections' index is possible ([smart-connections-mcp](https://github.com/cusster/smart-connections-mcp)) but ties Anamnesis to its format.
 - A typed model adds a Python process beside Obsidian. It gives thresholds, not wording.
 - Relation type, reason and the reader's choice are the parts no listed plugin covers.
 

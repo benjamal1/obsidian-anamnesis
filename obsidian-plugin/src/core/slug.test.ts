@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { cardId, isConceptName, kebabTitle, tagSlug } from "./slug";
+import { cardId, filenameFromTitle, kebabTitle, tagSlug } from "./slug";
 
 describe("kebabTitle", () => {
   test("titles, PascalCase names and punctuation", () => {
@@ -18,14 +18,25 @@ describe("tagSlug", () => {
   });
 });
 
-describe("isConceptName", () => {
-  test("accepts vault concept names", () => {
-    for (const n of ["SocialDeterminationTechnology", "LowBridges-EncodeClassBias", "Lens-vs-Mirror", "FPCV03-Lens"])
-      expect(isConceptName(n)).toBe(true);
+describe("filenameFromTitle", () => {
+  test("follows the vault's own names", () => {
+    expect(filenameFromTitle("Pinhole Purpose - Image Formation")).toBe("PinholePurpose-ImageFormation");
+    expect(filenameFromTitle("Limitation of Pinhole Cameras")).toBe("LimitationofPinholeCameras");
+    expect(filenameFromTitle("Requirements for Robust Prompt Engineering")).toBe("RequirementsforRobustPromptEngineering");
+    expect(filenameFromTitle("How to Transfer Files over SSH")).toBe("HowtoTransferFilesoverSSH");
   });
-  test("rejects spaces, lowercase starts, stray hyphens, long names", () => {
-    for (const n of ["Low Bridges", "lowBridges", "Low-", "A--B", "A-of", "A".repeat(81)])
-      expect(isConceptName(n)).toBe(false);
+  test("drops articles, apostrophes, periods and question marks", () => {
+    expect(filenameFromTitle("Ship on the High Seas - Artifacts Have Politics")).toBe("ShiponHighSeas-ArtifactsHavePolitics");
+    expect(filenameFromTitle("Techniques for Improving Prompts - Johnny Can't Prompt")).toBe("TechniquesforImprovingPrompts-JohnnyCantPrompt");
+    expect(filenameFromTitle("Alfred D. Chandler - Business Historian")).toBe("AlfredDChandler-BusinessHistorian");
+    expect(filenameFromTitle("Why Can't the Design Matrix Be Inverted?")).toBe("WhyCantDesignMatrixBeInverted");
+  });
+  test("a hyphen inside a word is not the context hyphen", () => {
+    expect(filenameFromTitle("F-number Formula - Image Formation")).toBe("FNumberFormula-ImageFormation");
+    expect(filenameFromTitle("Pinhole Camera vs Lens Camera")).toBe("PinholeCameravsLensCamera");
+  });
+  test("a title with nothing usable gives an empty name", () => {
+    expect(filenameFromTitle(" ?! ")).toBe("");
   });
 });
 

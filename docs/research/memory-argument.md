@@ -7,7 +7,7 @@ Draft for discussion. Built from 3 read-throughs of the vault: course readings (
 
 ## 1. The thesis
 
-> Friction belongs in two places: **active reading** (deciding what is important as you read) and **active recall** (retrieving it later in Anki). The co-reader moves friction out of the work between them: typing and organizing the **cognitive artifacts** (atomic notes, links, cards).
+> Friction belongs in two places: **active reading** (deciding what is important as you read) and **active recall** (retrieving it later in Anki). Anamnesis moves friction out of the work between them: typing and organizing the **cognitive artifacts** (atomic notes, links, cards).
 
 **Still the learner's job (the tool does not touch it):**
 1. **Understanding before Anki.** You decide what matters, ask your `%% questions %%`, and read the answers. How well you understand before cards exist is up to you.
@@ -21,15 +21,15 @@ Slide version: **Think while reading. Recall while reviewing. Let the agent do t
 
 **Norman's claims** (PDF p. 2, exact): "artifacts do not actually change an individual's capabilities. Rather, they change the nature of the task performed by the person." From the Fig. 2.2 caption: "New things have to be learned, and old procedures and information may no longer be required."
 
-| Norman idea | In the co-reader |
+| Norman idea | In Anamnesis |
 |---|---|
 | **Cognitive artifact**: a tool that holds, displays or works on information | Atomic notes, links and Anki cards are artifacts. Your vault is a memory artifact. |
 | **It changes the task, not the ability** | Your task changes from "type and file notes, build cards" to "judge importance while reading, then recall." The design is a choice about **which task you keep**. |
-| **Personal view vs system view** | System view: you plus vault plus Anki "remember" more. Personal view: did *you* get better? Norman warns that better system performance does not mean better personal ability. So the co-reader is judged by **unaided** recall and explanation, not by how many cards exist. |
+| **Personal view vs system view** | System view: you plus vault plus Anki "remember" more. Personal view: did *you* get better? Norman warns that better system performance does not mean better personal ability. So Anamnesis is judged by **unaided** recall and explanation, not by how many cards exist. |
 | **Precomputation**: cognitive work done ahead of time, when time is not short | The agent does the clerical work right after you read. Recall time goes to recall only. |
 | **Distributed cognition** | Work is split on purpose. Judgment and memory stay in your head. Formatting and organizing sit in the tool. |
 
-**Why this frame wins:** most AI study tools hand the student the artifact (summaries, premade cards), which removes the personal task. The co-reader hands the agent only the **making** of the artifact. Deciding what goes in it, and using it, stay personal tasks.
+**Why this frame wins:** most AI study tools hand the student the artifact (summaries, premade cards), which removes the personal task. Anamnesis hands the agent only the **making** of the artifact. Deciding what goes in it, and using it, stay personal tasks.
 
 **Norman as an objection, too:** in the personal view, building notes and cards was part of your old task, and some learning lived there (Pan et al., 2023; see O1). Your answer: the learning-rich part of that task was the selecting, and you keep it.
 
@@ -48,7 +48,7 @@ flowchart LR
   R -->|each successful retrieval<br/>strengthens the trace| R
 ```
 
-| Stage | Memory process | Who does it in the co-reader | Friction kept? |
+| Stage | Memory process | Who does it in Anamnesis | Friction kept? |
 |---|---|---|---|
 | Active reading | Encoding: selecting, organizing, connecting (Fiorella & Mayer, 2016) | You: claim/fact highlights, empty links, `%% questions %%` | **Kept.** This is generative. |
 | Note + card making | Part encoding, part clerical work | Agent: names, frontmatter, source quote, card format | **Removed** (mechanics only) |
@@ -63,9 +63,9 @@ flowchart LR
 - **ADHD students under-use it.** 22% of ADHD students did not self-test, against 0% of controls (`:119`). This is a setup and initiation gap, not an ability gap. **This is the strongest single fact for your design.**
 - **Harder recall is better recall (desirable difficulty).** Stern & Halamish (2023): section-by-section recall scored higher in practice (0.81 vs 0.54). Whole-text recall won two days later (0.45 vs 0.37), in ADHD students too. "Practice performance misleads." `Sources/SternHalamish2023FreeRecallADHD.md:38,150,182` `[CHECK]`
 - **Retrieval and spacing rate as high-utility techniques** (Dunlosky et al., 2013). Your research note adds: "Anki provides scheduling; it does not guarantee meaningful prompts" (`LearningHowtoLearn/Research/03…md:24`).
-- **ADHD is a performance problem, not a knowledge problem.** Barkley calls it "a disorder of doing what you know." Help belongs at the point of performance (`Sources/BarkleyADHDPerformanceDisorder.md:49`). You already know retrieval works. The co-reader makes it happen.
+- **ADHD is a performance problem, not a knowledge problem.** Barkley calls it "a disorder of doing what you know." Help belongs at the point of performance (`Sources/BarkleyADHDPerformanceDisorder.md:49`). You already know retrieval works. Anamnesis makes it happen.
 - **Two kinds of friction.** Copper: friction is the number of steps to start, and "the more friction… the less chance you're going to do it" (`Sources/CopperADHDMotivationFriction.md:46`). That is different from effort inside the task. Your memo: "Friction must be removed from setting up active recall, so the friction can go into the active recall itself." Your wk10 reflection: Anki "removes the friction of deciding what to study… and directs all of it toward active recall" (`00 INBOX/bj-wk10-reflection-assignment.md:23`).
-- **Course reading, Norman (1991):** artifacts "change the nature of the task performed by the person" (p. 2). Precomputation does cognitive work ahead of time, when there is no time pressure. The co-reader is a precomputation artifact. It changes your task from "build the cards" to "recall the material." That is the change you want.
+- **Course reading, Norman (1991):** artifacts "change the nature of the task performed by the person" (p. 2). Precomputation does cognitive work ahead of time, when there is no time pressure. Anamnesis is a precomputation artifact. It changes your task from "build the cards" to "recall the material." That is the change you want.
 
 ## 4. Active reading: the evidence for keeping friction there
 
@@ -73,13 +73,13 @@ flowchart LR
   - self-highlighting: g = 0.36
   - rereading highlights: g = -0.06
   - highlighting plus another activity: g = 0.82
-  - In the co-reader, every highlight feeds a later activity: a card or a link.
+  - In Anamnesis, every highlight feeds a later activity: a card or a link.
 - **ICAP (Chi & Wylie, 2014):** marking text is "active." Linking ideas and asking questions is "constructive," a higher level. Empty links and `%%` questions push reading up from active to constructive.
 - **Self-explanation** (Bisra et al., 2018): g = 0.55. The `%% why…? %%` comment is a self-explanation prompt you write yourself.
 - **How People Learn** (Bransford, Brown & Cocking, 2000):
   - reciprocal teaching works through "explicating, elaborating, and monitoring" while reading (pp. 18, 67)
   - "time for telling": students who grapple first learn more from the explanation that follows (p. 58, Box 3.6)
-  - This matches the order in the co-reader: you question first, then the agent explains.
+  - This matches the order in the anamnesis: you question first, then the agent explains.
 - **Vygotsky (Tool and Symbol):** guidance from another person comes before inner speech. The agent answering your comment is that outside partner. `ReadingsSummaries/tool-and-symbol-in-child-development.md:76,103`
 - **Generative learning** (Fiorella & Mayer, 2016): learning means selecting, organizing and integrating. Your highlights select. Your links organize. Your questions integrate.
 
@@ -95,14 +95,14 @@ flowchart LR
   - https://doi.org/10.1037/mac0000083
 - Your memo concedes "you do learn by making them" (`notes.md:54`). Belsky agrees, and Balmer says NotebookLM decks "robbed myself of the additional cognitive load" (`Sources/BalmerAIKillingBrainFightBack.md:98`).
 - **Defense:**
-  1. In Pan, the benefit held even for **copy-and-paste** cards. That suggests choosing the material carries much of the benefit, not the typing. The co-reader keeps choosing: your fact highlight is the card selection. [INFERENCE: Pan did not test highlight-then-generate.]
+  1. In Pan, the benefit held even for **copy-and-paste** cards. That suggests choosing the material carries much of the benefit, not the typing. Anamnesis keeps choosing: your fact highlight is the card selection. [INFERENCE: Pan did not test highlight-then-generate.]
   2. Pan holds total study time fixed. Your problem is that card-making cost stops you from doing it at all (memo section 3). Cards that never get made yield zero learning. Consistency over months is the comparison that matters.
   3. Put back a small generative step: you write a one-line gist before the agent drafts the note. Estling calls this "think first and then scaffold" (`Sources/EstlingAINotFixADHDTrainingWheels.md:39`).
-- **Honest status:** this is a claim to test, not a finding. The test: self-made vs co-reader cards, two-day delayed recall.
+- **Honest status:** this is a claim to test, not a finding. The test: self-made vs Anamnesis cards, two-day delayed recall.
 
 ### O2. Encoding is the ADHD bottleneck, not retrieval
 - Minear: retrieval practice "does not make up for the encoding deficit" in unmedicated ADHD students (`:190`).
-- **Defense:** the co-reader does not take over encoding. Highlighting, linking and questioning are deep-processing strategies done while reading. The agent drafts from *your* selection. Risk: if you start accepting drafts without reading them, encoding is lost.
+- **Defense:** Anamnesis does not take over encoding. Highlighting, linking and questioning are deep-processing strategies done while reading. The agent drafts from *your* selection. Risk: if you start accepting drafts without reading them, encoding is lost.
 
 ### O3. Flashcards make "inert" knowledge (situated cognition)
 - Brown, Collins & Duguid (1989): decontextualized knowledge is "inert," and learning from dictionary definitions fails (`ReadingsSummaries/102026-situated-cognition…md:10`).
@@ -136,7 +136,7 @@ flowchart LR
 
 ## 6. One-paragraph version for the report
 
-> Memory research gives a clear lever: effortful, spaced retrieval strengthens memory more than restudy, and it works as well for students with ADHD (Minear et al., 2023; Dunlosky et al., 2013). Students with ADHD under-use it, and the barrier is starting the task, not the strategy itself (Barkley; Copper). Active reading supplies the other half: highlighting helps only when it feeds a second activity (Ponce et al., 2022), and linking and questioning move reading from active to constructive (Chi & Wylie, 2014). The co-reader keeps both of those effortful acts with the learner. It removes only the clerical construction between them, acting as what Norman (1991) calls a precomputation artifact. The main risk is that card-making is itself generative (Pan et al., 2023). The design answers that risk by keeping selection with the reader, and it leaves a delayed-recall test as the open check.
+> Memory research gives a clear lever: effortful, spaced retrieval strengthens memory more than restudy, and it works as well for students with ADHD (Minear et al., 2023; Dunlosky et al., 2013). Students with ADHD under-use it, and the barrier is starting the task, not the strategy itself (Barkley; Copper). Active reading supplies the other half: highlighting helps only when it feeds a second activity (Ponce et al., 2022), and linking and questioning move reading from active to constructive (Chi & Wylie, 2014). Anamnesis keeps both of those effortful acts with the learner. It removes only the clerical construction between them, acting as what Norman (1991) calls a precomputation artifact. The main risk is that card-making is itself generative (Pan et al., 2023). The design answers that risk by keeping selection with the reader, and it leaves a delayed-recall test as the open check.
 
 ---
 

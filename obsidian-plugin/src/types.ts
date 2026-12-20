@@ -1,4 +1,4 @@
-// Shared contracts between the Co-reader modules. Pure types only.
+// Shared contracts between the Anamnesis modules. Pure types only.
 
 /** Kinds of Atomic note a mark can ask for. `fact` is deliberately absent (see spec). */
 export const KIND_NAMES = [
@@ -11,6 +11,7 @@ export const KIND_NAMES = [
   "formula",
   "person",
   "diagram",
+  "thoughts",
 ] as const;
 export type Kind = (typeof KIND_NAMES)[number];
 
@@ -69,8 +70,8 @@ export interface BlockedCard {
 
 /** Everything push needs besides the cards. */
 export interface PushContext {
-  deck: string; // Co-reader::<course or topic>
-  sourceSlug: string; // for coreader::src::<sourceSlug>
+  deck: string; // Anamnesis::<course or topic>
+  sourceSlug: string; // for anamnesis::src::<sourceSlug>
   kind: string; // a Kind, "recall", or a kind the reader added to atomic.md
   notePath?: string; // atomic note, for the obsidian:// link in Extra
 }
@@ -138,9 +139,16 @@ export interface KindGuess {
 }
 
 export interface NoteDraft {
-  name: string; // Concept name, condensed PascalCase parts joined by hyphens
-  h1: string; // normal title
+  h1: string; // the note's title; the plugin builds the filename from it (filenameFromTitle)
   body: string; // markdown body after the H1 (callout + quote of the source sentence)
+}
+
+/** The tutor's explanation for a new formula or diagram note; the plugin lays out the note (figureNoteBody). */
+export interface FigureContext {
+  abstract: string;
+  lines: string[]; // one per symbol or label: "$f$: the focal length of the lens"
+  quote: string; // copied from the source; the plugin checks it
+  boundaries: string; // "" when the source gives no limit
 }
 
 export interface CardsReply {

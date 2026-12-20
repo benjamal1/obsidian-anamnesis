@@ -1,4 +1,4 @@
-// Recording helpers for the Co-reader demo: CDP screencast of the isolated Obsidian, stills of
+// Recording helpers for the Anamnesis demo: CDP screencast of the isolated Obsidian, stills of
 // Anki's own window, caption bars rendered with headless Chrome, and ffmpeg assembly.
 import { spawnSync } from "child_process";
 import { existsSync, mkdirSync, rmSync, writeFileSync } from "fs";
@@ -108,7 +108,7 @@ export function concat(parts: string[], out: string) {
 
 /** Window id of an Anki window (default the main "<profile> - Anki" window), found with a tiny Swift helper. */
 export function ankiWindowId(title: RegExp = / - Anki$/): number {
-  const bin = "/tmp/coreader-wins";
+  const bin = "/tmp/anamnesis-wins";
   if (!existsSync(bin)) build();
   const out = run(bin, []);
   const line = out.split("\n").find((l) => title.test(l.split("\t")[1] ?? ""));
@@ -116,12 +116,12 @@ export function ankiWindowId(title: RegExp = / - Anki$/): number {
   return Number(line.split("\t")[0]);
   function build() {
     writeFileSync(
-      "/tmp/coreader-wins.swift",
+      "/tmp/anamnesis-wins.swift",
       `import CoreGraphics
 let list = CGWindowListCopyWindowInfo([.optionAll], kCGNullWindowID) as! [[String: Any]]
 for w in list { if let o = w[kCGWindowOwnerName as String] as? String, o == "Anki", let n = w[kCGWindowName as String] as? String, !n.isEmpty { print("\\(w[kCGWindowNumber as String]!)\\t\\(n)") } }`,
     );
-    run("swiftc", ["-O", "/tmp/coreader-wins.swift", "-o", bin]);
+    run("swiftc", ["-O", "/tmp/anamnesis-wins.swift", "-o", bin]);
   }
 }
 

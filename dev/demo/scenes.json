@@ -2,7 +2,7 @@
   "recordedAt": "2026-12-15T15:21:49.414Z",
   "dry": false,
   "main": {
-    "file": "coreader-demo.mp4",
+    "file": "anamnesis-demo.mp4",
     "length": 199.233333,
     "scenes": [
       {
@@ -17,7 +17,7 @@
         "id": "s02",
         "label": "Mark a phrase with a kind",
         "features": "4.0, 4.2, 4.4",
-        "text": "The reader types [[ ]] around a phrase and picks “definition” from the kind list, then keeps reading. The co-reader names the link, writes the atomic note and pushes cards.",
+        "text": "The reader types [[ ]] around a phrase and picks “definition” from the kind list, then keeps reading. The anamnesis names the link, writes the atomic note and pushes cards.",
         "start": 10.066666999999999,
         "length": 18.833333
       },
@@ -57,7 +57,7 @@
         "id": "s07",
         "label": "Cards in Anki",
         "features": "4.4",
-        "text": "The cards are already in Benjamin's Anki, in the Co-reader::EDUC1485 deck, tagged by source and kind. No confirm step: the gate in code held back any bad card.",
+        "text": "The cards are already in Benjamin's Anki, in the Anamnesis::EDUC1485 deck, tagged by source and kind. No confirm step: the gate in code held back any bad card.",
         "start": 96.999999,
         "length": 7
       },

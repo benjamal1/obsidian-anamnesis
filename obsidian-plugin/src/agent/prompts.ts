@@ -1,8 +1,9 @@
-import type { CardsReply, ConnectionOption, GuessReply, Idea, Kind, KindGuess, NoteDraft } from "../types";
+import type { CardsReply, ConnectionOption, FigureContext, GuessReply, Idea, Kind, KindGuess, NoteDraft } from "../types";
 import type { JsonCall } from "./run";
 import {
   CARDS_SCHEMA,
   CONNECTIONS_SCHEMA,
+  FIGURE_CONTEXT_SCHEMA,
   GUESS_SCHEMA,
   IDEAS_SCHEMA,
   KIND_GUESS_SCHEMA,
@@ -11,6 +12,7 @@ import {
   PROPERTIES_SCHEMA,
   validateCardsReply,
   validateConnections,
+  validateFigureContext,
   validateGuessReply,
   validateIdeas,
   validateKindGuess,
@@ -41,7 +43,7 @@ const missedLine = (missedPicks: string[]) =>
 
 export function kindGuessPrompt(p: { term: string; sentence: string; sourceTitle: string }): JsonCall<KindGuess> {
   return {
-    system: SKILLS["coreader-vault-standards"],
+    system: SKILLS["librarian"],
     prompt: `The reader linked "${p.term}" in "${p.sourceTitle}" with no kind label.
 Guess which kind of atomic note it asks for. Give a one-line reason in plain words.
 
@@ -61,18 +63,15 @@ export function noteDraftPrompt(p: {
   sourceBasename: string;
   heading: string | null;
   missedPicks: string[];
-  titleFormat: string;
-  titleExample: string;
 }): JsonCall<NoteDraft> {
   const link = `[[${p.sourceBasename}${p.heading ? `#${p.heading}` : ""}]]`;
   const kindTitle = p.kind[0].toUpperCase() + p.kind.slice(1);
   return {
-    system: SKILLS["coreader-vault-standards"],
+    system: SKILLS["librarian"],
     prompt: `Draft an atomic note of kind "${p.kind}" for the words the reader linked: "${p.term}".
 Source: "${p.sourceTitle}" by ${p.sourceAuthor || "unknown author"}.
 
-- name: the file name, format \`${p.titleFormat}\` (example: \`${p.titleExample}\`). Condensed PascalCase parts joined by hyphens, no spaces.
-- h1: the normal title.
+- h1: the note's title, by your Atomic note titles rules for the kind "${p.kind}". Title Case with spaces.
 - body: exactly this shape, nothing before it:
 
 > [!abstract] ${kindTitle}
@@ -90,6 +89,35 @@ ${block("sentence", p.sentence)}
 ${block("paragraph", p.paragraph)}`,
     schema: NOTE_DRAFT_SCHEMA,
     validate: validateNoteDraft,
+  };
+}
+
+/** The tutor explains a new formula or diagram; the plugin lays out the note and copies the artifact (figureNoteBody). */
+export function figureContextPrompt(p: {
+  kind: "formula" | "diagram";
+  term: string;
+  paragraph: string;
+  artifact: string;
+  sourceTitle: string;
+  sourceAuthor: string;
+}): JsonCall<FigureContext> {
+  const what = p.kind === "formula" ? "symbol" : "label";
+  return {
+    system: SKILLS["tutor"],
+    prompt: `Write the context for a new ${p.kind} note on "${p.term}".
+Source: "${p.sourceTitle}" by ${p.sourceAuthor || "unknown author"}.
+
+Reply with these fields:
+- abstract: 1 to 3 plain sentences.
+- lines: one per ${what}, written as "$x$: what it stands for".
+- quote: one or two sentences copied exactly from the paragraph, the ones that best support the note.
+- boundaries: one line on where the idea stops, only when the source gives a limit; otherwise "".
+
+${block(p.kind, p.artifact)}
+
+${block("paragraph", p.paragraph)}`,
+    schema: FIGURE_CONTEXT_SCHEMA,
+    validate: validateFigureContext,
   };
 }
 
@@ -112,7 +140,7 @@ export function cardsPrompt(p: {
       ? "Write no cards. Give an Image Occlusion hint naming the labels to occlude."
       : `Write ${p.minCards} to ${p.maxCards} cards; start at the low end. Leave imageOcclusionHint "".`;
   return {
-    system: SKILLS["coreader-cards"],
+    system: SKILLS["card-writer"],
     prompt: `Write Cloze cards for the atomic note "${p.noteName}" (kind: ${p.kind}).
 Source: "${p.sourceTitle}" by ${p.sourceAuthor || "unknown author"}.
 ${count}
@@ -143,7 +171,7 @@ ${block("passage", p.paragraph)}`;
 /** Explain depth; the reply streams as plain text. */
 export function explainPrompt(p: { question: string; paragraph: string; sourceTitle: string }): StreamCall {
   return {
-    system: SKILLS["coreader-answer"],
+    system: SKILLS["tutor"],
     prompt: `${questionPrompt(p, "Explain")}
 
 Answer in 3 to 10 lines of plain text, core sentence first.`,
@@ -152,7 +180,7 @@ Answer in 3 to 10 lines of plain text, core sentence first.`,
 
 export function guessPrompt(p: { question: string; paragraph: string; sourceTitle: string }): JsonCall<GuessReply> {
   return {
-    system: SKILLS["coreader-answer"],
+    system: SKILLS["tutor"],
     prompt: `${questionPrompt(p, "Guess first")}
 
 If this is a check question (the reader states his own guess, e.g. "So X causes Y?"), use mode "direct": put the answer in "answer", leave "stem" "" and "options" [].
@@ -176,7 +204,7 @@ export function connectionsPrompt(p: {
     )
     .join("\n\n");
   return {
-    system: SKILLS["coreader-connections"],
+    system: SKILLS["connection-finder"],
     prompt: `The reader is reading "${p.sourceTitle}".
 ${p.query ? `He asks: ${p.query}\n` : ""}
 ${block("selection", p.selection)}
@@ -208,7 +236,7 @@ export function propertyGuessPrompt(p: {
   const fits = (value: string | string[], allowed: string[] | null) =>
     allowed === null || [value].flat().every((v) => allowed.includes(v));
   return {
-    system: SKILLS["coreader-vault-standards"],
+    system: SKILLS["librarian"],
     prompt: `Guess properties for the note "${p.basename}" from its file name and opening text.
 Fields to guess:
 ${fieldLines}
@@ -231,7 +259,7 @@ ${block("note-head", p.head)}`,
 export function ideaListPrompt(p: { sourceTitle: string; text: string; linkedTerms: string[] }): JsonCall<Idea[]> {
   const linked = p.linkedTerms.length ? p.linkedTerms.map((t) => `- ${t}`).join("\n") : "(none)";
   return {
-    system: SKILLS["coreader-recall"],
+    system: SKILLS["card-writer"],
     prompt: `The reader finished "${p.sourceTitle}". Write the idea list for its recall card: 6 to 15 ideas in source order.
 
 Terms the reader linked:
@@ -251,7 +279,7 @@ export function newAnglePrompt(p: {
   lensOrder: readonly Lens[];
 }): JsonCall<NewAngle> {
   return {
-    system: SKILLS["coreader-cards"],
+    system: SKILLS["card-writer"],
     prompt: `A card of the atomic note "${p.noteName}" (kind: ${p.kind}) is weak.
 Write exactly one new card from the first lens in this order that the existing cards do not use: ${p.lensOrder.join(", ")}.
 
