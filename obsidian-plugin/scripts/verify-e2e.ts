@@ -38,6 +38,11 @@ async function main() {
   }, null, 2));
 
   const ob = await connect();
+  // Plugin flows catch their errors and log them to the console; a timeout alone does not say why a step stalled.
+  const consoleErrors: string[] = [];
+  ob.page.on("console", (m) => {
+    if (m.type() === "error") consoleErrors.push(m.text().slice(0, 800));
+  });
   const createdAnkiNoteIds: number[] = [];
 
   try {
@@ -243,6 +248,11 @@ async function main() {
     const memCfg = await anki<{ name: string; desiredRetention: number }>("getDeckConfig", { deck: "Anamnesis::EDUC1485" });
     const revCfg = await anki<{ name: string; desiredRetention: number }>("getDeckConfig", { deck: "Anamnesis::EDUC1485::Revisit" });
     console.log(`PASS 1f Anki push: ${anamnesisIds.length} notes pushed; Memorize=${memCfg.name}(${memCfg.desiredRetention}), Revisit=${revCfg.name}(${revCfg.desiredRetention})`);
+  } catch (e) {
+    if (consoleErrors.length) console.error(`Obsidian console errors during the run:\n${consoleErrors.join("\n---\n")}`);
+    const panel = await ob.ev<string[]>(`return app.plugins.plugins["aieduc-annotate"].store.items.map(i => i.type + ": " + (i.text ?? ""));`).catch(() => []);
+    if (panel.length) console.error(`Panel items:\n${panel.join("\n")}`);
+    throw e;
   } finally {
     // Clean up all temporary Anki cards and temporary vault files
     if (createdAnkiNoteIds.length) {
