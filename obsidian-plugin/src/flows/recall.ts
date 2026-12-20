@@ -218,6 +218,7 @@ export async function finishSource(ctx: Ctx, file: TFile) {
   let droppedCount = 0;
   let recallInput: RecallInput | null = null;
   let recallRecord: RecallRecord | null = null;
+  let recallCard: CardDraft | null = null;
 
   try {
     for (const item of eligibleNotes) {
@@ -242,6 +243,17 @@ export async function finishSource(ctx: Ctx, file: TFile) {
         vault: ctx.vaultName,
       };
       recallRecord = { sourcePath: file.path, sourceTitle: s.title, noteId: 0, ideas, handledReviewAt: null, done: [] };
+      // The reading's Revisit card sits in the same list as the Atomic cards (spec 1f), shown as plain text.
+      recallCard = {
+        id,
+        text: `What do you remember from ${s.title}? {{c1::${ideas.map((i) => i.idea).join(" · ")}}}`,
+        extra: "The reading's Revisit card, due tomorrow.",
+        purpose: "revisit",
+        notePath: file.path,
+        noteTitle: s.title,
+        kind: "recall",
+        deck: s.revisitDeck,
+      };
     }
   } catch (e) {
     if (!work.signal.aborted) {
@@ -252,18 +264,15 @@ export async function finishSource(ctx: Ctx, file: TFile) {
     work.done();
   }
 
-  // No Atomic cards to review: push the reading's Revisit recall card directly (plus any diagram occlusion hints).
+  if (recallCard) allCards = [...allCards, recallCard];
   if (!allCards.length) {
     for (const h of hints) {
       ctx.store.upsert({ id: `hint:${h.noteTitle}`, type: "info", text: `${h.noteTitle}: ${h.hint}` });
     }
-    if (recallInput && recallRecord) {
-      await pushRecall(ctx, file, recallInput, recallRecord);
-    }
     return;
   }
 
-  // Spec 1f: show one keep-by-default list; skipped cards are gone; kept cards push together with the recall card.
+  // Spec 1f: one keep-by-default list, the reading's Revisit card included; a skipped card is gone.
   const reviewId = `wrapup:${file.path}`;
   ctx.store.upsert({
     id: reviewId,
@@ -274,7 +283,15 @@ export async function finishSource(ctx: Ctx, file: TFile) {
     droppedCount,
     onPush: (kept) => {
       ctx.store.remove(reviewId);
-      void pushWrapupSelection(ctx, file, s, kept, recallInput, recallRecord);
+      const keptRecall = kept.some((c) => c.id === id);
+      void pushWrapupSelection(
+        ctx,
+        file,
+        s,
+        kept.filter((c) => c.id !== id),
+        keptRecall ? recallInput : null,
+        keptRecall ? recallRecord : null,
+      );
     },
     onCancel: () => ctx.store.remove(reviewId),
   });
