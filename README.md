@@ -18,7 +18,7 @@ An AI agent does the setup work. It works beside you in the note while you read.
 
 ## Demo
 
-A 2-minute walkthrough of one reading, recorded in the real plugin with real agent calls: [watch the demo](docs/demo/anamnesis-demo.mp4).
+![A 2-minute walkthrough of one reading, recorded in the real plugin with real agent calls](docs/demo/anamnesis-demo.mp4).
 
 ## Requirements
 
