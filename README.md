@@ -18,7 +18,7 @@ An AI agent does the setup work. It works beside you in the note while you read.
 
 ## Requirements
 
-- Obsidian 1.14 or later, desktop only.
+- Obsidian 1.14 or later, desktop only. The **Log in** button opens Terminal, so it works only on macOS. On Windows or Linux, sign in with `omp` in a terminal, or paste an API key.
 - [Fileclass](https://community.obsidian.md/plugins/fileclass), the community plugin that gives notes their classes. Anamnesis reads those classes to fill properties and to pick an Atomic note's kind.
 - [omp](https://omp.sh/docs/install), the coding agent that runs the AI steps. Install it, then sign in to Anthropic once, or paste an Anthropic API key in the plugin's settings.
 - [Anki](https://apps.ankiweb.net) with the [AnkiConnect](https://ankiweb.net/shared/info/2055492159) add-on, open while you sync cards. If Anki is closed, cards wait and sync later.
@@ -27,7 +27,7 @@ An AI agent does the setup work. It works beside you in the note while you read.
 
 The easiest start is the starter vault.
 
-1. Download `anamnesis-starter-vault-0.3.0.zip` from the [latest release](https://github.com/benjamal1/obsidian-anamnesis/releases/latest) and unzip it.
+1. Download `anamnesis-starter-vault-0.3.0.zip` from the [latest release](https://github.com/benjamal1/obsidian-anamnesis/releases/latest) and unzip it. It comes with Anamnesis, Fileclass and [Image Kit](https://github.com/haivri/obsidian-image-kit) installed, the Fileclass classes, and a sample lecture note.
 2. In Obsidian, choose **Open folder as vault** and pick the unzipped folder. Turn on community plugins when asked.
 3. Open **Settings > Anamnesis** and click **Log in** under omp authentication, or paste an Anthropic API key. Use the **Test** buttons to check omp, Anki and Fileclass.
 4. Open **Start here** in the vault.
