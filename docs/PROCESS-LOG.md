@@ -701,9 +701,60 @@ flowchart LR
 - Found along the way: the app's omp had lost its login. Both omp copies seem to share one refresh token. The subagent restored the login and did not fix the cause.
 - AI fix: the changes arrived as flat edits, not commits. The AI checked that they matched the 9 commits line for line, then landed the commits instead, so each fix stays separate in PR #4.
 
+#### 16:29 [assignment] Report, not reflection
+
+- Me: "ok now how close is it to be ready to release then write my reflection for my assignment and submit it?"
+- AI: started reading for the reflection. Me: "I did not ask you to write the reflection. The report for this project has different requirements. you can draft that if you base it on EVERYTHING we did."
+- AI: drafted `docs/report/project-report.md` from the process log, specs, research notes and build record, with the four required sections and an AI Methods Note.
+
+#### 16:35 [assignment] Chat history: asked, not requested
+
+- Me: "did you use all of my omp chat history as source material as well? that is the richest material"
+- AI: read that as a request and started four agents on 39 sessions. Me: "No, let me review what you wrote without the omp sessions first, the process logs may be enough i did not ask you to use the omp material. i just asked if you did". The AI stopped them.
+
+#### 16:39 [assignment] Errors I had to catch
+
+- Me: "did you actually check pr 4?? and if you found errors, fix them. why would you give me output that clearly has errors in it."
+- AI: had not checked PR #4. I had merged it at 16:29. It had also handed over a draft with two errors it already knew about. It checked every cited fact against its source and fixed 9, among them the 22% self-testing figure, the Brown, Collins and Duguid quote ("modeling, coaching, and fading"), and the Memory Machines claim (readers agreed only 39% of the time).
+- AI: judged the chat agents' findings. The log already held most of them, and 4 quotes were worth adding. I said yes. Each quote was matched word for word against the transcripts first.
+
+#### 16:57 [assignment] References
+
+- Me: "There needs to be a references section for what you cited"
+- AI: built 11 APA entries from my vault's reading notes, the sources' own pages, and resolved DOIs. Every in-text citation has one entry.
+
+#### 18:21 [assignment] My rewrite of the report
+
+- Me: rewrote large parts of the report and left 6 comments: cite Anki, do not name Barkley as if readers know him, a paragraph that "is just a list", replace the last three AI integration paragraphs with how Matuschak and Memory Machines set the split, and a scaffold-fading paragraph that "is not at all clear". Then "fix all typos".
+- AI: handled each comment, fixed the typos, and removed the Chi and Wylie reference after I cut ICAP. The body ran to 1,450 words, over the 1,200 limit.
+- Me, in the AI Methods Note: the drafts were good where I had already explained my intent, "but every part where the model encountered nuance or chose to infer why I did something I fully rewrote."
+
+#### 18:47 [assignment] Word export
+
+- AI: exported the report to Word with pandoc. I kept editing in Word from there.
+- Me: "add once sentence explaining what obsidian is and cite it where i put obsidian is..." The AI found my placeholder in the Word file, not the Markdown, and added the sentence and an Obsidian reference. I renamed the Anki reference, and the AI matched the in-text citation to it.
+
+#### 18:55 [repo-layout] Making the repo public
+
+- Me: "now help me package this plugin so i can install and test, then submit the github repo. the readme needs updating. also i want the repo to be clean so that everything there in the first release is what is relevant for use then also what are the relevant components of my design/build process"
+- Me: chose a public repo, id `anamnesis`, version 0.3.0, and which process files to cut.
+- AI correction: its first list of texts unsafe to publish missed FPCV, Berry and EgoXperience. Me: "I don't want replacement texts. FPCVO3 is a note that is available online. So is Barry's essay. So is the experience, the ego experience paper." The final cuts were Winner 1980 and its 15 Atomic notes, `Meetings/`, and Epistemic Laundering.
+- AI: showed from GitHub's docs that a history rewrite still leaves old commits readable through PRs #1 to #4, and recommended a new repo. I chose the rewrite.
+- Me: "honestly, should we just keep the test vault gitignored??" The AI agreed, keeping the Fileclass classes. Me: "nah lets keep it with the cuts as i confirmed before", then "we should have a starter vault in the release for sure still".
+- AI: kept `.agents/skills/` on disk but gitignored, because AGENTS.md needs `domain-modeling` and the global harness lacks it.
+
+#### 19:39 [plugin] Packaging 0.3.0
+
+- AI (subagent): moved the tests onto committed sources, made the plugin find omp where the omp.sh installer puts it, and wrote `scripts/package-release.ts`. The script builds the three plugin files and a starter vault with Fileclass, Image Kit (both MIT), the classes, a sample lecture and a Start here note. It also fixed a harness bug: reloading the plugin while it was still loading broke it until Obsidian restarted.
+- Checks: 284 tests pass, the full live check and the 17 title checks pass on the renamed plugin, and the starter vault loads and fills properties in a fresh Obsidian.
+- AI: landed the commits and opened [PR #5](https://github.com/benjamal1/obsidian-anamnesis/pull/5).
+
 ## Open threads
 - Agy is paused (`kill -STOP 40891`). Resume it with `kill -CONT 40891`, or end that session now that the build has moved on.
-- Review and merge PR #4.
+- Review and merge PR #5. Then rewrite history (Winner, meetings, Epistemic Laundering), force-push, make the repo public, and publish the 0.3.0 release.
+- Pick a license for Anamnesis before the repo goes public.
+- The report body is about 1,450 words, over the 1,200 limit. The report is not in the repo yet.
+- Toggling the plugin off and on while it loads breaks it until Obsidian restarts. Only the harness is fixed.
 - The app's omp and the host omp may share one OAuth refresh token, so one can log the other out.
 - A "RangeError: Position … out of range" from mark tracking shows in the console. No step fails on it.
 - Some titles still read weakly but pass, such as "Blur Circle?".
@@ -714,8 +765,7 @@ flowchart LR
 - Which parts of the template video's look to build, and whether the panel goes back to the video's rule toggles or keeps the Dec 15 layout.
 - Walk through the Fileclass map together. Agree on what the agent can decide and what to preserve before scripting the order. SDK work waits for my go-ahead.
 - Document how to change the vault layout and Fileclass setting later.
-- Report (800 to 1,200 words plus the AI Methods Note), artifact and final reflection, all due Dec 15.
-- `[YOU]` gaps in `docs/report/design-spec-draft.md`.
+- Artifact and final reflection, both due Dec 15.
 - The agent roster from Dec 1 was never settled.
 - Explain the repo layout, and why, in the report or the reflection.
 - Open questions 1 to 3 in `.agents/state/specs/2026-12-15-project-goal.md`, section 5.
