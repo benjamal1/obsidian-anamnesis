@@ -1,6 +1,6 @@
 // Anamnesis 0.3.0 demo for the GitHub README: the agent plays the reader in an isolated Obsidian on the
 // test vault, with real agent calls and Benjamin's real Anki. Every card it pushes is removed at the end.
-// Output: docs/demo/anamnesis-demo.mp4 (1280 wide, captioned) and docs/demo/poster.png.
+// Output: docs/demo/anamnesis-demo.mp4 (1280 wide, captioned).
 //
 // Run from obsidian-plugin/, on a port no other harness uses:
 //   OB_PORT=9417 OB_DATA=/tmp/ob-demovideo scripts/reset-testvault.sh
@@ -238,8 +238,6 @@ try {
     const out = `${OUT_DIR}anamnesis-demo.mp4`;
     const r = Bun.spawnSync(["ffmpeg", "-y", "-loglevel", "error", "-i", full, "-vf", "scale=1280:-2", "-c:v", "libx264", "-preset", "slow", "-crf", "27", "-pix_fmt", "yuv420p", "-movflags", "+faststart", "-an", out]);
     if (r.exitCode !== 0) throw new Error(r.stderr.toString());
-    // Poster: the filled Atomic note, the clearest single frame of what the plugin does.
-    Bun.spawnSync(["ffmpeg", "-y", "-loglevel", "error", "-sseof", "-1.5", "-i", `${BUILD}s3.mp4`, "-frames:v", "1", "-vf", "scale=1280:-2", `${OUT_DIR}poster.png`]);
     log(`video: ${out} ${duration(out).toFixed(1)} s`);
   }
 } finally {
