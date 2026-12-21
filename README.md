@@ -42,7 +42,9 @@ To add it to a vault you already use:
 
 1. Install and enable Fileclass from Community plugins.
 2. Copy the starter vault's `Templates/` folder into your vault. It holds the Fileclass classes Anamnesis expects.
-3. Download `main.js`, `manifest.json` and `styles.css` from the release into `<your vault>/.obsidian/plugins/anamnesis/`, then enable **Anamnesis** under Community plugins.
+3. Install and enable [BRAT](https://community.obsidian.md/plugins/obsidian42-brat) from Community plugins. Run **BRAT: Add a beta plugin for testing**, paste `benjamal1/obsidian-anamnesis`, and choose **Add plugin**. BRAT installs Anamnesis, enables it, and updates it when a new release comes out.
+
+Without BRAT, download `main.js`, `manifest.json` and `styles.css` from the release into `<your vault>/.obsidian/plugins/anamnesis/`, then enable **Anamnesis** under Community plugins.
 
 ## How a reading works
 
@@ -74,7 +76,7 @@ Limitations:
   - Turning the plugin off and on while it is still loading breaks it until Obsidian restarts.
   - The plugin's omp and your own omp may share one Anthropic login, so signing in to one can sign out the other.
   - Some titles pass their pattern but read badly, such as "Blur Circle?".
-- It is not in Obsidian's community plugin directory, so it installs by hand or through the starter vault.
+- It is not in Obsidian's community plugin directory, so it installs through BRAT, the starter vault, or by hand.
 
 ## What's in this repo
 
