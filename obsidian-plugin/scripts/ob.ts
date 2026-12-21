@@ -69,7 +69,14 @@ export async function connect(): Promise<Ob> {
 
 /** Reload the Anamnesis plugin after a build was copied into the vault. */
 export async function reloadPlugin(ob: Ob, id = "anamnesis") {
-  await ob.ev(`if (!app.plugins.isEnabled()) await app.plugins.setEnable(true); await app.plugins.disablePlugin(${JSON.stringify(id)}); await app.plugins.enablePlugin(${JSON.stringify(id)}); return 1;`);
+  // Obsidian does not wait for an async onload. Disabling a plugin before its onload ends leaves that instance's
+  // views registered, and every later load fails until Obsidian restarts. So never disable a plugin mid-load:
+  // wait until onload has added the plugin's commands, before the disable and after the enable.
+  const loaded = () => waitFor(ob, `return app.commands.listCommands().some((c) => c.id.startsWith(arg + ":"));`, 15000, id).catch(() => null);
+  const enabled = await ob.ev<boolean>(`if (!app.plugins.isEnabled()) await app.plugins.setEnable(true); return app.plugins.enabledPlugins.has(arg);`, id);
+  if (enabled) await loaded();
+  await ob.ev(`await app.plugins.disablePlugin(arg); await app.plugins.enablePlugin(arg); return 1;`, id);
+  await loaded();
   await sleep(800);
 }
 
