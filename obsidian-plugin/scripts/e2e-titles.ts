@@ -1,5 +1,5 @@
 // Brief success criterion: Atomic note titles pass the code title-pattern checks for every kind on the
-// Winner 1980 and FPCV03 sources. Marks fresh phrases in copies of both sources, waits for the notes,
+// Berry and FPCV03 sources. Marks fresh phrases in copies of both sources, waits for the notes,
 // then runs `checkTitlePattern` on each note's H1. Formula and diagram notes must also carry their artifact.
 import { checkTitlePattern } from "../src/core/titles";
 import type { Kind } from "../src/types";
@@ -16,19 +16,19 @@ interface TitleSource {
 
 export const TITLE_SOURCES: TitleSource[] = [
   {
-    path: "EDUC1485/111026-Winner1980-DoArtifactsHavePolitics-FullText.md",
-    copy: "EDUC1485/_e2e_titles_winner.md",
-    author: "Langdon Winner",
+    path: "Papers/HealthisMembership-Berry.md",
+    copy: "Papers/_e2e_titles_berry.md",
+    author: "Wendell Berry",
     marks: [
-      { phrase: "technological determinism", kind: "definition" },
-      { phrase: "inherently political technologies", kind: "claim" },
-      { phrase: "nuclear power facilities must lead society toward authoritarianism", kind: "argument" },
-      { phrase: "discourage the presence of buses", kind: "procedure" },
-      { phrase: "antinuclear and prosolar energy movements", kind: "comparison" },
-      { phrase: "pneumatic molding machines", kind: "example" },
-      { phrase: "the meaning of technology", kind: "question" },
-      { phrase: "Cyrus McCormick", kind: "person" },
-      { phrase: "life is fascinating", kind: "thoughts" },
+      { phrase: "Luddite", kind: "definition" },
+      { phrase: "smallest unit of health", kind: "claim" },
+      { phrase: "distinction between the physical and the spiritual is, I believe, false", kind: "argument" },
+      { phrase: "double-bypass operation", kind: "procedure" },
+      { phrase: "the organic and the mechanical", kind: "comparison" },
+      { phrase: "a shepherd, owning a hundred sheep", kind: "example" },
+      { phrase: "the one percent", kind: "question" },
+      { phrase: "Neil Postman", kind: "person" },
+      { phrase: "many small, fragile lights in the dark", kind: "thoughts" },
     ],
   },
   {

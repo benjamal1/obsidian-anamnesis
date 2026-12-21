@@ -363,7 +363,7 @@ async function main() {
     }
     console.log(`PASS 1c: empty Atomic notes (${atomicCheck.length}), banner+Fill (${filledBody.length} chars), diagram @image note (${diagAtomic})`);
 
-    // ── 1c. Titles: every kind's code pattern on copies of the Winner 1980 and FPCV03 sources ──
+    // ── 1c. Titles: every kind's code pattern on copies of the Berry and FPCV03 sources ──
     const titles = await checkTitles(ob, createdVaultPaths);
     const badTitles = titles.filter((r) => r.problem);
     printTitles(titles);
