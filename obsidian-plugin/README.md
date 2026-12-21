@@ -1,13 +1,8 @@
-# AIEDUC Annotate (Obsidian plugin)
+# Anamnesis plugin: development
 
-Desktop-only plugin for active reading.
+Setup, use and requirements are in the [root README](../README.md).
 
-- **Link as atomic note**: right-click a selection, or a spot inside `==highlight==`. The text becomes `[[text]]`. No file is created, so the link is an empty note. Refuses selections with `[[`, `]]`, `|`, or a line break.
-- **Rename link with agent**: right-click inside a `[[link]]` with no alias. A small omp call picks a vault-style name from the sentence. The link becomes `[[NewName|original text]]`. If a note with the old name exists, it is renamed too, so other links update.
-
-Both are also commands in the command palette.
-
-## Build
+## Build and check
 
 ```
 bun install
@@ -16,13 +11,19 @@ bun test
 bun run build   # writes main.js
 ```
 
-## Install
+## Release
 
-Copy `manifest.json` and `main.js` into `<vault>/.obsidian/plugins/aieduc-annotate/`, then enable it under Settings > Community plugins.
+`bun scripts/package-release.ts` builds the plugin and writes the release files to `release/`: `main.js`, `manifest.json`, `styles.css`, and the starter vault zip. Bump `version` in `manifest.json`, `package.json` and `versions.json` first.
 
-## Settings
+## Live check
 
-| Setting | Default |
+`scripts/verify-e2e.ts` drives the real app in an isolated Obsidian (CDP port 9333) against `dev/aieduc-testvault` and a running Anki with AnkiConnect. It touches only Anki notes tagged `anamnesis`, and it checks that every other note and card is unchanged.
+
+| Script | What |
 |---|---|
-| omp path | `/Users/benjaminjamal/Library/Application Support/Tern/omp/bin/omp` |
-| Model | `anthropic/claude-haiku-5-5` |
+| `reset-testvault.sh` | Restores the test vault to its committed state and installs the built plugin, Fileclass and Image Kit |
+| `install.ts` | Builds, copies the plugin into the test vault and reloads it |
+| `verify-e2e.ts` | The 20-step live check of the whole reading flow |
+| `e2e-titles.ts` | Checks every kind's title pattern on real sources |
+| `click-test.ts` | Sends real right-clicks to test the editor menu |
+| `ob.ts` | Connects to the isolated Obsidian |

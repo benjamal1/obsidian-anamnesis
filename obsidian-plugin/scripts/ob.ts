@@ -68,7 +68,7 @@ export async function connect(): Promise<Ob> {
 }
 
 /** Reload the Anamnesis plugin after a build was copied into the vault. */
-export async function reloadPlugin(ob: Ob, id = "aieduc-annotate") {
+export async function reloadPlugin(ob: Ob, id = "anamnesis") {
   await ob.ev(`if (!app.plugins.isEnabled()) await app.plugins.setEnable(true); await app.plugins.disablePlugin(${JSON.stringify(id)}); await app.plugins.enablePlugin(${JSON.stringify(id)}); return 1;`);
   await sleep(800);
 }

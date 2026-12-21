@@ -17,7 +17,7 @@ Run the `domain-modeling` skill in every working session here. The annotation sy
 - `dev/`: test vault, prototypes, examples, and `potential/` (unmodified copies of skills under evaluation; promote one by copying it into `.agents/skills/`).
 - `docs/`: class work (assignment, presentation, report, research) and the process log.
 - `docs/diagrams/`: spec diagrams. `fileclass-maps.html` is the main spec for Fill properties: user flow and data model.
-- `.agents/skills/`: project-only skills. Skills that already exist in the global harness do not go here.
+- `.agents/skills/`: project-only skills, local only (gitignored, not published). Skills that already exist in the global harness do not go here.
 - `.agents/state/research/`: research artifacts, named `YYYY-MM-DD-topic.md`.
 - `docs/PROCESS-LOG.md`: the process log (see below).
 

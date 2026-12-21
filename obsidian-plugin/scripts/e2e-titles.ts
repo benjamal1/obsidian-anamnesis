@@ -89,7 +89,7 @@ async function markCopy(ob: Ob, src: TitleSource): Promise<string[]> {
        const line = ed.getValue().split("\\n").findIndex(l => l.trim() === arg.diagramEmbed);
        if (line < 0) throw new Error("embed not found: " + arg.diagramEmbed);
        ed.setCursor({ line, ch: 0 });
-       app.commands.executeCommandById("aieduc-annotate:mark-diagram");
+       app.commands.executeCommandById("anamnesis:mark-diagram");
      }
      ed.setCursor({ line: 0, ch: 0 });
      return 1;`,
@@ -100,7 +100,7 @@ async function markCopy(ob: Ob, src: TitleSource): Promise<string[]> {
   return waitFor<string[]>(
     ob,
     `const files = app.vault.getMarkdownFiles().filter(f => f.path.startsWith("Atomic Notes/") && JSON.stringify(app.metadataCache.getFileCache(f)?.frontmatter?.source ?? "").includes(arg.stem));
-     const busy = app.plugins.plugins["aieduc-annotate"].store.header.busy;
+     const busy = app.plugins.plugins["anamnesis"].store.header.busy;
      return files.length >= arg.expected && !busy ? files.map(f => f.path) : null;`,
     240000,
     { stem, expected },
