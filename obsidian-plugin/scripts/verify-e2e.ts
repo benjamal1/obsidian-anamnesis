@@ -89,7 +89,7 @@ function memoriesWith(word: string, forget = false): number {
 
 /** Opens Anamnesis's settings tab the way the reader does; Obsidian shows settings in a popout window, returned here. */
 async function openSettings(ob: Ob): Promise<Page> {
-  await ob.ev(`app.setting.open(); app.setting.openTabById("aieduc-annotate"); return 1;`);
+  await ob.ev(`app.setting.open(); app.setting.openTabById("anamnesis"); return 1;`);
   for (let i = 0; i < 20; i++) {
     for (const page of ob.browser.contexts().flatMap((c) => c.pages())) {
       if (await page.locator(".setting-item-name", { hasText: /^omp path$/ }).isVisible().catch(() => false)) return page;
@@ -141,7 +141,7 @@ async function main() {
   const decksBefore = new Set(await rawAnki<string[]>("deckNames"));
 
   // Reset plugin data.json in test vault so settings use clean defaults (atomicFolder: "Atomic Notes")
-  writeFileSync(`${VAULT}/.obsidian/plugins/aieduc-annotate/data.json`, JSON.stringify({
+  writeFileSync(`${VAULT}/.obsidian/plugins/anamnesis/data.json`, JSON.stringify({
     settings: {
       atomicFolder: "Atomic Notes",
       fastModel: "anthropic/claude-haiku-5-5",
@@ -175,11 +175,11 @@ async function main() {
 
     // ── 1a. Setup & Connections removed from UI ──────────────────────────────
     const setup = await ob.ev<{ loaded: string[]; cmds: string[]; fcClasses: number }>(`
-      const cmds = Object.keys(app.commands.commands).filter(id => id.startsWith("aieduc-annotate:"));
+      const cmds = Object.keys(app.commands.commands).filter(id => id.startsWith("anamnesis:"));
       const fcClasses = (await app.plugins.plugins.fileclass?.api?.listFileClasses?.())?.length ?? 0;
       return { loaded: Object.keys(app.plugins.plugins), cmds, fcClasses };
     `);
-    if (!setup.loaded.includes("aieduc-annotate") || !setup.loaded.includes("fileclass")) {
+    if (!setup.loaded.includes("anamnesis") || !setup.loaded.includes("fileclass")) {
       throw new Error(`1a FAIL: missing required plugins: ${JSON.stringify(setup.loaded)}`);
     }
     if (setup.cmds.some((c) => c.includes("connection"))) {
@@ -211,7 +211,7 @@ async function main() {
     `, { paths: [TMP_SRC, TMP_FILL, TMP_DIAG], fill: TMP_FILL });
     await openNote(ob, TMP_FILL);
     await sleep(500);
-    await ob.ev(`app.commands.executeCommandById("aieduc-annotate:fill-properties"); return 1;`);
+    await ob.ev(`app.commands.executeCommandById("anamnesis:fill-properties"); return 1;`);
     const filledFm = await waitFor<Record<string, unknown>>(ob, `
       const f = app.vault.getAbstractFileByPath(arg.p);
       const fm = f && app.metadataCache.getFileCache(f)?.frontmatter;
@@ -229,8 +229,8 @@ async function main() {
     ].filter(Boolean);
     if (missing1b.length) throw new Error(`1b FAIL: missing ${missing1b.join(", ")}: ${JSON.stringify(filledFm)}`);
 
-    await ob.ev(`app.commands.executeCommandById("aieduc-annotate:reading-context-brief"); return 1;`);
-    const brief = await waitFor<string>(ob, `return app.plugins.plugins["aieduc-annotate"].data.briefs[arg.p] || null;`, 35000, { p: TMP_FILL });
+    await ob.ev(`app.commands.executeCommandById("anamnesis:reading-context-brief"); return 1;`);
+    const brief = await waitFor<string>(ob, `return app.plugins.plugins["anamnesis"].data.briefs[arg.p] || null;`, 35000, { p: TMP_FILL });
     console.log(`PASS 1b: Fill properties -> ${JSON.stringify(filledFm.fileClass)}, validate=[], brief=${brief.length} chars`);
 
     // ── 1b. The known facts and the rule-picked classes are written at once, before the class pick, and stay after a Cancel ──
@@ -242,9 +242,9 @@ async function main() {
     createdVaultPaths.push(TMP_PICK);
     await sleep(1000);
     await openNote(ob, TMP_PICK);
-    await ob.ev(`app.commands.executeCommandById("aieduc-annotate:open-panel"); return 1;`);
+    await ob.ev(`app.commands.executeCommandById("anamnesis:open-panel"); return 1;`);
     await sleep(400);
-    await ob.ev(`app.commands.executeCommandById("aieduc-annotate:fill-properties"); return 1;`);
+    await ob.ev(`app.commands.executeCommandById("anamnesis:fill-properties"); return 1;`);
     const pickBusy = ob.page.locator(`.workspace-leaf-content[data-type="anamnesis-panel"] .anamnesis-busy`);
     await pickBusy.filter({ hasText: "Picking classes" }).waitFor({ timeout: 10000 });
     const pickFm = (() => ob.ev<Record<string, unknown>>(`return { ...(app.metadataCache.getFileCache(app.vault.getAbstractFileByPath(arg))?.frontmatter ?? {}) };`, TMP_PICK));
@@ -252,7 +252,7 @@ async function main() {
     await pickBusy.getByRole("button", { name: "Cancel" }).click();
     await sleep(10000); // longer than the pick and a property fill take
     const afterPickCancel = await pickFm();
-    const pickBusyAfter = await ob.ev<string | null>(`return app.plugins.plugins["aieduc-annotate"].store.header.busy;`);
+    const pickBusyAfter = await ob.ev<string | null>(`return app.plugins.plugins["anamnesis"].store.header.busy;`);
     const factsOf = (fm: Record<string, unknown>) => [
       !fm.title && "title",
       !fm.date && "date",
@@ -344,7 +344,7 @@ async function main() {
       const lines = ed.getValue().split("\\n");
       const line = lines.findIndex(l => l.includes("FPCV-1-1-slide023.png"));
       ed.setCursor({ line, ch: 0 });
-      app.commands.executeCommandById("aieduc-annotate:mark-diagram");
+      app.commands.executeCommandById("anamnesis:mark-diagram");
       ed.setCursor({ line: 0, ch: 0 });
       return 1;
     `);
@@ -363,7 +363,7 @@ async function main() {
     }
     console.log(`PASS 1c: empty Atomic notes (${atomicCheck.length}), banner+Fill (${filledBody.length} chars), diagram @image note (${diagAtomic})`);
 
-    // ── 1c. Titles: every kind's code pattern on copies of the Winner 1980 and FPCV03 sources ──
+    // ── 1c. Titles: every kind's code pattern on copies of the Berry and FPCV03 sources ──
     const titles = await checkTitles(ob, createdVaultPaths);
     const badTitles = titles.filter((r) => r.problem);
     printTitles(titles);
@@ -373,7 +373,7 @@ async function main() {
     // ── 1c. Branches: plain link, existing note, typed ^ with Later, hotkey picker; 1e: footnotes stay yours ──
     await ob.ev(`
       const old = app.vault.getAbstractFileByPath(arg); if (old) await app.vault.delete(old);
-      await app.vault.create(arg, "---\\nfileClass:\\n  - reading\\n  - article\\n  - class\\n  - Anki\\ntitle: e2e-branches\\ndate: 2026-12-20\\nnote-author:\\n  - me\\nauthors:\\n  - Langdon Winner\\ncourse: EDUC1485\\nterm: Fall 2026\\n---\\n# E2E Branches\\n\\nWinner keeps plain words as they are.\\n\\nMumford wrote about authoritarian technics.\\n\\nHaussmann widened the boulevards of Paris.\\n\\nFriedrich Engels wrote that factories need authority.\\n\\nThis is my own aside.[^1]\\n\\n[^1]: I doubt the factory claim.\\n");
+      await app.vault.create(arg, "---\\nfileClass:\\n  - reading\\n  - article\\n  - class\\n  - Anki\\ntitle: e2e-branches\\ndate: 2026-12-20\\nnote-author:\\n  - me\\nauthors:\\n  - Langdon Winner\\ncourse: EDUC1485\\nterm: Fall 2026\\n---\\n# E2E Branches\\n\\nWinner keeps plain words as they are.\\n\\nAperture sets how much light reaches the image.\\n\\nHaussmann widened the boulevards of Paris.\\n\\nFriedrich Engels wrote that factories need authority.\\n\\nThis is my own aside.[^1]\\n\\n[^1]: I doubt the factory claim.\\n");
       return 1;
     `, TMP_BR);
     createdVaultPaths.push(TMP_BR);
@@ -386,7 +386,7 @@ async function main() {
       const ed = app.workspace.activeEditor.editor;
       const swap = (from, to) => { const lines = ed.getValue().split("\\n"); const line = lines.findIndex(l => l.includes(from)); const ch = lines[line].indexOf(from); ed.replaceRange(to, { line, ch }, { line, ch: ch + from.length }); };
       swap("plain words", "[[plain words]]");
-      swap("Mumford", "[[LewisMumford]]^{person}");
+      swap("Aperture", "[[Aperture-ImageFormation]]^{definition}");
       ed.setCursor({ line: 0, ch: 0 });
       return 1;
     `);
@@ -408,7 +408,7 @@ async function main() {
       const ed = app.workspace.activeEditor.editor;
       const lines = ed.getValue().split("\\n"); const line = lines.findIndex(l => l.includes("Friedrich Engels")); const ch = lines[line].indexOf("Friedrich Engels");
       ed.focus(); ed.setSelection({ line, ch }, { line, ch: ch + "Friedrich Engels".length });
-      app.commands.executeCommandById("aieduc-annotate:link-as-atomic-note");
+      app.commands.executeCommandById("anamnesis:link-as-atomic-note");
       return 1;
     `);
     const nullAtOnce = await ob.ev<boolean>(`return app.workspace.activeEditor.editor.getValue().includes("[[Friedrich Engels]]^{null}");`);
@@ -429,8 +429,8 @@ async function main() {
     `);
     const brProblems = [
       !br.text.includes("Winner keeps [[plain words]] as they are.") && "plain [[term]] changed",
-      !br.text.includes("[[LewisMumford]]^{person} wrote") && "link to the existing note changed",
-      !br.sups.includes("person") && "no kind superscript shown on links to Atomic notes",
+      !br.text.includes("[[Aperture-ImageFormation]]^{definition} sets") && "link to the existing note changed",
+      !br.sups.includes("definition") && "no kind superscript shown on links to Atomic notes",
       !br.text.includes("[[Haussmann]]^{null}") && "typed ^ + Later did not write ^{null}",
       br.nulls < 1 && "^{null} is not hidden (should look like a plain link)",
       !nullAtOnce && "hotkey did not write [[term]]^{null} before the picker",
@@ -448,7 +448,7 @@ async function main() {
     await ob.page.mouse.move(5, 5);
     await waitFor<boolean>(ob, `return document.querySelectorAll(".notice").length === 0;`, 60000);
     await openNote(ob, engels);
-    await ob.ev(`app.commands.executeCommandById("aieduc-annotate:open-panel"); return 1;`);
+    await ob.ev(`app.commands.executeCommandById("anamnesis:open-panel"); return 1;`);
     await waitFor<boolean>(ob, `return !!document.querySelector(".anamnesis-empty-atomic-banner button.mod-cta");`, 5000);
     await ob.ev(`document.querySelector(".anamnesis-empty-atomic-banner button.mod-cta").click(); return 1;`);
     const busyPanel = ob.page.locator(`.workspace-leaf-content[data-type="anamnesis-panel"] .anamnesis-busy`);
@@ -459,7 +459,7 @@ async function main() {
     const afterCancel = await ob.ev<{ empty: boolean; busy: string | null; authors: unknown }>(`
       const f = app.vault.getAbstractFileByPath(arg);
       const t = await app.vault.read(f);
-      return { empty: t.replace(/^---\\n[\\s\\S]*?\\n---\\n?/, "").replace(/^\\s*# [^\\n]+\\n?/, "").trim() === "", busy: app.plugins.plugins["aieduc-annotate"].store.header.busy, authors: app.metadataCache.getFileCache(f)?.frontmatter?.["note-author"] };
+      return { empty: t.replace(/^---\\n[\\s\\S]*?\\n---\\n?/, "").replace(/^\\s*# [^\\n]+\\n?/, "").trim() === "", busy: app.plugins.plugins["anamnesis"].store.header.busy, authors: app.metadataCache.getFileCache(f)?.frontmatter?.["note-author"] };
     `, engels);
     if (!afterCancel.empty || afterCancel.busy) throw new Error(`1a Cancel FAIL: ${JSON.stringify(afterCancel)}`);
     console.log(`PASS 1a Cancel: busy line "${busyText.split("\n")[0]}" + Cancel stopped Fill; the note stayed empty (note-author ${JSON.stringify(afterCancel.authors)})`);
@@ -555,7 +555,7 @@ async function main() {
     console.log(`PASS 1d: popup chat explain-first + /feynman + /check-understanding + /example /simpler /analogy /why + /save ([[${savedFromChat}]], ${savedFm.kind}, tags ${JSON.stringify(savedFm.tags)}) + /exit`);
 
     // ── 1d. One resource cap for the whole app; bare ^{question}; closing the source tab ends its chats ──
-    await ob.ev(`const p = app.plugins.plugins["aieduc-annotate"]; p.data.settings.maxParallelChats = 1; await p.saveData(p.data); return 1;`);
+    await ob.ev(`const p = app.plugins.plugins["anamnesis"]; p.data.settings.maxParallelChats = 1; await p.saveData(p.data); return 1;`);
     await openNote(ob, TMP_SRC);
     await ob.ev(`
       const ed = app.workspace.activeEditor.editor;
@@ -565,7 +565,7 @@ async function main() {
       return 1;
     `);
     const capped = await waitFor<{ leaves: number; next: string }>(ob, `
-      const p = app.plugins.plugins["aieduc-annotate"];
+      const p = app.plugins.plugins["anamnesis"];
       const leaves = app.workspace.getLeavesOfType("anamnesis-chat").length;
       return leaves === 1 && p.chats.queuedCount === 1 ? { leaves, next: p.store.header.next ?? "" } : null;
     `, 20000);
@@ -573,13 +573,13 @@ async function main() {
     // The waiting chat opens once the first ends; a bare ^{question} targets the sentence before it.
     const bare = await waitFor<string>(ob, `
       const v = app.workspace.getLeavesOfType("anamnesis-chat")[0]?.view;
-      return v?.req && app.plugins.plugins["aieduc-annotate"].chats.queuedCount === 0 ? v.req.passage : null;
+      return v?.req && app.plugins.plugins["anamnesis"].chats.queuedCount === 0 ? v.req.passage : null;
     `, 20000);
     if (!/Moses kept the overpasses low on purpose/.test(bare)) throw new Error(`1d FAIL: the queued bare ^{question} chat targets "${bare}"`);
     // Closing the source note's tab ends its chats.
     await ob.ev(`for (const l of app.workspace.getLeavesOfType("markdown")) if (l.view.file?.path === arg) l.detach(); return 1;`, TMP_SRC);
     await waitFor<boolean>(ob, `return app.workspace.getLeavesOfType("anamnesis-chat").length === 0;`, 10000);
-    await ob.ev(`const p = app.plugins.plugins["aieduc-annotate"]; p.data.settings.maxParallelChats = 3; await p.saveData(p.data); return 1;`);
+    await ob.ev(`const p = app.plugins.plugins["anamnesis"]; p.data.settings.maxParallelChats = 3; await p.saveData(p.data); return 1;`);
     console.log(`PASS 1d cap: cap 1 kept 1 chat open and 1 waiting ("${capped.next}"); /exit opened the waiting bare ^{question} chat on "${bare.slice(0, 50)}"; closing the source tab closed it`);
 
     // ── 1d. Memory across chats: a word only the first chat saw comes back in a later, separate chat on another note ──
@@ -616,13 +616,13 @@ async function main() {
 
     // ── 1f. Finish reading -> judge -> keep-by-default list -> Anki push ─────
     await openNote(ob, TMP_SRC);
-    await ob.ev(`app.commands.executeCommandById("aieduc-annotate:open-panel"); return 1;`);
+    await ob.ev(`app.commands.executeCommandById("anamnesis:open-panel"); return 1;`);
     await sleep(400);
-    await ob.ev(`app.commands.executeCommandById("aieduc-annotate:finish-reading"); return 1;`);
+    await ob.ev(`app.commands.executeCommandById("anamnesis:finish-reading"); return 1;`);
 
     type ListedCard = { id: string; notePath: string; deck: string; purpose: string; kind: string };
     const wrapup = await waitFor<{ cards: ListedCard[]; dropped: number }>(ob, `
-      const item = app.plugins.plugins["aieduc-annotate"].store.items.find(i => i.type === "wrapup-cards");
+      const item = app.plugins.plugins["anamnesis"].store.items.find(i => i.type === "wrapup-cards");
       if (!item) return null;
       return { cards: item.cards.map(c => ({ id: c.id, notePath: c.notePath, deck: c.deck, purpose: c.purpose, kind: c.kind })), dropped: item.droppedCount };
     `, 180000);
@@ -661,7 +661,7 @@ async function main() {
     await ob.ev(`app.setting.close(); return 1;`);
     await panel.getByRole("button", { name: `Push ${keptCount} card${keptCount === 1 ? "" : "s"} to Anki` }).click();
     const waiting = await waitFor<{ cards: number; recall: number; told: string }>(ob, `
-      const p = app.plugins.plugins["aieduc-annotate"];
+      const p = app.plugins.plugins["anamnesis"];
       if (p.store.header.busy || !p.data.pendingRecall.length) return null;
       return { cards: p.data.pending.reduce((n, j) => n + j.cards.length, 0), recall: p.data.pendingRecall.length, told: p.store.items.filter(i => i.id === "anki-closed" || i.id === "finish-err").map(i => i.text).join(" | ") };
     `, 30000);
@@ -679,12 +679,12 @@ async function main() {
     await settingRow(openSettingsPage, "Anki").locator("input[type=text]").fill("http://127.0.0.1:8765");
     const openNotice = await settingsTest(ob, openSettingsPage, "Anki");
     await ob.ev(`app.setting.close(); return 1;`);
-    await ob.ev(`app.commands.executeCommandById("aieduc-annotate:refresh-stats"); return 1;`);
-    await waitFor<boolean>(ob, `const p = app.plugins.plugins["aieduc-annotate"]; return !p.data.pending.length && !p.data.pendingRecall.length;`, 60000);
+    await ob.ev(`app.commands.executeCommandById("anamnesis:refresh-stats"); return 1;`);
+    await waitFor<boolean>(ob, `const p = app.plugins.plugins["anamnesis"]; return !p.data.pending.length && !p.data.pendingRecall.length;`, 60000);
     console.log(`PASS 1f cards wait: with AnkiConnect unreachable ("${closedNotice}") ${waiting.cards} cards and ${waiting.recall} recall card waited, 0 reached Anki, panel said "${waiting.told}"; address restored ("${openNotice}"), Refresh Anki stats pushed them`);
     // Every kept card reaches Anki, the reading's Revisit card included; the skipped one does not.
     const anamnesisIds = await waitFor<number[]>(ob, `
-      const anki = app.plugins.plugins["aieduc-annotate"].ctx.anki;
+      const anki = app.plugins.plugins["anamnesis"].ctx.anki;
       const r = await anki("findNotes", { query: "tag:" + arg.tag });
       return r.length >= arg.n ? r : null;
     `, 60000, { tag: SRC_TAG, n: keptCount });
@@ -709,14 +709,14 @@ async function main() {
     // A second course shares the one "Anamnesis Revisit" preset: finish the diagram source (ImageProcessingCV).
     // Its diagram note gets no card (an Image Occlusion hint), so the list holds only the reading's Revisit card.
     await openNote(ob, TMP_DIAG);
-    await ob.ev(`app.commands.executeCommandById("aieduc-annotate:finish-reading"); return 1;`);
+    await ob.ev(`app.commands.executeCommandById("anamnesis:finish-reading"); return 1;`);
     const diagList = await waitFor<{ kinds: string[]; hints: string[] }>(ob, `
-      const item = app.plugins.plugins["aieduc-annotate"].store.items.find(i => i.type === "wrapup-cards" && i.id === "wrapup:" + arg);
+      const item = app.plugins.plugins["anamnesis"].store.items.find(i => i.type === "wrapup-cards" && i.id === "wrapup:" + arg);
       return item ? { kinds: item.cards.map(c => c.kind), hints: item.hints.map(h => h.hint) } : null;
     `, 120000, TMP_DIAG);
     if (diagList.kinds.join() !== "recall" || !diagList.hints.length) throw new Error(`1f FAIL: diagram source list ${JSON.stringify(diagList)}`);
-    await ob.ev(`const item = app.plugins.plugins["aieduc-annotate"].store.items.find(i => i.id === "wrapup:" + arg); item.onPush(item.cards); return 1;`, TMP_DIAG);
-    await waitFor<number[]>(ob, `const r = await app.plugins.plugins["aieduc-annotate"].ctx.anki("findNotes", { query: "tag:" + arg }); return r.length ? r : null;`, 30000, DIAG_TAG);
+    await ob.ev(`const item = app.plugins.plugins["anamnesis"].store.items.find(i => i.id === "wrapup:" + arg); item.onPush(item.cards); return 1;`, TMP_DIAG);
+    await waitFor<number[]>(ob, `const r = await app.plugins.plugins["anamnesis"].ctx.anki("findNotes", { query: "tag:" + arg }); return r.length ? r : null;`, 30000, DIAG_TAG);
     const cvRevCfg = await anki<{ id: number; name: string }>("getDeckConfig", { deck: "Anamnesis::ImageProcessingCV::Revisit" });
     const eduRevCfg = await anki<{ id: number; name: string }>("getDeckConfig", { deck: "Anamnesis::EDUC1485::Revisit" });
     if (cvRevCfg.id !== eduRevCfg.id) throw new Error(`1f FAIL: Revisit presets differ by course: ${cvRevCfg.name}#${cvRevCfg.id} vs ${eduRevCfg.name}#${eduRevCfg.id}`);
@@ -738,11 +738,11 @@ async function main() {
     const weakAnkiId = weakTags.find((t) => t.startsWith("anki-id::"))!.slice("anki-id::".length);
     if (weakInfo.lapses !== 2) throw new Error(`1f reviews FAIL: the Memorize card has ${weakInfo.lapses} lapses after Easy, Again, Easy, Again`);
     await openNote(ob, TMP_SRC);
-    await ob.ev(`app.commands.executeCommandById("aieduc-annotate:open-panel"); return 1;`);
-    await ob.ev(`app.commands.executeCommandById("aieduc-annotate:refresh-stats"); return 1;`);
+    await ob.ev(`app.commands.executeCommandById("anamnesis:open-panel"); return 1;`);
+    await ob.ev(`app.commands.executeCommandById("anamnesis:refresh-stats"); return 1;`);
     type Miss = { term: string; kind: string; linked: boolean };
     const misses = await waitFor<{ grade: number; ideas: Miss[]; links: string[] }>(ob, `
-      const item = app.plugins.plugins["aieduc-annotate"].store.items.find(i => i.id === "misses:" + arg);
+      const item = app.plugins.plugins["anamnesis"].store.items.find(i => i.id === "misses:" + arg);
       const f = app.vault.getAbstractFileByPath(arg);
       return item ? { grade: item.grade, ideas: item.ideas.map(x => ({ term: x.term, kind: x.kind, linked: !!x.linked })), links: (app.metadataCache.getFileCache(f)?.links ?? []).map(l => (l.displayText ?? l.link).toLowerCase()) } : null;
     `, 60000, TMP_SRC);
@@ -759,12 +759,12 @@ async function main() {
       const m = t.match(new RegExp("\\\\[\\\\[[^\\\\]]*" + arg.term + "\\\\]\\\\]\\\\^\\\\{" + arg.kind + "\\\\}", "i"));
       return m ? m[0] : null;
     `, 60000, { p: TMP_SRC, term: esc, kind: first.kind });
-    const missesGone = await waitFor<boolean>(ob, `return !app.plugins.plugins["aieduc-annotate"].store.items.some(i => i.id === "misses:" + arg);`, 10000, TMP_SRC);
+    const missesGone = await waitFor<boolean>(ob, `return !app.plugins.plugins["anamnesis"].store.items.some(i => i.id === "misses:" + arg);`, 10000, TMP_SRC);
     console.log(`PASS 1f misses: Again on the reading's Revisit card -> ${misses.ideas.length} unlinked idea(s); confirmed "${first.term}" became ${marked}; skipped the rest (list closed: ${missesGone})`);
 
     // The plugin decides once per weak card: it offers a card, or its card fails the code gate and nothing is offered.
     const angleState = await waitFor<{ text: string | null }>(ob, `
-      const p = app.plugins.plugins["aieduc-annotate"];
+      const p = app.plugins.plugins["anamnesis"];
       const item = p.store.items.find(i => i.id === "angle:" + arg);
       return item || p.data.offeredWeak.includes(arg) ? { text: item ? item.card.text : null } : null;
     `, 120000, weakAnkiId);
@@ -773,23 +773,23 @@ async function main() {
     const notesBeforeAngle = await anki<number[]>("findNotes", { query: `tag:${SRC_TAG}` });
     await panel.locator(".anamnesis-new-angle").getByRole("button", { name: "Add card" }).click();
     const angleNote = await waitFor<number>(ob, `
-      const r = await app.plugins.plugins["aieduc-annotate"].ctx.anki("findNotes", { query: "tag:" + arg.tag });
+      const r = await app.plugins.plugins["anamnesis"].ctx.anki("findNotes", { query: "tag:" + arg.tag });
       return r.find(id => !arg.before.includes(id)) ?? null;
     `, 30000, { tag: SRC_TAG, before: notesBeforeAngle });
     const angleDeck = (await anki<{ deckName: string }[]>("cardsInfo", { cards: await anki<number[]>("findCards", { query: `nid:${angleNote}` }) }))[0].deckName;
     const weakStill = (await anki<{ lapses: number }[]>("cardsInfo", { cards: [weak.cardId] }))[0];
     // Once per weak card: the next stats read offers nothing new for it.
-    await ob.ev(`app.commands.executeCommandById("aieduc-annotate:refresh-stats"); return 1;`);
+    await ob.ev(`app.commands.executeCommandById("anamnesis:refresh-stats"); return 1;`);
     await sleep(8000);
-    const offeredAgain = await ob.ev<boolean>(`return app.plugins.plugins["aieduc-annotate"].store.items.some(i => i.id === "angle:" + arg);`, weakAnkiId);
+    const offeredAgain = await ob.ev<boolean>(`return app.plugins.plugins["anamnesis"].store.items.some(i => i.id === "angle:" + arg);`, weakAnkiId);
     if (angleDeck !== "Anamnesis::EDUC1485" || !weakStill || offeredAgain) throw new Error(`1f new angle FAIL: deck ${angleDeck}, old card kept ${!!weakStill}, offered again ${offeredAgain}`);
     console.log(`PASS 1f new angle: 2 lapses on ${weakAnkiId} -> one card offered ("${angle.text.slice(0, 70)}"); Add card pushed note ${angleNote} to ${angleDeck}; the old card stays; not offered again`);
   } catch (e) {
     if (consoleErrors.length) console.error(`Obsidian console errors during the run:\n${consoleErrors.join("\n---\n")}`);
-    const panel = await ob.ev<string[]>(`return app.plugins.plugins["aieduc-annotate"].store.items.map(i => i.type + ": " + (i.text ?? ""));`).catch(() => []);
+    const panel = await ob.ev<string[]>(`return app.plugins.plugins["anamnesis"].store.items.map(i => i.type + ": " + (i.text ?? ""));`).catch(() => []);
     if (panel.length) console.error(`Panel items:\n${panel.join("\n")}`);
     const state = await ob.ev(`
-      const p = app.plugins.plugins["aieduc-annotate"];
+      const p = app.plugins.plugins["anamnesis"];
       const notes = app.vault.getMarkdownFiles().filter(f => f.path.startsWith("Atomic Notes/") && JSON.stringify(app.metadataCache.getFileCache(f)?.frontmatter?.source ?? "").includes("_e2e_")).map(f => f.path);
       return { busy: p.store.header.busy, active: app.workspace.getActiveFile()?.path, e2eNotes: notes, editorMarks: (app.workspace.activeEditor?.editor?.getValue() ?? "").match(/\\[\\[[^\\]]+\\]\\]\\^\\{\\w+\\}/g) };
     `).catch(() => null);

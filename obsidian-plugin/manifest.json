@@ -1,7 +1,7 @@
 {
-  "id": "aieduc-annotate",
+  "id": "anamnesis",
   "name": "Anamnesis: Active Learning Agent",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "minAppVersion": "1.14.0",
   "description": "Marks become atomic notes and Anki cards, questions get answers while you read, and a next-day recall card brings back what you missed.",
   "author": "Benjamin Jamal",

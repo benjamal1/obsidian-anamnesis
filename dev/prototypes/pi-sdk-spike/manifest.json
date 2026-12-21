@@ -1,9 +1,0 @@
-{
-  "id": "pi-sdk-spike",
-  "name": "Pi SDK spike",
-  "version": "0.0.1",
-  "minAppVersion": "1.14.0",
-  "description": "Throwaway: one long-lived Pi agent session fed editor events.",
-  "author": "Benjamin Jamal",
-  "isDesktopOnly": true
-}
