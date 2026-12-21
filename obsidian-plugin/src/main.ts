@@ -5,6 +5,7 @@ import { MapMode } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import { spawn } from "child_process";
 import type { AgentOpts } from "./agent/run";
+import { defaultOmpPath } from "./agent/omp-path";
 import { killAll, runJson } from "./agent/run";
 import { buildAgentEnv, DEFAULT_AGENT_DIR, ensureAgentDir, syncHostAuth } from "./agent/runtime";
 import { SKILLS } from "./agent/skills";
@@ -493,11 +494,6 @@ export default class AnamnesisPlugin extends Plugin {
     await this.saveData(this.data);
     this.refreshStatus(this.app.workspace.getActiveFile());
   }
-}
-
-function defaultOmpPath(): string {
-  const home = process.env.HOME ?? "";
-  return `${home}/Library/Application Support/Tern/omp/bin/omp`;
 }
 
 class AnamnesisSettingTab extends PluginSettingTab {
