@@ -373,7 +373,7 @@ async function main() {
     // ── 1c. Branches: plain link, existing note, typed ^ with Later, hotkey picker; 1e: footnotes stay yours ──
     await ob.ev(`
       const old = app.vault.getAbstractFileByPath(arg); if (old) await app.vault.delete(old);
-      await app.vault.create(arg, "---\\nfileClass:\\n  - reading\\n  - article\\n  - class\\n  - Anki\\ntitle: e2e-branches\\ndate: 2026-12-20\\nnote-author:\\n  - me\\nauthors:\\n  - Langdon Winner\\ncourse: EDUC1485\\nterm: Fall 2026\\n---\\n# E2E Branches\\n\\nWinner keeps plain words as they are.\\n\\nMumford wrote about authoritarian technics.\\n\\nHaussmann widened the boulevards of Paris.\\n\\nFriedrich Engels wrote that factories need authority.\\n\\nThis is my own aside.[^1]\\n\\n[^1]: I doubt the factory claim.\\n");
+      await app.vault.create(arg, "---\\nfileClass:\\n  - reading\\n  - article\\n  - class\\n  - Anki\\ntitle: e2e-branches\\ndate: 2026-12-20\\nnote-author:\\n  - me\\nauthors:\\n  - Langdon Winner\\ncourse: EDUC1485\\nterm: Fall 2026\\n---\\n# E2E Branches\\n\\nWinner keeps plain words as they are.\\n\\nAperture sets how much light reaches the image.\\n\\nHaussmann widened the boulevards of Paris.\\n\\nFriedrich Engels wrote that factories need authority.\\n\\nThis is my own aside.[^1]\\n\\n[^1]: I doubt the factory claim.\\n");
       return 1;
     `, TMP_BR);
     createdVaultPaths.push(TMP_BR);
@@ -386,7 +386,7 @@ async function main() {
       const ed = app.workspace.activeEditor.editor;
       const swap = (from, to) => { const lines = ed.getValue().split("\\n"); const line = lines.findIndex(l => l.includes(from)); const ch = lines[line].indexOf(from); ed.replaceRange(to, { line, ch }, { line, ch: ch + from.length }); };
       swap("plain words", "[[plain words]]");
-      swap("Mumford", "[[LewisMumford]]^{person}");
+      swap("Aperture", "[[Aperture-ImageFormation]]^{definition}");
       ed.setCursor({ line: 0, ch: 0 });
       return 1;
     `);
@@ -429,8 +429,8 @@ async function main() {
     `);
     const brProblems = [
       !br.text.includes("Winner keeps [[plain words]] as they are.") && "plain [[term]] changed",
-      !br.text.includes("[[LewisMumford]]^{person} wrote") && "link to the existing note changed",
-      !br.sups.includes("person") && "no kind superscript shown on links to Atomic notes",
+      !br.text.includes("[[Aperture-ImageFormation]]^{definition} sets") && "link to the existing note changed",
+      !br.sups.includes("definition") && "no kind superscript shown on links to Atomic notes",
       !br.text.includes("[[Haussmann]]^{null}") && "typed ^ + Later did not write ^{null}",
       br.nulls < 1 && "^{null} is not hidden (should look like a plain link)",
       !nullAtOnce && "hotkey did not write [[term]]^{null} before the picker",
