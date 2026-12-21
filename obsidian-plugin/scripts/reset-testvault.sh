@@ -19,8 +19,8 @@ install() { # install <id> <src dir>: code only, never data.json
     if [ -f "$2/$f" ]; then cp "$2/$f" "$V/.obsidian/plugins/$1/"; fi
   done
 }
-install aieduc-annotate "$HERE"  # main.js, manifest.json, styles.css
-printf '%s\n' '{"settings":{"atomicFolder":"Atomic Notes"}}' > "$V/.obsidian/plugins/aieduc-annotate/data.json"
+install anamnesis "$HERE"  # main.js, manifest.json, styles.css
+printf '%s\n' '{"settings":{"atomicFolder":"Atomic Notes"}}' > "$V/.obsidian/plugins/anamnesis/data.json"
 install fileclass "$REAL/fileclass"
 install image-kit "$REAL/image-kit"
 

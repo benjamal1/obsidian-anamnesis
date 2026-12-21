@@ -1,6 +1,6 @@
 {
-  "name": "aieduc-annotate",
-  "version": "0.2.0",
+  "name": "anamnesis",
+  "version": "0.3.0",
   "private": true,
   "scripts": {
     "build": "bun build src/main.ts --outfile main.js --format cjs --external obsidian --external electron --external @codemirror/view --external @codemirror/state --target node",

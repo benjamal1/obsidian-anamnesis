@@ -19,7 +19,7 @@ mkdirSync(CLIPS, { recursive: true });
 
 const WINNER = "EDUC1485/111026-Winner1980-DoArtifactsHavePolitics-FullText.md";
 const VIDEO = "EDUC1485/VeritasiumMullerAILearning.md";
-const P = `const p = app.plugins.plugins["aieduc-annotate"];`;
+const P = `const p = app.plugins.plugins["anamnesis"];`;
 const ED = `const leaf = app.workspace.getLeavesOfType("markdown")[0]; app.workspace.setActiveLeaf(leaf, { focus: true }); const ed = leaf.view.editor;`;
 const anki = guarded(makeAnki(fetchPost()));
 /** Unguarded, used only for Anki's own review window after checking the card is an unstudied anamnesis card. */
@@ -162,7 +162,7 @@ async function reviewCurrent(choose: (isRecall: boolean) => 1 | 2 | 3 | null, sh
 // ── main run: one course reading, Guess first ───────────────────────────────
 
 await ob.ev(`${P} p.data.settings.versions = { statusLine: "statusbar", kindConfirm: "panel", guessLayout: "stacked", misses: "one-at-a-time" }; await p.saveSettings(); return 1;`);
-await ob.ev(`app.workspace.getLeavesOfType("anamnesis-stats").forEach(l => l.detach()); await app.commands.executeCommandById("aieduc-annotate:open-panel"); return 1;`);
+await ob.ev(`app.workspace.getLeavesOfType("anamnesis-stats").forEach(l => l.detach()); await app.commands.executeCommandById("anamnesis:open-panel"); return 1;`);
 await openNote(ob, "README.md");
 
 await title("t0", "Anamnesis demo", "The agent plays the reader. Real Obsidian (test vault), real agent calls, real Anki (Anamnesis deck).", 4);
@@ -218,7 +218,7 @@ await scene("s06", "Connections", "4.1", "The reader selects a passage and asks 
   await lookAt(sel);
   await ob.ev(`${ED} const t = ed.getValue(); const i = t.indexOf(arg); ed.setSelection(ed.offsetToPos(i), ed.offsetToPos(i + arg.length)); return 1;`, sel);
   await sleep(1200);
-  await ob.ev(`app.commands.executeCommandById("aieduc-annotate:find-connections"); return 1;`);
+  await ob.ev(`app.commands.executeCommandById("anamnesis:find-connections"); return 1;`);
   await until(`${P} const i = p.store.items.find(i => i.type === "connections"); return i && i.status !== "working" ? 1 : 0;`, 90000);
   await sleep(4000);
   await click(panelButton(/^Link$/));
@@ -303,17 +303,17 @@ await scene("s11", "Status line and stats", "4.3a", "The status line shows the r
   const bar = ob.page.locator(".status-bar-item", { hasText: /Recall/ }).first();
   if (await bar.count()) await ring(...(await bar.boundingBox().then((b) => [b!.x + b!.width / 2, b!.y + b!.height / 2] as [number, number])));
   await sleep(4000);
-  await ob.ev(`app.commands.executeCommandById("aieduc-annotate:open-stats"); return 1;`);
+  await ob.ev(`app.commands.executeCommandById("anamnesis:open-stats"); return 1;`);
   await sleep(4500);
   await ob.ev(`app.workspace.getLeavesOfType("anamnesis-stats").forEach(l => l.detach()); return 1;`);
   await sleep(800);
 });
 
-await ob.ev(`await app.commands.executeCommandById("aieduc-annotate:install-skills"); return 1;`);
+await ob.ev(`await app.commands.executeCommandById("anamnesis:install-skills"); return 1;`);
 await sleep(700);
 const skillShot = `${BUILD}skills.png`;
 await ob.page.screenshot({ path: skillShot });
-await ob.ev(`app.setting.open(); app.setting.openTabById("aieduc-annotate"); return 1;`);
+await ob.ev(`app.setting.open(); app.setting.openTabById("anamnesis"); return 1;`);
 await sleep(1500);
 const settingsPage = ob.browser.contexts().flatMap((c) => c.pages()).find((pg) => pg.url() === "about:blank");
 const settingsShot = `${BUILD}settings.png`;

@@ -15,3 +15,6 @@ dev/aieduc-testvault/.trash/
 
 # demo build scratch
 dev/demo/.build/
+
+# project agent skills: local only, not published
+.agents/skills/

@@ -66,7 +66,8 @@ export async function renderPng(html: string, out: string, width: number, height
   await browser.close();
 }
 
-const FONT = `-apple-system, "SF Pro Text", "Helvetica Neue", sans-serif`;
+// Single quotes: this goes inside style="…" attributes, where a double quote would end the attribute.
+const FONT = `-apple-system, 'SF Pro Text', 'Helvetica Neue', sans-serif`;
 
 export function captionHtml(scene: string, text: string) {
   return `<html><body style="margin:0;background:transparent">
