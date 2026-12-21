@@ -13,5 +13,6 @@
     "obsidian": "^1.14.4",
     "playwright-core": "1.65.2",
     "typescript": "^7.0.2"
-  }
+  },
+  "license": "MIT"
 }
