@@ -16,6 +16,12 @@ So the plugin protects two moments. While you read/take notes/review notes, you 
 
 An AI agent does the setup work. It works beside you in the note while you read. When you mark a term, it names the link and creates an empty Atomic note for you to fill, discuss, or write yourself. When you mark a question, it opens a chat that answers it. When you finish, it drafts Anki cards from the Atomic notes you wrote in.
 
+## Demo
+
+[![Anamnesis demo: an Atomic note the agent filled from a marked term](docs/demo/poster.png)](docs/demo/anamnesis-demo.mp4)
+
+A 2-minute walkthrough of one reading, recorded in the real plugin with real agent calls: [watch the demo](docs/demo/anamnesis-demo.mp4).
+
 ## Requirements
 
 - Obsidian 1.14 or later, desktop only. The **Log in** button opens Terminal, so it works only on macOS. On Windows or Linux, sign in with `omp` in a terminal, or paste an API key.
@@ -63,6 +69,7 @@ Design and build process:
 | `docs/PROCESS-LOG.md` | Dated record of how I built this with AI: prompts, decisions, reversals and dead ends. |
 | `docs/report/` | Project report |
 | `docs/presentation/` | Slide deck, script and walkthrough video |
+| `docs/demo/` | The 0.3.0 demo video. `dev/demo/record-release.ts` records it. |
 | `docs/diagrams/fileclass-maps.html` | The user flow and data model spec for Fill properties |
 | `docs/research/` | My early thinking and the memory argument |
 | `docs/assignment/` | The class assignment this answers |
