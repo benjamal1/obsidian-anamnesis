@@ -51,6 +51,38 @@ To add it to a vault you already use:
 5. Cards go to two Anki presets: Memorize (0.90 retention) and Revisit (0.75), with one Revisit card per reading that brings the source back.
 6. Review in Anki. Cards you keep missing come back in the panel with a new angle.
 
+## Current state
+
+Version 0.3.0 works end to end, but only one person has used it: me, on one Mac.
+
+What is tested:
+
+- The whole reading flow, from Fill properties to reviewing in Anki, passes a 20-step live check. The check runs in a real Obsidian against my real Anki and only touches cards the plugin made.
+- Atomic note titles follow their pattern for every kind on real sources, 17 of 17.
+- The starter vault opens in a fresh Obsidian, loads its plugins and fills properties on the sample note.
+- 284 unit tests pass.
+
+Limitations:
+
+- It has not been tested with learners. There is no evidence yet that it improves delayed recall compared with making cards by hand.
+- Setup is heavy: Obsidian, Fileclass classes, omp with an Anthropic account, and Anki with AnkiConnect.
+- The **Log in** button works only on macOS. Windows and Linux are untested.
+- It never fades. The agent drafts the cards after every reading, so it suits people who already know how to write good cards, and does not teach the skill to beginners.
+- Known bugs:
+  - Turning the plugin off and on while it is still loading breaks it until Obsidian restarts.
+  - The plugin's omp and your own omp may share one Anthropic login, so signing in to one can sign out the other.
+  - Some titles pass their pattern but read badly, such as "Blur Circle?".
+- It is not in Obsidian's community plugin directory, so it installs by hand or through the starter vault.
+
+Next steps:
+
+1. Test it with learners, measuring delayed recall against cards made by hand.
+2. Fix the known bugs above.
+3. Make sign-in work on Windows and Linux.
+4. Add a fading mode where the user writes the cards and the agent gives feedback.
+5. Improve weak titles.
+6. Submit it to the community plugin directory.
+
 ## What's in this repo
 
 Use:
