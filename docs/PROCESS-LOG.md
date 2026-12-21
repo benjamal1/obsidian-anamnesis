@@ -749,11 +749,21 @@ flowchart LR
 - Checks: 284 tests pass, the full live check and the 17 title checks pass on the renamed plugin, and the starter vault loads and fills properties in a fresh Obsidian.
 - AI: landed the commits and opened [PR #5](https://github.com/benjamal1/obsidian-anamnesis/pull/5).
 
+#### 20:12 [repo-layout] README, merge and the demo video
+
+- Me: asked for a "current state" section, "how functional is it now and what are its limitations next steps for development", then "remove the nexts steps section then push and merge".
+- AI: PR #5 had already been merged before its last three README commits, so those went through PR #6. I had edited the Demo section on GitHub, and the AI kept my line when resolving the conflict.
+- Me: "the demo viid doesnt work fix it". GitHub plays only uploaded attachments, not `.mp4` files in the repo. The AI uploaded the video through GitHub in the Tern browser after I signed in. The first upload failed, and a retry with network logging worked. A signed-out request for the README's video returns the full MP4.
+
+#### 20:30 [repo-layout] Public release 0.3.0
+
+- Me: "the report is final (the docx)", agreed to an MIT license, and said "go ahead" on the history rewrite.
+- AI: added the report and LICENSE (PR #7). It rewrote the history with `git filter-repo` to remove Winner 1980, the three meeting notes and Epistemic Laundering at every path they ever had, force-pushed, and checked a fresh clone: none of the 14 paths remain in 105 commits. A full backup of the old history is at `~/Projects/00-class/aieduc-finalproj-archive.git`. PRs #1 to #7 still show old commits, as GitHub's docs warned.
+- AI: made the repo public and published [release 0.3.0](https://github.com/benjamal1/obsidian-anamnesis/releases/tag/0.3.0) with the three plugin files and the starter vault. The downloaded assets match the built files byte for byte.
+
 ## Open threads
 - Agy is paused (`kill -STOP 40891`). Resume it with `kill -CONT 40891`, or end that session now that the build has moved on.
-- Review and merge PR #5. Then rewrite history (Winner, meetings, Epistemic Laundering), force-push, make the repo public, and publish the 0.3.0 release.
-- Pick a license for Anamnesis before the repo goes public.
-- The report body is about 1,450 words, over the 1,200 limit. The report is not in the repo yet.
+- The report body is about 1,450 words, over the 1,200 limit.
 - Toggling the plugin off and on while it loads breaks it until Obsidian restarts. Only the harness is fixed.
 - The app's omp and the host omp may share one OAuth refresh token, so one can log the other out.
 - A "RangeError: Position … out of range" from mark tracking shows in the console. No step fails on it.
