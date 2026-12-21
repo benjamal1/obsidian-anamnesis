@@ -103,3 +103,7 @@ Design and build process:
 | `dev/examples/exemplar-1/` | A worked example of the expected Atomic notes |
 | `GLOSSARY.md` | The project's terms |
 | `AGENTS.md` | The rules the coding agents followed |
+
+## License
+
+MIT. See [LICENSE](LICENSE). The starter vault bundles Fileclass and Image Kit, each under its own MIT license.
