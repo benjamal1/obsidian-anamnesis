@@ -74,15 +74,6 @@ Limitations:
   - Some titles pass their pattern but read badly, such as "Blur Circle?".
 - It is not in Obsidian's community plugin directory, so it installs by hand or through the starter vault.
 
-Next steps:
-
-1. Test it with learners, measuring delayed recall against cards made by hand.
-2. Fix the known bugs above.
-3. Make sign-in work on Windows and Linux.
-4. Add a fading mode where the user writes the cards and the agent gives feedback.
-5. Improve weak titles.
-6. Submit it to the community plugin directory.
-
 ## What's in this repo
 
 Use:
